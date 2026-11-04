@@ -8,6 +8,7 @@
  *   isFound('twist') / onFound(fn) → read it, or hear about it
  */
 import { prefs } from './prefs';
+import { local, parsed } from './store';
 
 const wide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 721px)').matches;
 
@@ -30,11 +31,8 @@ export const findsHere = () => FINDS.filter((f) => !f.here || f.here());
 
 const KEY = 'press-finds';
 const read = () => {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(KEY) || '[]'));
-  } catch {
-    return new Set();
-  }
+  const list = parsed(local, KEY, []);
+  return new Set(Array.isArray(list) ? list : []);
 };
 const got = read();
 const listeners = new Set();
@@ -45,11 +43,7 @@ export const foundCount = () => FINDS.filter((f) => got.has(f.key)).length;
 export function found(key) {
   if (got.has(key) || !FINDS.some((f) => f.key === key)) return;
   got.add(key);
-  try {
-    localStorage.setItem(KEY, JSON.stringify([...got]));
-  } catch {
-    /* fine: it just won't be remembered */
-  }
+  local.set(KEY, JSON.stringify([...got]));
   listeners.forEach((fn) => fn(key));
 }
 

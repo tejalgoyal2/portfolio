@@ -14,6 +14,7 @@ import Seam from './press/Seam';
 import Ridge from './press/Ridge';
 import Life from './life/Life';
 import CubeStage from './gl/CubeStage';
+import Safe from './press/Safe';
 import Contents from './press/Contents';
 import Hero from './sections/Hero';
 import About from './sections/About';
@@ -36,7 +37,26 @@ import Contact from './sections/Contact';
  * their ripples, registration marks, press-and-hold printing, the ink roller —
  * CubeStage lazy-loads the one WebGL canvas the cube lives on, and Contents is
  * the running head: every section, where you are, one click to anywhere.
+ *
+ * Each of them is on its own (Safe): if one breaks, it's left out and the page goes on.
+ * Every section's file starts with a note for whoever works on it next.
  */
+// (the running head before the cube, so the first Tab is the page's contents)
+const EXTRAS = [PressCursor, PressImpacts, Life, Contents, CubeStage];
+const PAGE = [
+  <Hero />,
+  <PressTicker />,
+  <About />,
+  <Skills />,
+  <Certificates />,
+  <Projects />,
+  <Ridge />,
+  <Experience />,
+  <Blog />,
+  <Seam variant="ink-red" />,
+  <Contact />,
+];
+
 export default function App() {
   usePressScroll();
   // the first frame is set in the fonts' stand-ins; the faces come after it
@@ -60,27 +80,20 @@ export default function App() {
 
   return (
     <>
-      <Loader />
+      <Safe>
+        <Loader />
+      </Safe>
       <PaperBackdrop />
-      <PressCursor />
-      <PressImpacts />
-      <Life />
-      {/* the running head first, so the first Tab is the page's contents, not the cube */}
-      <Contents />
-      <CubeStage />
+      {EXTRAS.map((Part, i) => (
+        <Safe key={i}>
+          <Part />
+        </Safe>
+      ))}
 
       <main id="top">
-        <Hero />
-        <PressTicker />
-        <About />
-        <Skills />
-        <Certificates />
-        <Projects />
-        <Ridge />
-        <Experience />
-        <Blog />
-        <Seam variant="ink-red" />
-        <Contact />
+        {PAGE.map((part, i) => (
+          <Safe key={i}>{part}</Safe>
+        ))}
       </main>
     </>
   );

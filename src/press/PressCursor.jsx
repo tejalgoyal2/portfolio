@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { nib, onNib, NIBS, LOANERS } from '../life/nib';
 import { bus } from '../life/bus';
+import { iconSet } from '../life/iconSet';
 
 /**
  * The cursor is your pen: one of the site's pointy pencil icons, its tip
@@ -102,8 +103,10 @@ export default function PressCursor() {
       paint(want ? ALL_PENS().find((x) => x.name === want) || mine : mine);
     };
     gsap.ticker.add(choose);
-    import('../life/icons').then(({ ICON }) => {
+    iconSet().then(({ ICON }) => {
       if (cancelled) return;
+      // no pens to be had: your own cursor, rather than none at all
+      if (!ICON.pencil) return setSystem(true);
       icons = ICON;
       paint(nib(), false);
     });

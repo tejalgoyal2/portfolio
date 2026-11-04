@@ -1,3 +1,5 @@
+import { iconSet } from './iconSet';
+
 /**
  * The pencil icons as ready-to-draw images, one per ink. Each icon and ink is
  * rasterised the first time it's asked for, from the vendored SVGs
@@ -28,7 +30,8 @@ const cache = new Map(); // px → Promise<{ count, get(i, ink) }>
  */
 export function loadSprites(px) {
   if (cache.has(px)) return cache.get(px);
-  const job = import('./icons').then(({ ICONS }) => {
+  const job = iconSet().then(({ ICONS }) => {
+    if (!ICONS.length) return null;
     const made = new Map(); // `${i}|${ink}` → canvas, or null while it's being made
     const get = (i, ink) => {
       const key = `${i}|${ink}`;

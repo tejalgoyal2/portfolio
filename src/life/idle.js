@@ -1,3 +1,5 @@
+import { session } from './store';
+
 /**
  * Run `fn` once the press has finished printing (the loader has lifted) and
  * the browser is idle, so the life layer's setup never competes with first
@@ -14,7 +16,7 @@ export function afterPrint(fn) {
       },
       { timeout: 1500 }
     );
-  if (sessionStorage.getItem('press-loaded')) go();
+  if (session.get('press-loaded')) go();
   else window.addEventListener('press:loaded', go, { once: true });
   return () => {
     cancelled = true;

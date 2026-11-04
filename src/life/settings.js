@@ -1,3 +1,5 @@
+import { local, parsed } from './store';
+
 /**
  * Page settings the visitor can play with (the panel in the running head):
  * how many icons float on the paper, whether a click ripples, whether the cube
@@ -14,22 +16,13 @@ export const DRIFT_LEVELS = [
 ];
 const DEFAULTS = { drift: 1, ripples: true, cube: true, sound: true };
 
-export const settings = { ...DEFAULTS };
-try {
-  Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}'));
-} catch {
-  /* defaults */
-}
+export const settings = { ...DEFAULTS, ...parsed(local, KEY, {}) };
 
 const subs = new Set();
 
 export function setSetting(key, value) {
   settings[key] = value;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    /* fine */
-  }
+  local.set(KEY, JSON.stringify(settings));
   subs.forEach((fn) => fn(settings, key));
 }
 

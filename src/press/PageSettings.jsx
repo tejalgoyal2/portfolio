@@ -3,6 +3,7 @@ import { NIBS, SYSTEM, nib, setNib, onNib } from '../life/nib';
 import { DRIFT_LEVELS, settings, setSetting, onSettings } from '../life/settings';
 import { prefs } from '../life/prefs';
 import { findsHere, isFound, onFound } from '../life/discover';
+import { iconSet } from '../life/iconSet';
 
 /**
  * Page settings — a small card that drops from the running head with the
@@ -36,7 +37,7 @@ export default function PageSettings() {
 
   useEffect(() => {
     if (!open) return;
-    if (!icons) import('../life/icons').then(({ ICON }) => setIcons(ICON));
+    if (!icons) iconSet().then(({ ICON }) => setIcons(ICON));
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setOpen(false);

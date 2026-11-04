@@ -1,4 +1,5 @@
 import { found } from './discover';
+import { local } from './store';
 /**
  * The visitor's pen: which pencil icon is their cursor. Only pointy ones, so
  * the point is where you click: each records where its tip is (in the icon's
@@ -30,24 +31,15 @@ export const LOANERS = [
 const KEY = 'press-nib';
 const subs = new Set();
 
-let current = NIBS[0];
-try {
-  const saved = localStorage.getItem(KEY);
-  current = saved === 'system' ? SYSTEM : NIBS.find((n) => n.name === saved) || NIBS[0];
-} catch {
-  /* storage blocked: the pencil it is */
-}
+const saved = local.get(KEY);
+let current = saved === 'system' ? SYSTEM : NIBS.find((n) => n.name === saved) || NIBS[0];
 
 export const nib = () => current;
 
 export function setNib(name) {
   found('pen');
   current = name === 'system' ? SYSTEM : NIBS.find((n) => n.name === name) || NIBS[0];
-  try {
-    localStorage.setItem(KEY, current.name);
-  } catch {
-    /* fine */
-  }
+  local.set(KEY, current.name);
   subs.forEach((fn) => fn(current));
   return current;
 }

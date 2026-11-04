@@ -395,7 +395,7 @@ export function startIconDrift(canvas) {
   const offLayout = onLayout(measure);
   window.addEventListener('resize', resize);
   loadSprites(Math.round(PX * Math.min(window.devicePixelRatio || 1, 2))).then((s) => {
-    if (cancelled) return;
+    if (cancelled || !s) return;
     sprites = s;
     measure();
     for (let k = 0; k < target(); k++) spawn(true);
