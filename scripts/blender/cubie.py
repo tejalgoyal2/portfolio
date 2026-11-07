@@ -1,5 +1,5 @@
 # The stickerless cubie for the site's cube: a 1-unit cube with softly rounded
-# edges, exported as public/models/cubie.glb. No materials — the site colours
+# edges, exported as scripts/models/cubie.glb. No materials — the site colours
 # each face in its shader (src/gl/cube-view.js).
 #
 # Run inside Blender (Scripting tab, or `blender -b -P scripts/blender/cubie.py`).
@@ -7,7 +7,7 @@
 # any file open.
 import bpy, bmesh, os
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "public", "models", "cubie.glb")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "models", "cubie.glb")
 
 prev = bpy.context.window.scene if bpy.context.window else bpy.context.scene
 scn = bpy.data.scenes.new("tmp_stickerless")

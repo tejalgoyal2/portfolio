@@ -1,7 +1,7 @@
 import { token } from './colours';
 import { distances } from './distances';
 import { EDGE_FS, FULL_VS, HALF_FS, HALF_VS, LAST, RHO, SKIN_FS, WHOLE_FS, WHOLE_VS } from './flow';
-import { built, context, program } from './gl';
+import { built, context, program } from '../gl/webgl';
 
 /**
  * The name, as something that can come apart: ten letters cut along one line

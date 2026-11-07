@@ -1,10 +1,10 @@
 /**
- * The little of WebGL2 the opening needs, shared by the film (film.js) and the
- * letters (letterpress.js). Nothing here waits for a shader: the browser builds
- * them all side by side, off the page's own thread, and `built` says when.
+ * The little of WebGL2 this page needs, shared by everything that draws with it: the
+ * opening (src/opening/film.js, letterpress.js) and the two solid things, the cube and the
+ * car (solid.js). Nothing here waits for a shader: the browser builds them all side by
+ * side, off the page's own thread, and `built` says when.
  */
-export function context(options) {
-  const canvas = document.createElement('canvas');
+export function context(options, canvas = document.createElement('canvas')) {
   const gl = canvas.getContext('webgl2', { alpha: true, depth: false, ...options });
   gl?.getExtension('KHR_parallel_shader_compile');
   return gl;
