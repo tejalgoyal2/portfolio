@@ -1,131 +1,92 @@
-// The one shared WebGL canvas over the page (the cube now, the car in Phase 3),
-// drawn from the shared gsap.ticker — never a second rAF. Loaded lazily after
-// the loader lifts, transparent, pointer-events off; it pauses when the tab is
-// hidden. Scroll position picks how far the solve has got: each section's
-// stage is spread over the scroll it takes that section to pass the 60% line.
-// It only draws when something on screen changed: a turn in flight, the cube
-// moving (its slow turn, the float, a drag), the canvas moving — an idle cube,
-// or one tucked away off screen, costs next to nothing.
-import { WebGLRenderer } from 'three';
+// The cube's own small canvas, over the page. Loaded lazily, transparent, pointer-events
+// off; it pauses when the tab is hidden, and it's drawn from the shared gsap.ticker, never
+// a second rAF. Scrolling down lets the moves of the solve out, evenly enough that anyone
+// who reads to the end sees it finish in Let's talk; scrolling up does nothing, so going
+// back and forth gets it there sooner. When it's solved, a small button by it mixes it up
+// again. It only draws when something on screen changed, by enough to see: a turn in
+// flight, the cube moving (its slow turn, the float, a drag), the canvas moving. A cube
+// tucked away off screen costs next to nothing.
 import { gsap } from 'gsap';
 import { Director } from '../cube/director';
-import { targetAt } from '../cube/schedule';
-import { SCRAMBLE, SOLVE, SECTION_MOVES, SECTION_ORDER } from '../cube/solve';
+import { SOLVES } from '../cube/solve';
 import { FACES, FACE_AXIS } from '../cube/model';
 import { bus } from '../life/bus';
 import { prefs, onPrefsChange } from '../life/prefs';
 import { settings } from '../life/settings';
-import { onLayout } from '../life/layout';
 import { createCubeView, CUBE_REACH } from './cube-view';
 import { createPresence } from './presence';
 import { throwStickers } from './stickers';
 import { clack } from '../life/sound';
 import { scroll } from '../life/scroll';
+import { groundAt } from '../life/ground';
 import { found } from '../life/discover';
 
-const LINE = 0.6; // a section's moves play while it scrolls past 60% of the viewport
+// how much scrolling a move takes: whatever spreads what's left over the way to Let's
+// talk, but never so little that they pour out, nor so much that nothing seems to happen
+const NEAREST = 130;
+const FURTHEST = 620;
 
-export async function startStage(canvas, hitBtn, noteHost, shown = null) {
-  let renderer;
-  try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance', stencil: false });
-  } catch {
-    return null;
-  }
-  renderer.setClearColor(0x000000, 0);
-
-  const director = new Director(SCRAMBLE, SOLVE, { instant: prefs.reduced });
+export async function startStage(canvas, hitBtn, host, again, shown = null) {
+  const director = new Director(SOLVES, { instant: prefs.reduced, first: Math.floor(Math.random() * SOLVES.length) });
+  const view = await createCubeView(canvas, director);
+  if (!view) return null; // (no WebGL2: no cube, and nothing else misses it)
   const offPrefs = onPrefsChange(() => (director.instant = prefs.reduced));
-  const view = await createCubeView(director);
   const presence = createPresence(view, hitBtn);
+  const { solid, pose } = view;
 
-  // ---- scroll → solve: one span per section after the hero
-  let spans = [];
-  const measureSpans = () => {
-    const sy = window.scrollY;
-    const vh = window.innerHeight;
-    const max = Math.max(0, document.documentElement.scrollHeight - vh);
-    const boxes = SECTION_ORDER.map((name) => {
-      const el = document.querySelector(`[data-section="${name}"]`);
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { top: r.top + sy, bottom: r.bottom + sy };
-    });
-    const next = [];
-    for (let i = 1; i < SECTION_ORDER.length; i++) {
-      const b = boxes[i];
-      if (!b) continue;
-      const last = i === SECTION_ORDER.length - 1;
-      const start = Math.max(0, Math.min(b.top - vh * LINE, max - 4));
-      let end = b.bottom - vh * LINE;
-      if (last) {
-        // the last moves land as the cube settles into its spot in Let's talk (centred on
-        // the screen, src/gl/presence.js), not at the very bottom of the page, where it's half gone
-        const home = document.querySelector('[data-cube-home="contact"]')?.getBoundingClientRect();
-        if (home?.height) end = Math.min(end, home.top + sy + home.height / 2 - vh * 0.5);
-        end = Math.min(end, max - 2);
-      }
-      end = Math.max(start + 1, Math.min(end, max - 1));
-      next.push({ start, end, from: SECTION_MOVES[SECTION_ORDER[i - 1]], to: SECTION_MOVES[SECTION_ORDER[i]] });
-    }
-    // keep spans ordered and non-overlapping even on odd layouts
-    for (let i = 1; i < next.length; i++) {
-      if (next[i].start < next[i - 1].end) next[i].start = next[i - 1].end;
-      if (next[i].end <= next[i].start) next[i].end = next[i].start + 1;
-    }
-    spans = next;
-  };
-  measureSpans();
-  const offLayout = onLayout(measureSpans);
+  const pace = () => Math.max(NEAREST, Math.min(FURTHEST, (presence.lastStop() - scroll.y) / Math.max(1, director.left)));
+  // the page may load part way down: it's got as far as it would have, and nobody has to watch it
+  let y = scroll.y || window.scrollY;
+  const all = director.plan.length;
+  director.arrive(Math.min(all, Math.floor((all * y) / Math.max(1, Math.min(presence.lastStop(), scroll.max || 1)))));
+  director.roll(0.45); // (so the first one's quick to come)
 
+  // The canvas is only as big as a box round the cube (not the whole screen), and rides to
+  // it: a fraction of the pixels of a full-screen one. It's one of two sizes, for the cube in
+  // the margin and the cube on the page, so what's behind it is made again once on the way
+  // between them, not all the way down.
   let w = 0;
   let h = 0;
-  // The canvas is only as big as a box round the cube (not the whole screen):
-  // the camera still frames the full viewport, but draws just that box
-  // (setViewOffset), and the canvas rides to it. A fraction of the pixels — and
-  // so of the GPU memory — of a full-screen stage. Sizes come in steps so the
-  // drawing buffer is rarely reallocated.
+  let dpr = 1;
   let side = 0;
-  let boxX = NaN;
-  let boxY = NaN;
+  let box = [NaN, NaN];
   let dirty = true; // something changed that the last drawn frame doesn't show
   const resize = () => {
-    w = document.documentElement.clientWidth;
+    w = document.body.clientWidth;
     h = window.innerHeight;
-    // A 1× display (most external monitors) stair-steps the hairline gaps
-    // between cubies even with MSAA, so render those at 2× and let the browser
-    // downsample — cheap now the canvas is small.
-    const dpr = window.devicePixelRatio || 1;
-    renderer.setPixelRatio(dpr < 1.5 ? 2 : Math.min(dpr, 2));
+    // A 1× display (most external monitors) stair-steps the hairline gaps between cubies
+    // even with antialiasing, so that's drawn at 2× and the browser brings it down
+    const d = window.devicePixelRatio || 1;
+    dpr = d < 1.5 ? 2 : Math.min(d, 2);
     view.resize(w, h);
     side = 0;
     dirty = true;
   };
+  const roomFor = (size) => Math.ceil((size * 1.3 + 40) / 16) * 16;
   const frameBox = (st) => {
-    const want = Math.max(96, Math.ceil(((st.r * 2.6 + 48) / 48)) * 48);
+    const { small, big } = presence.sizes();
+    const want = st.r * 2 <= small * 1.08 ? roomFor(small * 1.08) : roomFor(Math.max(big, st.r * 2));
     if (want !== side) {
       side = want;
-      // (resizing clears the drawing buffer, so it must be drawn again)
-      renderer.setSize(side, side, false);
+      solid.size(side * dpr, side * dpr);
       canvas.style.width = canvas.style.height = `${side}px`;
-      boxX = NaN;
+      box = [NaN, NaN];
     }
-    const bx = Math.round(st.x - side / 2);
-    const by = Math.round(st.y - side / 2);
-    if (bx === boxX && by === boxY) return;
+    const [bx, by] = [Math.round(st.x - side / 2), Math.round(st.y - side / 2)];
+    if (bx === box[0] && by === box[1]) return;
     // the canvas and the view inside it move together, in the same drawn frame
-    boxX = bx;
-    boxY = by;
+    box = [bx, by];
     canvas.style.transform = `translate3d(${bx}px,${by}px,0)`;
-    view.setCrop(bx, by, side, side);
+    view.setCrop(bx, by, side);
     dirty = true;
   };
   resize();
   window.addEventListener('resize', resize);
+  solid.whenBack(() => (dirty = true));
 
   // ---- input: the paper-press listener asks us first (src/life/paper.js)
   let hidden = false;
-  bus.cubeAt = (x, y) => (settings.cube && !hidden ? view.pick(x, y) : null);
+  bus.cubeAt = (x, y) => (settings.cube && !hidden && solid.alive() ? view.pick(x, y) : null);
   // while the opening's played again there's no cube: not to see, nor to touch
   bus.hide = (on) => {
     hidden = on;
@@ -133,8 +94,8 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
     if (on) presence.hide();
     else presence.reveal();
   };
-  // a click twists the face under it clockwise — Shift for anticlockwise —
-  // and the twist stays: the solve carries on from wherever you leave it
+  // a click twists the face under it clockwise (Shift for anticlockwise) and the twist
+  // stays: the solve carries on from wherever you leave it
   bus.twist = (face, back = false) => {
     const turns = back ? 3 : 1;
     director.click(face, turns);
@@ -148,82 +109,82 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
   };
   bus.release = (vx, vy) => presence.release(vx, vy);
 
-  // keyboard: focus the cube's handle, then U D F B R L twist that face
+  const shuffle = () => {
+    if (director.shuffle()) presence.kick(1.4);
+  };
+  // keyboard: focus the cube's handle, then U D F B R L twist that face, and S mixes it up
   const onKey = (e) => {
     const k = e.key.toUpperCase();
-    if (FACES.includes(k) && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault();
-      bus.twist(k, e.shiftKey);
-    } else if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      bus.twist('F', e.shiftKey);
-    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (FACES.includes(k)) bus.twist(k, e.shiftKey);
+    else if (e.key === 'Enter' || e.key === ' ') bus.twist('F', e.shiftKey);
+    else if (k === 'S') shuffle();
+    else return;
+    e.preventDefault();
   };
   hitBtn?.addEventListener('keydown', onKey);
+  again?.addEventListener('click', shuffle);
 
-  // the page may load mid-scroll: arrive at that section's state without
-  // playing the moves in between (the scramble is never shown being played)
-  director.arrive(targetAt(window.scrollY, spans));
+  // the button that mixes it up: by the cube, and only once it's solved
+  let offered = false;
+  let offeredAt = '';
+  const offer = (st) => {
+    const on = director.solved && !director.active && st.seen;
+    if (on !== offered) {
+      offered = on;
+      again?.classList.toggle('is-on', on);
+      if (again) again.tabIndex = on ? 0 : -1;
+    }
+    if (!on || !again) return;
+    again.dataset.ground = groundAt(st.y);
+    // under it, or over it where there's no room under
+    const under = st.y + st.r * 0.98 + 40 < h;
+    const [bw, x] = [again.offsetWidth, st.x];
+    const at = `translate3d(${Math.round(Math.min(w - bw - 8, Math.max(8, x - bw / 2)))}px,${Math.round(under ? st.y + st.r * 0.98 : st.y - st.r * 0.98 - 34)}px,0)`;
+    if (at !== offeredAt) again.style.transform = offeredAt = at;
+  };
 
-  let shownOn = true;
-  // each turn, as it starts: a jelly squash along its axis, and — for one you made — the click of the plastic
+  // each turn, as it starts: a jelly squash along its axis, and, for one you made, the click of the plastic
   let lastActive = null;
   const onTurn = (a) => {
-    const axis = FACE_AXIS[a.move.face].axis;
     const mine = a.kind === 'visitor';
-    const quick = a.duration < 0.16;
-    presence.wobble(axis, mine ? 0.085 : quick ? 0.045 : 0.03);
+    presence.wobble(FACE_AXIS[a.move.face].axis, mine ? 0.085 : a.duration < 0.16 ? 0.045 : 0.03);
     if (mine) clack(a.duration);
   };
-  // what the last drawn frame showed: the cube's transform and its edge light
-  const drawn = { x: NaN, y: 0, s: [0, 0, 0], q: view.group.quaternion.clone(), edge: -1 };
-  const g = view.group;
+
+  let shownOn = true;
   let draws = 0;
   let laidOut = false; // the cubies are where the view last put them
   let tucked = false; // wholly off screen, canvas cleared
+  const drawn = { x: NaN, y: 0, size: [0, 0, 0], turn: [0, 0, 0, 1], edge: -1 }; // what the last drawn frame showed
   /** Roughly how far (in CSS px) any point of the cube has moved since the last drawn frame. */
   const drift = (r) => {
-    const dq = Math.min(1, Math.abs(g.quaternion.dot(drawn.q)));
-    const turn = 2 * Math.acos(dq) * r;
-    const grow = Math.max(Math.abs(g.scale.x - drawn.s[0]), Math.abs(g.scale.y - drawn.s[1]), Math.abs(g.scale.z - drawn.s[2])) * CUBE_REACH;
-    return Math.hypot(g.position.x - drawn.x, g.position.y - drawn.y) + turn + grow;
+    const dot = Math.min(1, Math.abs(pose.turn.reduce((s, v, i) => s + v * drawn.turn[i], 0)));
+    const grow = Math.max(...pose.size.map((v, i) => Math.abs(v - drawn.size[i]))) * CUBE_REACH;
+    return Math.hypot(pose.x - drawn.x, pose.y - drawn.y) + 2 * Math.acos(dot) * r + grow;
   };
   /**
    * Wholly outside the viewport: the cube's bounding sphere (jelly and all), seen
    * through the camera's perspective, doesn't reach the screen on some side.
    */
   const offScreen = (st) => {
-    const R = CUBE_REACH * Math.max(g.scale.x, g.scale.y, g.scale.z);
-    const D = view.camera.position.z;
+    const R = CUBE_REACH * Math.max(...pose.size);
+    const D = view.eye;
     // where the sphere's outline lands along one screen axis, measured from the screen's middle
-    const span = (off) => {
+    const out = (off, half) => {
       const c = Math.atan(off / D);
       const a = Math.asin(Math.min(1, R / Math.hypot(off, D)));
-      return [D * Math.tan(c - a), D * Math.tan(c + a)];
+      return D * Math.tan(c + a) < -half - 1 || D * Math.tan(c - a) > half + 1;
     };
-    const [x0, x1] = span(st.x - w / 2);
-    const [y0, y1] = span(st.y - h / 2);
-    return x1 < -w / 2 - 1 || x0 > w / 2 + 1 || y1 < -h / 2 - 1 || y0 > h / 2 + 1;
-  };
-  const draw = () => {
-    renderer.render(view.scene, view.camera);
-    drawn.x = g.position.x;
-    drawn.y = g.position.y;
-    drawn.s[0] = g.scale.x;
-    drawn.s[1] = g.scale.y;
-    drawn.s[2] = g.scale.z;
-    drawn.q.copy(g.quaternion);
-    drawn.edge = view.uniforms.uEdge.value;
-    dirty = false;
-    tucked = false;
-    draws++;
+    return out(st.x - w / 2, w / 2) || out(st.y - h / 2, h / 2);
   };
 
   const frame = (time, deltaMs) => {
     if (document.hidden) return;
     const dt = Math.min(deltaMs / 1000, 0.1);
-    // (once it's really been solved the director rests and ignores this: scrolling back up doesn't scramble it again)
-    director.setTarget(targetAt(scroll.y, spans));
+    // only ever by going down
+    if (scroll.y > y + 0.5 && !hidden) director.roll((scroll.y - y) / pace());
+    y = scroll.y;
     const done = director.tick(dt);
     if (done.length) laidOut = false;
     // switched off in Page settings: the solve keeps time, nothing is drawn
@@ -232,39 +193,41 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
       document.documentElement.classList.toggle('cube-off', !shownOn);
       if (!shownOn) {
         bus.cursorHint = null;
-        renderer.clear();
+        solid.clear();
       }
       dirty = true;
     }
-    if (!shownOn) return;
+    if (!shownOn || !solid.alive()) return;
     presence.update(dt);
+    const st = presence.state;
     if (director.active && director.active !== lastActive && !director.instant) onTurn(director.active);
     lastActive = director.active;
     if (done.some((c) => c.solved)) {
       found('solved');
       presence.celebrate();
-      if (!prefs.reduced) throwStickers(noteHost, presence.state);
+      if (!prefs.reduced) throwStickers(host, st);
     }
+    offer(st);
     // the cubies only move while a turn is in flight, or the moment one lands
     if (director.active || !laidOut) {
       view.update();
       laidOut = !director.active;
       dirty = true;
     }
-    const st = presence.state;
     frameBox(st);
     // wholly off screen (slid out past the edge while a band goes by): nothing to draw
     if (offScreen(st)) {
-      if (!tucked) renderer.clear();
-      tucked = true;
-      dirty = true;
+      if (!tucked) solid.clear();
+      tucked = dirty = true;
       return;
     }
-    // and only when something you could see has changed: well under a pixel of drift is nothing
-    if (dirty || drift(st.r) > 0.1 || Math.abs(view.uniforms.uEdge.value - drawn.edge) > 0.002) draw();
+    // and only when something you could see has changed: a fifth of a pixel is nothing
+    if (!dirty && drift(st.r) < 0.2 && Math.abs(st.edge - drawn.edge) < 0.004) return;
+    view.draw(st.edge);
+    Object.assign(drawn, { x: pose.x, y: pose.y, size: pose.size, turn: pose.turn, edge: st.edge });
+    dirty = tucked = false;
+    draws++;
   };
-  // its shaders are built out of the way, not in the first frame it's drawn in
-  await renderer.compileAsync(view.scene, view.camera).catch(() => {});
   gsap.ticker.add(frame);
 
   // fade the canvas in once the first frame is drawn and its turn has come
@@ -279,8 +242,9 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
 
   // a read-only peek for anyone curious in the console
   window.__cube = {
-    get moves() {
-      return `${director.k} / ${director.total}`;
+    /** Moves left before it's solved. */
+    get left() {
+      return director.plan.length;
     },
     get solved() {
       return director.state.isSolved();
@@ -295,21 +259,15 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
   };
 
   return {
-    director,
     stop() {
       gsap.ticker.remove(frame);
       window.removeEventListener('resize', resize);
       hitBtn?.removeEventListener('keydown', onKey);
-      offLayout();
+      again?.removeEventListener('click', shuffle);
       offPrefs();
       presence.dispose();
       view.dispose();
-      renderer.dispose();
-      bus.cubeAt = null;
-      bus.hide = null;
-      bus.twist = null;
-      bus.orbit = null;
-      bus.release = null;
+      for (const k of ['cubeAt', 'hide', 'twist', 'orbit', 'release']) bus[k] = null;
       document.documentElement.classList.remove('cube-off');
       delete window.__cube;
       canvas.classList.remove('is-ready');

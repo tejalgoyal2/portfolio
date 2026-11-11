@@ -2,44 +2,60 @@
 // caller feeds it time with tick(dt) and reads `active` to animate.
 //
 // Rules:
-// - scroll sets a target solve-move count; moves play one at a time, never skipped — a long queue
-//   (a fast scroll) speeds them up only a little, so the cube always takes its time;
-// - a jump (Home/End, a fling, a menu link) more than `catchUp` moves away becomes a speed-solve:
-//   every move still plays, in order, but the further behind it is the faster they go (down to a
-//   blur-free floor), easing back to the usual pace as it catches up — never an instant snap;
-// - scrolling back plays inverse moves;
-// - visitor clicks twist a face (either way), and the twist stays: nothing is ever undone. The
-//   solve's moves carry on from whatever state the cube is in, so a twisted cube won't come out
-//   solved at the end. A click mid-twist waits, never dropped;
-// - once the cube is really solved (by the solve or by hand) it stays put: scroll plays no more moves;
+// - `plan` is always a way to solve the cube from exactly how it stands. It starts as one
+//   of the short ones in solve.js;
+// - scrolling down lets moves of it out (roll). Scrolling up does nothing. Moves play one
+//   at a time, in order, and are never skipped: the more are waiting, the quicker they go,
+//   down to a floor that still reads as turning;
+// - a visitor's twist is played at once, and stays. The plan takes it into account: the
+//   twist's opposite goes on the front (or, if it was the next move anyway, comes off), so
+//   whatever anybody does to it, scrolling on still solves it, without a solver;
+// - once it's solved it stays solved, until it's twisted or shuffled;
+// - shuffle plays the next start backwards from solved, fast, and that's a new plan;
 // - reduced motion: everything applies instantly.
 //
-// Move kinds: 'solve' | 'unsolve' | 'visitor'
+// Move kinds: 'solve' | 'visitor' | 'shuffle'
 // ActiveMove { move, kind, duration, elapsed }   Committed { move, kind, solved? }
-import { CubeState, invertMove } from './model';
+import { CubeState, FACE_AXIS, invertMove, invertSequence } from './model.js';
+
+const opposite = (a, b) => a !== b && FACE_AXIS[a].axis === FACE_AXIS[b].axis;
+
+/** The way to solve it after somebody's played `m`, given the way to solve it before. */
+export function mend(plan, m) {
+  const back = invertMove(m);
+  // the same face is next, or next but one behind the opposite face (those two can swap)
+  const at = plan[0]?.face === m.face ? 0 : plan[1]?.face === m.face && opposite(plan[0].face, m.face) ? 1 : -1;
+  if (at < 0) return [back, ...plan];
+  const turns = (plan[at].turns + back.turns) % 4;
+  const rest = plan.filter((_, i) => i !== at);
+  return turns ? [{ face: m.face, turns }, ...rest] : rest;
+}
 
 export class Director {
   /**
-   * opts.baseDuration  seconds for one quarter turn when nothing is queued
-   * opts.minDuration   fastest a queued move may play
-   * opts.catchUp       beyond this many moves behind, it speed-solves
-   * opts.rushDuration  the fastest a speed-solve move may play
-   * opts.instant       reduced motion: apply moves instantly
+   * solves             the ways to solve it: each is also a start (played backwards from solved)
+   * opts.first         which to start with
+   * opts.baseDuration  seconds for one quarter turn when nothing's waiting
+   * opts.minDuration   the fastest a move plays with a few waiting
+   * opts.catchUp       with more than this many waiting, it hurries
+   * opts.rushDuration  the fastest it may hurry
+   * opts.instant       reduced motion: moves apply instantly
    */
-  constructor(scramble, solve, opts = {}) {
-    this.state = CubeState.solved().applyAll(scramble);
-    /** Solve moves currently applied. */
-    this.k = 0;
-    this.target = 0;
+  constructor(solves, opts = {}) {
+    this.solves = solves;
+    this.which = (opts.first ?? 0) % solves.length;
+    this.plan = [...solves[this.which]];
+    this.state = CubeState.solved().applyAll(invertSequence(this.plan));
+    /** Moves scrolling has let out and that haven't been played. */
+    this.due = 0;
+    this.played = 0;
     this.clicks = [];
-    /** Twists the visitor has made (they all stay). */
+    this.shuffling = [];
+    /** Twists the visitor has made. */
     this.twists = 0;
     this.active = null;
-    /** True once the cube has really been solved; from then on it rests. */
-    this.solvedOnce = false;
     this.instant = opts.instant ?? false;
 
-    this.solve = solve;
     this.base = opts.baseDuration ?? 0.5;
     this.min = opts.minDuration ?? 0.26;
     this.catchUp = opts.catchUp ?? 4;
@@ -47,28 +63,40 @@ export class Director {
     this.rushMin = opts.rushDuration ?? 0.062;
   }
 
-  get total() {
-    return this.solve.length;
+  get solved() {
+    return !this.plan.length && !this.shuffling.length && this.active?.kind !== 'shuffle';
   }
 
-  setTarget(k) {
-    if (this.solvedOnce) return;
-    this.target = Math.max(0, Math.min(this.solve.length, Math.round(k)));
+  /** Moves left that scrolling hasn't let out yet. */
+  get left() {
+    return Math.max(0, this.plan.length - Math.floor(this.due));
   }
 
-  /**
-   * Arrive at k solve moves at once, as if they'd always been there (the page
-   * loaded mid-scroll): no turns to watch, and no milestones.
-   */
-  arrive(k) {
-    this.setTarget(k);
-    while (this.k < this.target) this.state.apply(this.solve[this.k++]);
-    while (this.k > this.target) this.state.apply(invertMove(this.solve[--this.k]));
+  /** The page went down by enough for `n` moves (or part of one: it adds up). */
+  roll(n) {
+    if (n > 0 && this.plan.length) this.due = Math.min(this.plan.length + 0.999, this.due + n);
   }
 
-  /** Queue a visitor twist: turns 1 = clockwise, 3 = anticlockwise. */
+  /** The page was opened part way down: as if `n` had been played already. Nothing to watch. */
+  arrive(n) {
+    for (const m of this.plan.splice(0, n)) {
+      this.state.apply(m);
+      this.played++;
+    }
+  }
+
+  /** A visitor's twist: turns 1 = clockwise, 3 = anticlockwise. */
   click(face, turns = 1) {
     this.clicks.push({ face, turns });
+  }
+
+  /** Mix it up again (only a solved one can be). */
+  shuffle() {
+    if (!this.solved || this.active || this.clicks.length) return false;
+    this.which = (this.which + 1) % this.solves.length;
+    this.shuffling = invertSequence(this.solves[this.which]);
+    this.due = 0;
+    return true;
   }
 
   /** 0..1 progress of the move in flight. */
@@ -76,19 +104,9 @@ export class Director {
     return this.active ? Math.min(1, this.active.elapsed / this.active.duration) : 0;
   }
 
-  /** True while it's speed-solving to catch up with a jump. */
-  get rushing() {
-    return !this.instant && Math.abs(this.target - this.k) > this.catchUp;
-  }
-
-  /** True when nothing is moving or waiting. */
-  get idle() {
-    return !this.active && this.clicks.length === 0 && this.target === this.k;
-  }
-
-  /** Moves still to play before the cube catches up with scroll and clicks. */
-  get backlog() {
-    return this.clicks.length + Math.abs(this.target - this.k);
+  /** Moves waiting to be played. */
+  get waiting() {
+    return this.shuffling.length + this.clicks.length + Math.min(this.plan.length, Math.floor(this.due));
   }
 
   tick(dt) {
@@ -114,35 +132,40 @@ export class Director {
     return done;
   }
 
-  duration(base) {
-    if (this.instant) return 0;
-    const backlog = Math.max(1, this.backlog);
-    return Math.max(this.min, base / (1 + 0.12 * (backlog - 1)));
-  }
-
   next() {
-    const click = this.clicks.shift();
+    const go = (move, kind, duration) => ({ move, kind, duration: this.instant ? 0 : duration, elapsed: 0 });
+    if (this.shuffling.length) return go(this.shuffling[0], 'shuffle', 0.072);
+    const waiting = this.waiting;
+    // few waiting: a little quicker each. Many (a jump down the page): it hurries, quickest
+    // when it's furthest behind, easing back as it catches up
+    const pace = Math.max(this.min, this.base / (1 + 0.12 * Math.max(0, waiting - 1)));
     // your own twists are quick (and click home with a little overshoot, in the view)
-    if (click) return { move: { face: click.face, turns: click.turns }, kind: 'visitor', duration: this.instant ? 0 : Math.max(0.22, this.duration(this.base) * 0.62), elapsed: 0 };
-    if (this.target === this.k) return null;
-    // far behind: a speed-solve, fastest when furthest, easing back as it catches up
-    const gap = Math.abs(this.target - this.k);
-    const dur = gap > this.catchUp && !this.instant ? Math.max(this.rushMin, this.base / (1 + 0.5 * (gap - 1))) : this.duration(this.base);
-    if (this.target > this.k) return { move: this.solve[this.k], kind: 'solve', duration: dur, elapsed: 0 };
-    return { move: invertMove(this.solve[this.k - 1]), kind: 'unsolve', duration: dur, elapsed: 0 };
+    if (this.clicks.length) return go(this.clicks.shift(), 'visitor', Math.max(0.22, pace * 0.62));
+    if (!this.plan.length || this.due < 1) return null;
+    return go(this.plan[0], 'solve', waiting > this.catchUp ? Math.max(this.rushMin, this.base / (1 + 0.5 * (waiting - 1))) : pace);
   }
 
   commit(a) {
     this.state.apply(a.move);
-    if (a.kind === 'solve') this.k++;
-    else if (a.kind === 'unsolve') this.k--;
-    else this.twists++;
     this.active = null;
     const c = { move: a.move, kind: a.kind };
-    if (!this.solvedOnce && this.state.isSolved()) {
-      // really solved: it rests here, and scroll plays nothing more over it
-      this.solvedOnce = true;
-      this.target = this.k;
+    if (a.kind === 'shuffle') {
+      this.shuffling.shift();
+      if (!this.shuffling.length) this.plan = [...this.solves[this.which]];
+      return c;
+    }
+    if (a.kind === 'solve') {
+      this.plan.shift();
+      this.due -= 1;
+      this.played++;
+    } else {
+      this.plan = mend(this.plan, a.move);
+      this.twists++;
+    }
+    // (by the plan, or somebody beat it to it)
+    if (this.state.isSolved()) {
+      this.plan = [];
+      this.due = 0;
       c.solved = true;
     }
     return c;

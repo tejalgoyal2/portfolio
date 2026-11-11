@@ -8,14 +8,16 @@
 //   face under it (Shift for the other way); hold and drag to turn the whole
 //   cube and look at it from any side (it keeps the view, with a little glide);
 // - at the end it comes back out of the margin into its own spot in Let's talk,
-//   big again, so the last moves of the solve play where you can see them;
+//   big again, so the last moves of the solve play where you can see them. And there
+//   it stays, in the middle of the screen, while that page goes by behind it: the
+//   column it's in is empty all the way down. (Where it isn't, on a narrow screen, it
+//   goes back to the margin once its spot has scrolled off);
 // - it leans a little towards the cursor when you're near, and jolts when a
 //   face you turned snaps round, on a quick spring; left alone, it only turns;
 // - and a bit jelly: every turn squashes it a touch along the turning axis
 //   (bulging round the middle) and it springs back, so a run of quick turns
 //   while it speed-solves wobbles through like a jelly instead of rattling;
 // - touch: a tap twists a face. Reduced motion: no turn, no fidget.
-import { Euler, Quaternion, Vector3 } from 'three';
 import { gsap } from 'gsap';
 import { pointer } from '../life/pointer';
 import { prefs } from '../life/prefs';
@@ -25,6 +27,7 @@ import { onLayout } from '../life/layout';
 import { bus } from '../life/bus';
 import { Spring, clamp, lerp, smoothstep } from '../life/spring';
 import { CUBE_REACH } from './cube-view';
+import { about, after, tilted, turns, unit } from './maths';
 import { scroll } from '../life/scroll';
 
 const NEAR = 160;
@@ -39,10 +42,12 @@ export function createPresence(view, hitBtn) {
   // the slot and the page's text, in document coordinates
   let slot = null; // { x, y, w, h }
   let finale = null;
+  let stays = false; // there's room beside everything in Let's talk for it to stay
   let containerW = window.innerWidth * 0.92;
   let mask = []; // { x, y, w, h }
-  // the viewport's width without the scrollbar, measured on layout changes (reading it per frame forces a style recalc)
-  let vwNow = document.documentElement.clientWidth;
+  // the page's width without the scrollbar, measured on layout changes (reading it per frame forces
+  // a style recalc). The body's: the root says it's as wide as the window, whatever's kept for the bar
+  let vwNow = document.body.clientWidth;
   const measure = () => {
     const sy = window.scrollY;
     if (slotEl) {
@@ -52,9 +57,11 @@ export function createPresence(view, hitBtn) {
     if (finaleEl) {
       const r = finaleEl.getBoundingClientRect();
       finale = r.width > 0 ? { x: r.left, y: r.top + sy, w: r.width, h: r.height } : null;
+      const sheet = document.querySelector('.grateful-sheet')?.getBoundingClientRect();
+      stays = !!finale && (!sheet || sheet.right < r.left + r.width * 0.08);
     }
     if (containerEl) containerW = containerEl.getBoundingClientRect().width;
-    vwNow = document.documentElement.clientWidth;
+    vwNow = document.body.clientWidth;
     mask = measureMask(4, false);
   };
   measure();
@@ -115,20 +122,18 @@ export function createPresence(view, hitBtn) {
   const spin = { v: 0 };
   const pop = { v: 1 };
   // the visitor's own view of the cube: a drag turns it, and it glides to rest
-  const orbitQ = new Quaternion();
-  const dragQ = new Quaternion();
-  const axisX = new Vector3(1, 0, 0);
+  let orbitQ = [0, 0, 0, 1];
+  const ACROSS = [1, 0, 0];
+  const UP = [0, 1, 0];
   let dragging = false;
   let glideX = 0;
   let glideY = 0;
   const ORBIT = 0.0085; // rad per px dragged
+  const pushed = (dx, dy) => (orbitQ = unit(turns(about(ACROSS, dy * ORBIT), about(UP, dx * ORBIT), orbitQ)));
   function orbit(dx, dy) {
     dragging = true;
     glideX = glideY = 0;
-    dragQ.setFromAxisAngle(upAxis, dx * ORBIT);
-    orbitQ.premultiply(dragQ);
-    dragQ.setFromAxisAngle(axisX, dy * ORBIT);
-    orbitQ.premultiply(dragQ);
+    pushed(dx, dy);
   }
   function release(vx, vy) {
     dragging = false;
@@ -152,14 +157,8 @@ export function createPresence(view, hitBtn) {
     jig.vx += (Math.random() - 0.5) * 3.2 * amt;
     jig.vy += (Math.random() - 0.5) * 3.2 * amt;
   };
-  const jigQ = new Quaternion();
-  const jigE = new Euler();
-  const q = new Quaternion();
-  const qSpin = new Quaternion();
-  const baseQ = new Quaternion().setFromEuler(new Euler(0.5, -0.7, 0, 'XYZ'));
-  const turnAxis = new Vector3(0.18, 1, 0.12).normalize();
-  const upAxis = new Vector3(0, 1, 0);
-  const turnQ = new Quaternion();
+  const BASE = tilted(0.5, -0.7);
+  const TURN_ABOUT = unit([0.18, 1, 0.12]);
   let lastHit = '';
   let lastHitAt = '';
 
@@ -214,10 +213,12 @@ export function createPresence(view, hitBtn) {
     // the finale: out of the margin and into its spot in Let's talk
     if (finale) {
       const fy = finale.y + finale.h / 2 - scroll.y;
-      const u = smoothstep(H * 1.05, H * 0.5, fy);
+      let u = smoothstep(H * 1.05, H * 0.5, fy);
+      if (!stays) u *= smoothstep(-H * 0.35, -H * 0.02, fy); // and away again
       if (u > 0) {
         cx = lerp(cx, finale.x + finale.w / 2, u);
-        cy = lerp(cy, fy + float * 0.6, u);
+        // it comes up the page with its spot as far as the middle of the screen, and stops
+        cy = lerp(cy, (stays ? Math.max(fy, H * 0.5) : fy) + float * 0.6, u);
         size = lerp(size, finale.w, u);
       }
     }
@@ -233,10 +234,7 @@ export function createPresence(view, hitBtn) {
     // a released drag glides a moment, then stops
     if (!dragging && (Math.abs(glideX) > 1 || Math.abs(glideY) > 1)) {
       const f = Math.exp(-4 * dt);
-      dragQ.setFromAxisAngle(upAxis, glideX * dt * ORBIT);
-      orbitQ.premultiply(dragQ);
-      dragQ.setFromAxisAngle(axisX, glideY * dt * ORBIT);
-      orbitQ.premultiply(dragQ);
+      pushed(glideX * dt, glideY * dt);
       glideX *= f;
       glideY *= f;
     }
@@ -246,18 +244,17 @@ export function createPresence(view, hitBtn) {
     if (first) edge.snap(edge.target);
     else edge.step(dt);
 
-    // ---- write the transform (the camera maps one unit to one CSS pixel)
-    const g = view.group;
-    g.position.set(cx - W / 2, H / 2 - cy, 0);
+    // ---- how it stands (one unit is one CSS pixel)
+    const g = view.pose;
+    g.x = cx - W / 2;
+    g.y = H / 2 - cy;
     const show = shown.step(dt);
     const base = Math.max(0.001, (rad / CUBE_REACH) * (0.92 + 0.08 * show) * pop.v);
     for (let i = 0; i < 3; i++) {
       sqV[i] += (-170 * sq[i] - 9 * sqV[i]) * dt;
       sq[i] = clamp(sq[i] + sqV[i] * dt, -0.12, 0.12);
     }
-    g.scale.set(base * (1 + sq[0]), base * (1 + sq[1]), base * (1 + sq[2]));
-    turnQ.setFromAxisAngle(turnAxis, reduced ? TURN_REST : turn);
-    qSpin.setFromAxisAngle(upAxis, spin.v);
+    g.size = sq.map((v) => base * (1 + v));
     // lean towards a nearby cursor, wobble back
     if (!reduced) {
       const lean = near && !dragging ? 0.13 : 0;
@@ -268,12 +265,9 @@ export function createPresence(view, hitBtn) {
       jig.x += jig.vx * dt;
       jig.y += jig.vy * dt;
     }
-    jigQ.setFromEuler(jigE.set(jig.x, jig.y, 0));
-    q.copy(orbitQ).multiply(jigQ).multiply(qSpin).multiply(baseQ).multiply(turnQ);
-    g.quaternion.copy(q);
+    g.turn = turns(orbitQ, tilted(jig.x, jig.y), about(UP, spin.v), after(BASE, about(TURN_ABOUT, reduced ? TURN_REST : turn)));
     first = false;
-
-    view.setEdge(edge.value);
+    state.edge = edge.value;
 
     state.x = cx;
     state.y = cy;
@@ -295,6 +289,11 @@ export function createPresence(view, hitBtn) {
       if (at !== lastHitAt) hitBtn.style.transform = lastHitAt = at;
     }
   }
+
+  /** How big it's drawn, in the two places it can be: in the margin, and in its spots on the page. */
+  const sizes = () => ({ small: dockSize(), big: Math.max(slot?.w || 0, finale?.w || 0, dockSize()) });
+  /** How far down the page it's settled into its spot in Let's talk. */
+  const lastStop = () => (finale ? finale.y + finale.h / 2 - vh() / 2 : Infinity);
 
   /** The solve completes: a hop and one full turn, settling back. */
   function celebrate() {
@@ -321,5 +320,5 @@ export function createPresence(view, hitBtn) {
     bus.cursorHint = null;
   }
 
-  return { update, celebrate, reveal, hide, dispose, orbit, release, kick, wobble, state };
+  return { update, celebrate, reveal, hide, dispose, orbit, release, kick, wobble, state, sizes, lastStop };
 }
