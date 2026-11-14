@@ -1,5 +1,5 @@
 // The car in Let's talk: the little rally car
-// (public/models/car-display.glb) on a road along the bottom of the red
+// (scripts/models/car-display.glb, packed by scripts/models/bake.mjs into models/car.bin) on a road along the bottom of the red
 // finale. It drives in from the left the first time the section comes into
 // view — pulling away fast, a long easy roll to a stop — then idles with a
 // small engine shiver, and rolls a little with the page's scroll. Point at it
@@ -8,84 +8,62 @@
 //
 // Its own small canvas, the width of the road and only as tall as the car: a
 // second, tiny WebGL view (one shared canvas round both the cube and the car
-// would have to span most of the screen down here). Drawn from the shared
-// gsap.ticker, only while the road is on screen. three.js is already loaded
-// by the cube's stage by the time anyone scrolls this far.
+// would have to span most of the screen down here), with the cube's own small
+// renderer (solid.js). Drawn from the shared gsap.ticker, only while the road is on screen.
 // Reduced motion: it's parked in its spot; the headlights still wink.
-import {
-  Box3,
-  Color,
-  DirectionalLight,
-  Group,
-  HemisphereLight,
-  OrthographicCamera,
-  Scene,
-  Vector3,
-  WebGLRenderer,
-} from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { gsap } from 'gsap';
 import { prefs } from '../life/prefs';
 import { scroll } from '../life/scroll';
 import { found } from '../life/discover';
+import modelUrl from './models/car.bin?url';
+import { linear, rows, tilted } from './maths';
+import { createSolid, readModel } from './solid';
 
-const HEADLIGHT = new Color('#fff1c2');
+const HEADLIGHT = linear('#fff1c2');
+
+// one unit is one CSS pixel, seen square on from a long way off: the canvas is the road's
+// width and the car's height. A part is turned about its own middle (`mid`), then the whole
+// car stands where it is on the road
+const VS = `
+in vec4 xyz;in vec3 dir;
+uniform float scale;uniform vec3 mid,lift,at,view;uniform mat3 part,stand;uniform float big;
+out vec3 n;flat out int m;
+void main(){
+  m=int(xyz.w);n=stand*(part*dir);
+  vec3 v=stand*((part*(xyz.xyz*scale-mid)+mid+lift)*big)+at;
+  gl_Position=vec4(v.x/view.x*2.-1.,v.y/view.y*2.-1.,-v.z/view.z,1.);
+}`;
+const FS = `
+in vec3 n;flat in int m;out vec4 c;
+uniform vec4 look[16];uniform vec4 shine[16];uniform vec3 beam;
+void main(){
+  vec3 N=normalize(gl_FrontFacing?n:-n);
+  c=ink(lit(look[m].rgb,look[m].a,shine[m].a,shine[m].rgb+(m==LAMP?beam:vec3(0.)),N,vec3(0.,0.,1.)));
+}`;
+const STILL = rows([0, 0, 0, 1]);
 
 export async function startCarStage({ road, canvas, hit, note, beam }) {
-  let renderer;
-  try {
-    renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power', stencil: false });
-  } catch {
-    return null;
-  }
-  renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const model = await readModel(modelUrl).catch(() => null);
+  const solid =
+    model &&
+    createSolid(canvas, {
+      model,
+      vs: VS,
+      fs: FS.replace('LAMP', model.lamps[0]),
+      lights: { sky: ['#fffaf0', 1.9], ground: '#5a2a24', lamps: [['#fff6ea', 1.6, [-0.4, 1, 0.8]]] },
+      setUp(gl, p) {
+        gl.uniform4fv(p.u('look'), model.materials.flatMap(([r, g, b, metal]) => [r, g, b, metal]));
+        gl.uniform4fv(p.u('shine'), model.materials.flatMap(([, , , , rough, r, g, b]) => [r, g, b, rough]));
+      },
+    });
+  if (!solid) return null;
+  await solid.ready;
 
-  const gltf = await new GLTFLoader().loadAsync('/models/car-display.glb');
-  const model = gltf.scene;
-
-  // the wheels on their own pivots (so they spin about their axles), the body on its own (so it can shiver)
-  const car = new Group();
-  const body = new Group();
-  car.add(body);
-  body.add(model);
-  model.updateMatrixWorld(true);
-  const wheels = [];
-  const wheelNodes = [];
-  model.traverse((o) => /^pv_wheel\d$/.test(o.name) && wheelNodes.push(o));
-  for (const w of wheelNodes) {
-    const centre = new Box3().setFromObject(w).getCenter(new Vector3());
-    const pivot = new Group();
-    pivot.position.copy(centre);
-    car.add(pivot);
-    car.updateMatrixWorld(true);
-    pivot.attach(w);
-    wheels.push(pivot);
-  }
-  // the headlights, so they can wink
-  const lamps = [];
-  model.traverse((o) => {
-    if (!o.isMesh || !/^(headlights|headlightsPod\d)$/.test(o.name)) return;
-    o.material = o.material.clone();
-    o.material.emissive = HEADLIGHT.clone();
-    o.material.emissiveIntensity = 0;
-    lamps.push(o.material);
-  });
-
-  const size = new Box3().setFromObject(car).getSize(new Vector3());
-  const scene = new Scene();
   // a three-quarter view: turned a touch towards you, seen a little from above
-  const stand = new Group();
-  stand.add(car);
-  stand.rotation.set(0.26, -0.38, 0);
-  scene.add(stand);
-  scene.add(new HemisphereLight('#fffaf0', '#5a2a24', 1.9));
-  const key = new DirectionalLight('#fff6ea', 1.6);
-  key.position.set(-0.4, 1, 0.8);
-  scene.add(key);
+  const stand = rows(tilted(0.26, -0.38));
+  const size = { x: model.size[0], y: model.size[1] };
+  const [body, ...wheels] = model.parts;
 
-  // one unit = one css px: the canvas is the road's width and the car's height
-  const camera = new OrthographicCamera(0, 1, 1, 0, -2000, 2000);
   let W = 1;
   let H = 1;
   let scale = 1;
@@ -97,15 +75,10 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
     const len = W < 720 ? 150 : 230; // the car's length on screen
     scale = len / size.x;
     H = Math.ceil(size.y * scale * 1.5 + 16);
-    renderer.setSize(W, H, false);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    solid.size(Math.floor(W * dpr), Math.floor(H * dpr));
     canvas.style.width = `${W}px`;
     canvas.style.height = `${H}px`;
-    camera.left = 0;
-    camera.right = W;
-    camera.top = H;
-    camera.bottom = 0;
-    camera.updateProjectionMatrix();
-    stand.scale.setScalar(scale);
   };
   resize();
   window.addEventListener('resize', resize);
@@ -119,6 +92,9 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
   let arrived = prefs.reduced;
   let t = 0;
   let flashT = -1;
+  let shiver = 0; // the body's own small moves: up, and tipped
+  let tip = 0;
+  let glow = 0;
   let on = false;
 
   const io = new IntersectionObserver(([e]) => {
@@ -150,8 +126,6 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
   hit.addEventListener('click', flash);
 
   const place = () => {
-    // the car stands on the road: wheels at the bottom edge of the canvas, a few px in
-    stand.position.set(x, 12, 0);
     const len = size.x * scale;
     hit.style.transform = `translate3d(${(x - len * 0.55).toFixed(1)}px,0,0)`;
     hit.style.width = `${(len * 1.1).toFixed(0)}px`;
@@ -174,17 +148,15 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
       x += v * dt;
     }
     spin -= (v * dt) / (0.42 * scale);
-    for (const w of wheels) w.rotation.z = spin;
     // the engine idling: a small shiver of the body; a squat as it pulls away, a dip as it brakes
-    const idle = prefs.reduced || hovering ? 0 : Math.sin(t * 38) * 0.006 + Math.sin(t * 11) * 0.004;
-    body.position.y = idle;
-    body.rotation.z += (Math.max(-0.06, Math.min(0.06, -v * 0.00018)) - body.rotation.z) * Math.min(1, dt * 8);
+    shiver = prefs.reduced || hovering ? 0 : Math.sin(t * 38) * 0.006 + Math.sin(t * 11) * 0.004;
+    tip += (Math.max(-0.06, Math.min(0.06, -v * 0.00018)) - tip) * Math.min(1, dt * 8);
     // the headlights: two winks
     if (flashT >= 0) {
       flashT += dt;
       const p = flashT / 0.7;
       const k = p >= 1 ? 0 : Math.max(0, Math.sin(p * Math.PI * 4)) ** 0.6;
-      for (const m of lamps) m.emissiveIntensity = k * 2.4;
+      glow = k * 2.4;
       beam?.style.setProperty('--on', k.toFixed(3));
       if (p >= 1) flashT = -1;
     }
@@ -197,11 +169,21 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
       placedAt = x;
       place();
     }
-    renderer.render(scene, camera);
+    draw();
   };
+  const draw = () => {
+    if (!solid.alive()) return;
+    solid.begin({ at: [x, 12, 0] /* wheels on the road: a few px in from the canvas's foot */, view: [W, H, 2000], big: scale, stand, mid: [0, 0, 0], lift: [0, shiver, 0], part: rows(tilted(0, 0, tip)), beam: HEADLIGHT.map((c) => c * glow) });
+    solid.draw(body);
+    for (const w of wheels) {
+      solid.set({ mid: w.at, lift: [0, 0, 0], part: spin ? rows(tilted(0, 0, spin)) : STILL });
+      solid.draw(w);
+    }
+  };
+  solid.whenBack(draw);
   gsap.ticker.add(tick);
   place();
-  renderer.render(scene, camera);
+  draw();
   canvas.classList.add('is-ready');
 
   return () => {
@@ -214,6 +196,6 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
     hit.removeEventListener('focus', onEnter);
     hit.removeEventListener('blur', onLeave);
     hit.removeEventListener('click', flash);
-    renderer.dispose();
+    solid.drop();
   };
 }

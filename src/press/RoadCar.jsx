@@ -21,8 +21,8 @@ export default function RoadCar() {
       async ([e]) => {
         if (!e.isIntersecting) return;
         near.disconnect();
-        const { startCarStage } = await import('../gl/car-stage');
-        if (cancelled) return;
+        const { startCarStage } = await import('../gl/car-stage').catch(() => ({}));
+        if (cancelled || !startCarStage) return; // (the road's just a road)
         stop = await startCarStage({
           road,
           canvas: road.querySelector('.car-canvas'),
