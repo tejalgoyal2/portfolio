@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
-import { looseType, sweep } from '../life/looseType';
+import { headPlay } from '../life/headPlay';
+import { session } from '../life/store';
 
 /**
  * A headline that sets like movable type — each glyph drops, rotates a touch,
@@ -10,15 +11,12 @@ import { looseType, sweep } from '../life/looseType';
  * tell). Reduced-motion → plain appearance.
  *
  *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)   misregister: bool
- *   showLoose: once set, the letters lift once as if a cursor had passed (so people find they're loose);
- *     'zigzag' runs it line by line, back and forth
+ *   play: the one small thing it does when it's pointed at (src/life/headPlay.js), different for each
  *   a line break in the text is a line break in the headline
  *   inview: play on an IntersectionObserver instead of a ScrollTrigger — use it
  *   on terminal/edge sections where ScrollTrigger's computed start can fail to
  *   fire under Lenis, which would otherwise strand the glyphs at opacity 0.
  *
- * Once set, the glyphs come loose (src/life/looseType): they lift near the
- * cursor and drop back into place.
  */
 export default function KineticHeadline({
   children,
@@ -29,7 +27,7 @@ export default function KineticHeadline({
   spread = true,
   intro = false,
   inview = false,
-  showLoose = false,
+  play = null,
 }) {
   const rootRef = useRef(null);
   const text = String(children);
@@ -39,7 +37,7 @@ export default function KineticHeadline({
     const root = rootRef.current;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let detach;
-    let loosen;
+    let still;
 
     const ctx = gsap.context(() => {
       const chars = gsap.utils.toArray('.kh-char');
@@ -67,12 +65,10 @@ export default function KineticHeadline({
           duration: 0.5,
         }
       );
-      // the type has set — now it can come loose
+      // the type has set: now it can be played with
       tl.eventCallback('onComplete', () => {
-        loosen?.();
-        loosen = looseType(root);
-        // and, where asked, show it once: the letters lift as if a cursor had passed
-        if (showLoose) setTimeout(() => sweep(root, showLoose === 'zigzag'), 250);
+        still?.();
+        still = headPlay(root, play);
       });
       if (misregister) {
         tl.fromTo(
@@ -94,11 +90,11 @@ export default function KineticHeadline({
       // intro headlines wait for the loader to lift (press:loaded), or play at
       // once if the loader already ran this session.
       if (intro) {
-        const play = () => tl.play(0);
-        if (sessionStorage.getItem('press-loaded')) play();
+        const start = () => tl.play(0);
+        if (session.get('press-loaded')) start();
         else {
-          window.addEventListener('press:loaded', play, { once: true });
-          detach = () => window.removeEventListener('press:loaded', play);
+          window.addEventListener('press:loaded', start, { once: true });
+          detach = () => window.removeEventListener('press:loaded', start);
         }
       } else if (useIO) {
         const io = new IntersectionObserver(
@@ -117,10 +113,10 @@ export default function KineticHeadline({
 
     return () => {
       detach?.();
-      loosen?.();
+      still?.();
       ctx.revert();
     };
-  }, [text, misregister, spread, intro, inview, showLoose]);
+  }, [text, misregister, spread, intro, inview, play]);
 
   return (
     <Tag ref={rootRef} className={`kinetic kinetic--${font} ${className}`} aria-label={text.replace('\n', ' ')}>

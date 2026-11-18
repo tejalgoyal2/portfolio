@@ -259,6 +259,12 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
   display: inline-block;
   width: 0.26em;
 }
+/* something written on it in pen, when it's pointed at (src/life/headPlay.js) */
+.kh-word { position: relative; }
+.kh-pen { position: absolute; height: auto; overflow: visible; pointer-events: none; fill: none; stroke: var(--red); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.kh-pen path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+[data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
+[data-ground='red'] .kh-pen { stroke: var(--paper); }
 .kh-ghost {
   white-space: pre-line;
   position: absolute;
@@ -438,7 +444,7 @@ button.press-stamp {
  * transform-only — compositor-cheap, no reflow — and wraps at one run-width for
  * a seamless loop. Mostly monospace wire copy; the occasional red handwritten
  * aside (--font-pen) breaks the formality the way an editor's margin note would.
- * Pauses on hover; holds dead still under reduced motion. */
+ * Pauses on hover, and can be pulled along and thrown; it doesn't crawl under reduced motion. */
 .wire {
   position: relative;
   overflow: hidden;
@@ -482,6 +488,12 @@ button.press-stamp {
   color: var(--paper);
   opacity: 0.82;
 }
+a.wire-item { text-decoration: none; transition: opacity 0.2s, color 0.2s; }
+a.wire-item:hover { opacity: 1; color: oklch(72% 0.19 27); }
+/* a tape: take hold of it and pull */
+.wire { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.wire.is-held { cursor: grabbing; }
+.wire.is-held a { pointer-events: none; }
 .wire-item--pen {
   font-family: var(--font-pen);
   font-size: 1.45rem;
