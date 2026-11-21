@@ -1,12 +1,15 @@
 import { prefs } from './prefs';
+import { scroll } from './scroll';
 import { settings } from './settings';
+import { iconSet } from './iconSet';
 import { RIPPLE_SPEED } from './iconDrift';
 import { SKILL_ICONS } from '../data/skillIcons';
 
 /**
  * The skills arrive as their own icons, assembling like type being set from
- * a scattered case. Each group waits until you've scrolled to it (once a
- * visit — scroll back and it's simply there); then its icons come in all at
+ * a scattered case. Each group waits until you're there and have slowed down:
+ * scrolling past at speed doesn't use it up. Go a good way off and it's put away
+ * again, and it's quicker the next time you're back. Its icons come in all at
  * once from every side — one from the left, the next from the right, one from
  * far behind on the left (small, growing), one from past your shoulder on the
  * right (big, shrinking), and so on round — each on its own easy curve,
@@ -17,12 +20,14 @@ import { SKILL_ICONS } from '../data/skillIcons';
  *
  * The cells are hidden from the very first paint until their icon lands
  * (Skills.jsx sets that up before anything is drawn), so you never see them
- * first. A group already scrolled past when this starts is simply there.
+ * first.
  *
  * Afterwards a cell shows its icon when asked — point at it, tap it, or let a
  * click's ripple on the paper nearby pass through it: the word rolls up out
  * of the cell and the icon rolls up into it from below, like a counter
- * turning over (and back again).
+ * turning over (and back again). And so that people know to ask, one does it by
+ * itself every few seconds while you're reading here, one at a time and never
+ * the one you're on. Once you've tried a few, it stops.
  *
  * Light by design: plain <img>s moved with transforms and opacity only (the
  * compositor does the work), a handful of keyframes each, removed as they
@@ -41,16 +46,19 @@ const DIRS = [
   { k: 'behind-right', s: 0.2 },
   { k: 'front-left', s: 2.6 },
 ];
-const WAVE_GAP = 600; // ms at least between one group's arrival and the next
+const WAVE_GAP = 420; // ms at least between one group's arrival and the next
+const CALM = 420; // px/s: slower than this, and somebody's reading
+const HINT = [2300, 3900]; // ms between one rolling over by itself and the next
+const KNOWS = 3; // skills tried before there's nothing left to hint at
 const NEAR_WAVE = 260; // px: cells this close to a ripple show their icons
 
 let urls = null;
 let loading = null;
 function loadIcons() {
-  loading ||= Promise.all([import('./brands'), import('./icons')]).then(([{ brandURL }, { ICON }]) => {
+  loading ||= Promise.all([import('./brands').catch(() => null), iconSet()]).then(([brands, { ICON }]) => {
     urls = {};
     for (const [skill, m] of Object.entries(SKILL_ICONS)) {
-      if (m.brand) urls[skill] = brandURL(m.brand);
+      if (m.brand) urls[skill] = brands?.brandURL(m.brand);
       else if (ICON[m.icon]) {
         const svg = ICON[m.icon].replace(/stroke="currentColor"/g, `stroke="${INK}"`);
         urls[skill] = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -119,7 +127,7 @@ export function startSkillArrive(section) {
   let layer = null;
   let landedCount = 0;
   const landed = (slug) => {
-    if (slug.classList.contains('is-landed')) return;
+    if (slug.classList.contains('is-landed') || waiting.size === cats.length) return; // (or it's been put away since)
     slug.classList.add('is-landed');
     if (++landedCount >= slugs.length) {
       section.classList.remove('skills-await');
@@ -128,9 +136,37 @@ export function startSkillArrive(section) {
     }
   };
 
-  // ---- the arrival: each group once, as you reach it
-  if (!prefs.reduced) {
+  // ---- the arrival: a group at a time, once you're there and not just passing
+  let quick = false; // it's been done before
+  let nextAt = 0;
+  let calmFor = 0;
+  let here = false;
+  const waiting = new Set();
+  const look = (dt) => {
+    calmFor = Math.abs(scroll.v) < CALM ? calmFor + dt : 0;
+    if (calmFor < 90 || !waiting.size || document.hidden) return;
+    const now = performance.now();
+    if (now < nextAt) return;
+    for (const c of waiting) {
+      const r = cats[c].getBoundingClientRect();
+      if (r.top > scroll.vh * 0.8 || r.bottom < 60) continue;
+      waiting.delete(c);
+      nextAt = now + (quick ? WAVE_GAP * 0.5 : WAVE_GAP);
+      loadIcons().then(() => assemble(c));
+      return;
+    }
+  };
+  // put away, to be done again
+  const reset = () => {
+    layer?.remove();
+    layer = null;
+    landedCount = 0;
+    slugs.forEach((sl) => sl.classList.remove('is-landed', 'is-icon'));
     section.classList.add('skills-await');
+    cats.forEach((_, c) => waiting.add(c));
+  };
+  if (!prefs.reduced) {
+    reset();
     // fetch the icons only as the case gets near, not with the page
     const soon = new IntersectionObserver(
       ([e]) => {
@@ -141,40 +177,47 @@ export function startSkillArrive(section) {
       { rootMargin: '900px 0px' }
     );
     soon.observe(grid);
-    observers.push(soon);
-
-    // a group comes in when its label is a good way up the screen, in order
-    let nextAt = 0;
-    let waiting = cats.length;
-    const queue = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          queue.unobserve(e.target);
-          const c = cats.indexOf(e.target);
-          const now = performance.now();
-          const at = Math.max(now, nextAt);
-          nextAt = at + WAVE_GAP;
-          later(async () => {
-            await loadIcons();
-            assemble(c);
-            if (--waiting === 0) queue.disconnect();
-          }, at - now);
-        }
+    const near = new IntersectionObserver(([e]) => (here = e.isIntersecting));
+    near.observe(section);
+    // a good way off, all of it: out of sight, so nobody sees it go
+    const gone = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting || waiting.size === cats.length) return;
+        quick = true;
+        timers.forEach(clearTimeout);
+        timers.clear();
+        reset();
       },
-      { rootMargin: '0px 0px -28% 0px' }
+      { rootMargin: '70% 0px' }
     );
-    // a group already scrolled past (a reload halfway down the page) is simply there
-    cats.forEach((cat) => {
-      if (cat.getBoundingClientRect().bottom < 0) {
-        waiting--;
-        cat.querySelectorAll('.skill').forEach((sl) => landed(sl));
-      } else queue.observe(cat);
-    });
-    observers.push(queue);
+    gone.observe(section);
+    observers.push(soon, near, gone);
   }
 
+  // ---- and one rolling over by itself, now and then
+  const tried = new Set();
+  let hintIn = HINT[0];
+  let last = null;
+  const hint = (dt) => {
+    if (prefs.reduced || waiting.size || tried.size >= KNOWS || landedCount < slugs.length) return;
+    if (calmFor < 500 || document.hidden || (hintIn -= dt) > 0) return;
+    hintIn = rnd(...HINT);
+    const could = slugs.filter((sl) => {
+      const r = sl.getBoundingClientRect();
+      return sl !== last && r.top > 60 && r.bottom < scroll.vh - 20 && !sl.matches(':hover') && !sl.classList.contains('is-icon');
+    });
+    last = could[Math.floor(Math.random() * could.length)];
+    if (last) show(last, 1250);
+  };
+  const BEAT = 90;
+  const beat = setInterval(() => {
+    if (!here) return;
+    look(BEAT);
+    hint(BEAT);
+  }, BEAT);
+
   function assemble(c) {
+    if (waiting.size === cats.length) return; // (gone again while the icons were coming)
     if (!layer) {
       layer = document.createElement('div');
       layer.className = 'skill-flyers';
@@ -193,8 +236,8 @@ export function startSkillArrive(section) {
       const url = urls?.[slug.dataset.skill];
       const r = slug.getBoundingClientRect();
       const slot = { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 };
-      const delay = i * 60 + rnd(0, 80);
-      const dur = rnd(1300, 1600);
+      const delay = i * (quick ? 34 : 60) + rnd(0, 80);
+      const dur = quick ? rnd(820, 1000) : rnd(1300, 1600);
       if (!url) {
         later(() => setIn(slug), delay + dur * 0.8);
         return;
@@ -265,7 +308,10 @@ export function startSkillArrive(section) {
   const onOver = (e) => {
     if (e.pointerType === 'touch') return;
     const slug = e.target.closest?.('.skill');
-    if (slug && !slug.contains(e.relatedTarget)) show(slug);
+    if (slug && !slug.contains(e.relatedTarget)) {
+      tried.add(slug);
+      show(slug);
+    }
   };
   const onOut = (e) => {
     if (e.pointerType === 'touch') return;
@@ -276,6 +322,7 @@ export function startSkillArrive(section) {
   const onClick = (e) => {
     const slug = e.target.closest?.('.skill');
     if (!slug) return;
+    tried.add(slug);
     show(slug, 1300);
   };
   // a ripple from a click on the paper nearby: each slug it reaches flashes its icon as the wave passes
@@ -304,6 +351,7 @@ export function startSkillArrive(section) {
   window.addEventListener('life:press', onPress);
 
   return () => {
+    clearInterval(beat);
     observers.forEach((o) => o.disconnect());
     timers.forEach(clearTimeout);
     slugs.forEach((s) => clearTimeout(s._iconT));
