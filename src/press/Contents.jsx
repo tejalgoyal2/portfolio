@@ -8,6 +8,8 @@ import { prefs } from '../life/prefs';
 import { SECTIONS } from '../data/sections';
 import PageSettings from './PageSettings';
 import { scroll } from '../life/scroll';
+import { goTo } from '../life/goTo';
+import { iconSet } from '../life/iconSet';
 
 /**
  * The running head — a band of glass across the top of the page, ruled off
@@ -33,7 +35,6 @@ import { scroll } from '../life/scroll';
  *
  * Narrow screens: where you are, the rule, Contents (a small list), settings.
  */
-const BAND = 64; // px of page under the bar, which a jump clears
 export default function Contents() {
   const [current, setCurrent] = useState(0);
   const [open, setOpen] = useState(false);
@@ -53,7 +54,7 @@ export default function Contents() {
   useEffect(() => {
     // the icon set is a big file: fetched once the page has printed, not with it
     const stopIcons = afterPrint(() => {
-      import('../life/icons').then(({ ICON }) => setIcons(ICON));
+      iconSet().then(({ ICON }) => setIcons(ICON));
     });
     const offNib = onNib(setPen);
     return () => {
@@ -206,15 +207,8 @@ export default function Contents() {
   }, [current]);
 
   const go = useCallback((i) => {
-    const el = document.querySelector(`[data-section="${SECTIONS[i].key}"]`);
-    if (!el) return;
     setOpen(false);
-    const top = i === 0 ? 0 : el.getBoundingClientRect().top + window.scrollY - BAND;
-    if (window.__lenis) window.__lenis.scrollTo(top, { duration: 1.3 });
-    else window.scrollTo({ top, behavior: 'smooth' });
-    // keyboard readers land on the section they chose
-    el.setAttribute('tabindex', '-1');
-    el.focus({ preventScroll: true });
+    goTo(SECTIONS[i].key);
   }, []);
 
   // the narrow-screen list: Escape or a click elsewhere closes it

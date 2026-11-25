@@ -1,110 +1,156 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { BLOG_POSTS } from '../data/blog';
+import { PROJECTS } from '../data/projects';
+import { primaryLink } from '../../lib/agent-content';
+import { useBideDays } from '../life/bide';
+import { scroll } from '../life/scroll';
 
 /**
- * The wire — a newsroom crawl under the nameplate. Mostly monospace dispatch
- * type with the occasional handwritten red aside slipped in, the way an editor
- * scribbles in a margin.
+ * FOR WHOEVER WORKS ON THE STRIP NEXT
  *
- * The crawl is driven off the shared gsap.ticker (the one Lenis already pumps),
- * not a CSS keyframe: each frame we advance translate3d by a base speed *plus* a
- * term proportional to the current Lenis scroll velocity. So it idles at a slow
- * dispatch pace and quickens as you scroll — the band reacts to the page moving,
- * then settles. Transform-only, so it's compositor-cheap with zero reflow. Two
- * identical runs let the position wrap at one run-width for a seamless loop.
- * Pauses on hover (read it); holds dead still under reduced motion.
+ * What it is: a ticker tape under the front page with what's new. Every item goes
+ * somewhere, and it's a tape: take hold of it and pull it along, or throw it, and it
+ * settles back to its own pace. It quickens when the page is scrolled, too.
+ * To add news: a line in `news`, in capitals, with where it goes. Keep it to things that
+ * are true today and will be next month; numbers come from the data, not from here.
+ * The `pen` ones are asides in red, and go nowhere.
+ * Rules: one line high, never blinks, never stops anybody. It's driven off the shared
+ * gsap.ticker, transform only, and not at all while it's off screen. Everything in it is
+ * said properly somewhere else on the page, so it's hidden from screen readers.
+ * Not used yet: a line for whatever was pushed to GitHub last.
  */
-const WIRE = [
-  { t: `NEW ON THE BLOG: ${BLOG_POSTS[0].title}` },
-  { t: 'scroll, and the cube solves itself', pen: true },
-  { t: 'DIME CAN READ YOUR RECEIPTS NOW' },
-  { t: 'VOID IS OUT FOR MAC, FREE AND OPEN SOURCE' },
-  { t: 'CHAINLOG: 592 CRASHES, NOTHING LOST' },
-  { t: 'click the paper', pen: true },
-  { t: 'WIKI: ONE NEW LESSON, EVERY DAY' },
-  { t: 'AI AGENTS WELCOME: THIS SITE ANSWERS AT /MCP' },
+const at = (name) => primaryLink(PROJECTS.find((p) => p.name === name) || {});
+const news = (days) => [
+  { t: `NEW ON THE BLOG: ${BLOG_POSTS[0].title}`, to: BLOG_POSTS[0].url },
+  { t: 'scroll down, and the cube solves itself', pen: true },
+  { t: `BIDE: ${days} DAYS IN A ROW CLOSER THAN THE OFFICIAL BUS TIMES`, to: at('bide') },
+  { t: 'DIME CAN READ YOUR RECEIPTS NOW', to: at('dime') },
+  { t: 'give this a pull', pen: true },
+  { t: 'VOID IS OUT FOR MAC, FREE AND OPEN SOURCE', to: at('void') },
+  { t: 'CHAINLOG: 592 CRASHES, NOTHING LOST', to: at('chainlog') },
+  { t: 'WIKI: ONE NEW LESSON, EVERY DAY', to: at('wiki') },
+  { t: 'AI AGENTS: THERE’S A PAGE HERE FOR YOU', to: '/agents' },
 ];
 
-function Run() {
+function Run({ items }) {
   return (
     <div className="wire-run">
-      {WIRE.map((item, i) => (
+      {items.map((item, i) => (
         <Fragment key={i}>
-          <span className={`wire-item${item.pen ? ' wire-item--pen' : ''}`}>{item.t}</span>
-          <span className="wire-sep" aria-hidden="true">◆</span>
+          {item.to ? (
+            <a className="wire-item" href={item.to} target="_blank" rel="noopener noreferrer" tabIndex={-1} draggable="false">
+              {item.t}
+            </a>
+          ) : (
+            <span className={`wire-item${item.pen ? ' wire-item--pen' : ''}`}>{item.t}</span>
+          )}
+          <span className="wire-sep">◆</span>
         </Fragment>
       ))}
     </div>
   );
 }
 
+const CRAWL = 26; // px/s, left to itself
+const BOOST = 0.07; // of the page's own speed
+const MOST = 300; // px/s, so a hard flick quickens it and never smears it
+
 export default function PressTicker() {
   const wireRef = useRef(null);
   const trackRef = useRef(null);
+  const items = news(useBideDays());
 
   useEffect(() => {
     const wire = wireRef.current;
     const track = trackRef.current;
     if (!wire || !track) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // One run-width — the wrap point. Recompute on resize / late font swap.
+    // one run's width is where it wraps. Again on a resize, and when the faces come in
     let half = track.scrollWidth / 2;
-    const recompute = () => { half = track.scrollWidth / 2; };
-    window.addEventListener('resize', recompute);
-    document.fonts?.ready.then(recompute);
-    // the pen's items are set in Caveat, which only comes in after load (life/fonts.js)
-    document.fonts?.addEventListener('loadingdone', recompute);
+    const recompute = () => (half = track.scrollWidth / 2);
+    const size = new ResizeObserver(recompute);
+    size.observe(track);
 
-    let paused = false;
-    // off screen it doesn't crawl at all
     let seen = true;
     const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
     io.observe(wire);
-    const onEnter = () => { paused = true; };
-    const onLeave = () => { paused = false; };
-    wire.addEventListener('pointerenter', onEnter);
-    wire.addEventListener('pointerleave', onLeave);
 
-    const BASE = 26;       // px/s — the idle dispatch crawl
-    const BOOST = 4;       // scroll velocity → extra px/s
-    const MAX_BOOST = 300; // cap so a hard flick quickens, never smears
     let x = 0;
     let boost = 0; // the extra speed from scrolling: quick to come, slow to go
-    let run = 1; // 1 = crawling, 0 = held still (pointing at it)
+    let run = 1; // 1 crawling, 0 held still (the pointer's on it)
+    let paused = false;
+    let throwV = 0; // px/s it was let go at
+    let held = null; // { id, x, t, v, far }
 
-    const tick = (time, dt) => {
-      if (!seen || half <= 0) return;
-      const s = Math.min(0.1, dt / 1000);
-      const lenis = window.__lenis;
-      const want = Math.min((lenis ? Math.abs(lenis.velocity) : 0) * BOOST, MAX_BOOST);
-      // the left-leaning bell: it picks up almost at once, then takes its time settling back
-      boost += (want - boost) * (1 - Math.exp(-s / (want > boost ? 0.08 : 0.9)));
-      // and it eases to a stop under the pointer, then pulls away again
-      run += ((paused ? 0 : 1) - run) * (1 - Math.exp(-s / (paused ? 0.18 : 0.45)));
-      if (run < 0.002 && paused) return;
-      x -= (BASE + boost) * run * s;
-      if (x <= -half) x += half;
+    const put = () => {
+      x = ((x % half) - half) % half; // (-half, 0], whichever way it's been pulled
       track.style.transform = `translate3d(${x.toFixed(2)}px,0,0)`;
     };
+    const tick = (time, dt) => {
+      if (!seen || half <= 0 || held) return;
+      const s = Math.min(0.1, dt / 1000);
+      const want = Math.min(Math.abs(scroll.v) * BOOST, MOST);
+      boost += (want - boost) * (1 - Math.exp(-s / (want > boost ? 0.08 : 0.9)));
+      run += ((paused ? 0 : 1) - run) * (1 - Math.exp(-s / (paused ? 0.18 : 0.45)));
+      throwV *= Math.exp(-s / 0.75);
+      if (run < 0.002 && Math.abs(throwV) < 2) return;
+      x += (throwV - (CRAWL + boost) * run) * s;
+      put();
+    };
+    if (!still) gsap.ticker.add(tick);
 
-    gsap.ticker.add(tick);
+    const enter = () => (paused = true);
+    const leave = () => (paused = false);
+    const down = (e) => {
+      if (e.button) return;
+      held = { id: e.pointerId, x: e.clientX, t: performance.now(), v: 0, far: 0 };
+      throwV = 0;
+    };
+    const move = (e) => {
+      if (!held || e.pointerId !== held.id) return;
+      const dx = e.clientX - held.x;
+      const now = performance.now();
+      held.far += Math.abs(dx);
+      if (held.far > 5 && !wire.classList.contains('is-held')) {
+        wire.classList.add('is-held');
+        wire.setPointerCapture?.(e.pointerId);
+      }
+      held.v = held.v * 0.6 + ((dx / Math.max(1, now - held.t)) * 1000) * 0.4;
+      Object.assign(held, { x: e.clientX, t: now });
+      if (held.far <= 5) return;
+      x += dx;
+      put();
+    };
+    const up = (e) => {
+      if (!held || e.pointerId !== held.id) return;
+      if (held.far > 5 && performance.now() - held.t < 90) throwV = Math.max(-2600, Math.min(2600, held.v));
+      const pulled = held.far > 5;
+      held = null;
+      if (pulled) setTimeout(() => wire.classList.remove('is-held')); // (after the click it would have been)
+    };
+    // letting go of it isn't asking for what's under the pointer
+    const click = (e) => {
+      if (!wire.classList.contains('is-held')) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const on = [['pointerenter', enter], ['pointerleave', leave], ['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['click', click, true], ['dragstart', (e) => e.preventDefault()]];
+    on.forEach((l) => wire.addEventListener(...l));
     return () => {
       gsap.ticker.remove(tick);
       io.disconnect();
-      window.removeEventListener('resize', recompute);
-      document.fonts?.removeEventListener('loadingdone', recompute);
-      wire.removeEventListener('pointerenter', onEnter);
-      wire.removeEventListener('pointerleave', onLeave);
+      size.disconnect();
+      on.forEach((l) => wire.removeEventListener(...l));
     };
   }, []);
 
   return (
     <div className="wire" role="presentation" aria-hidden="true" ref={wireRef} data-ground="ink">
       <div className="wire-track" ref={trackRef}>
-        <Run />
-        <Run />
+        <Run items={items} />
+        <Run items={items} />
       </div>
     </div>
   );
