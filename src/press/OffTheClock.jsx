@@ -1,4 +1,9 @@
 /**
+ * FOR WHOEVER WORKS ON THIS NEXT: to add a hobby, add a desk to DESKS (four fit a row), and
+ * the same lines to `offTheClock` in src/data/profile.js, which tells the machines. A desk
+ * is a true thing said plainly, and one more line. The masthead's right corner is for a
+ * small joke a newspaper might make there (it was the date, now it's the price).
+ *
  * Off the clock, as the Weekend Edition: a small boxed insert under the
  * Profile with its own little masthead, the things I do away from a keyboard
  * filed under the paper's sections the way a weekend supplement would run
@@ -6,7 +11,7 @@
  */
 const DESKS = [
   { desk: 'Sports', lead: 'I played badminton at state level.', more: 'I’ve also run the TC10K.' },
-  { desk: 'Puzzles', lead: 'I solve Rubik’s cubes for speed.', more: 'The one on this page solves itself as you scroll.' },
+  { desk: 'Puzzles', lead: 'I solve Rubik’s cubes for speed.', more: 'The one on this page solves itself as you scroll down.' },
   { desk: 'Kitchen', lead: 'I bake a banana bread I’m proud of.', more: 'Brownies, too.' },
   { desk: 'Community', lead: 'My brother and I started an NGO.', more: 'It has planted 1,000+ trees so far.' },
 ];
@@ -19,7 +24,7 @@ export default function OffTheClock() {
         <h3 className="weekend-title" id="weekend-title">
           The Weekend Edition
         </h3>
-        <span className="weekend-meta weekend-meta--end">Saturday &amp; Sunday</span>
+        <span className="weekend-meta weekend-meta--end">Price: one brownie</span>
       </header>
       <div className="weekend-desks">
         {DESKS.map(({ desk, lead, more }) => (

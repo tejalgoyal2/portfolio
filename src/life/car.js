@@ -18,6 +18,11 @@ import { prefs } from './prefs';
  * comes back into view exactly where it would be — never jumping to catch up.
  * Reduced motion: parked, no puffs.
  *
+ * With `play` you can play with it, and it lets you know, a little: once you've stopped
+ * scrolling with it on the screen, its lights wink twice and it gives a puff, and again
+ * now and then, a few times at most and never after you've tried it. Point at it and it
+ * revs, lights on; click it and it hops, and beeps.
+ *
  *   startCar(host, { pathAt(s) → { x, y, angle }, length(), target() → s, scale, kind })
  *   kind: 'sedan' (the little saloon) | 'van' (a camper with a surfboard on top)
  *   Returns a stop function; stop.state is the live { s, v, face, x, y } for
@@ -45,13 +50,15 @@ export const CAR_SVG = `<svg class="car-svg" viewBox="0 0 64 30" width="64" heig
     <path class="car-glass" d="M22.5 12 25.8 7.6H31V12ZM33 12V7.6H38.2L41.6 12Z"/>
     <path class="car-stripe" d="M10 17.4H54"/>
     <circle class="car-lamp" cx="57.4" cy="16.4" r="1.1"/>
+    <path class="car-light" d="M59.5 14.6L84 7.5V25L59.5 18Z"/>
+    <path class="car-beep" d="M66 6.5q3.500-1.500 5-4.500M69 11.500q5-1 8.500-4.500"/>
     <path class="car-pipe" d="M4.2 20.6H1.6"/>
   </g>
   <g transform="translate(16 22)"><g class="car-spin"><circle r="5"/><path d="M-3.2 0H3.2M0 -3.2V3.2"/></g></g>
   <g transform="translate(48 22)"><g class="car-spin"><circle r="5"/><path d="M-3.2 0H3.2M0 -3.2V3.2"/></g></g>
 </svg>`;
 
-export function startCar(host, { pathAt, length, target, scale = 1, className = '', kind = 'sedan' }) {
+export function startCar(host, { pathAt, length, target, scale = 1, className = '', kind = 'sedan', play = false }) {
   const el = document.createElement('div');
   el.className = `press-car ${className}`.trim();
   el.setAttribute('aria-hidden', 'true');
@@ -160,9 +167,47 @@ export function startCar(host, { pathAt, length, target, scale = 1, className = 
     a.onfinish = () => dot.remove();
   }
 
+  // ---- playing with it
+  const svg = el.querySelector('.car-svg');
+  const light = el.querySelector('.car-light');
+  const beep = el.querySelector('.car-beep');
+  let winks = 0; // how many times it's let you know
+  let restFor = 0;
+  let known = !play || prefs.reduced;
+  const here = () => puff({ x: state.x, y: state.y, angle: state.angle }, scale);
+  const wink = () => light?.animate([{ opacity: 0 }, { opacity: 0.8 }, { opacity: 0 }, { opacity: 0.8 }, { opacity: 0 }], { duration: 760, easing: 'ease-in-out' });
+  const rev = () => {
+    known = true;
+    if (prefs.reduced) return;
+    svg.animate(Array.from({ length: 13 }, (_, i) => ({ translate: `0 ${i % 2 && i < 12 ? -1.1 : 0}px` })), { duration: 620 });
+    [0, 130, 300].forEach((t) => setTimeout(here, t));
+  };
+  const honk = () => {
+    known = true;
+    if (prefs.reduced) return;
+    svg.animate([{ translate: '0 0' }, { translate: '0 -9px', offset: 0.35, easing: 'ease-in' }, { translate: '0 0', offset: 0.7 }, { translate: '0 -2px', offset: 0.84 }, { translate: '0 0' }], { duration: 460, easing: 'ease-out' });
+    beep?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.55 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 640 });
+    wink();
+  };
+  if (play) {
+    el.classList.add('is-toy');
+    el.addEventListener('pointerenter', rev);
+    el.addEventListener('pointerdown', honk);
+  }
+  const hint = (dt) => {
+    restFor = on && Math.abs(state.v) < 4 ? restFor + dt : 0;
+    if (restFor < (winks ? 7 : 1.8)) return;
+    restFor = 0;
+    if (++winks >= 3) known = true;
+    wink();
+    setTimeout(here, 240);
+  };
+
   const tick = (time, deltaMs) => {
     if (document.hidden) return;
-    place(Math.min(0.05, deltaMs / 1000), on);
+    const dt = Math.min(0.05, deltaMs / 1000);
+    place(dt, on);
+    if (!known) hint(dt);
   };
   const io = new IntersectionObserver(([e]) => (on = e.isIntersecting));
   io.observe(host);

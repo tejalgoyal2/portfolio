@@ -10,6 +10,16 @@ import { numbers } from '../data/lines';
 import { useBideDays } from '../life/bide';
 
 /**
+ * FOR WHOEVER WORKS ON THE PROFILE NEXT
+ *
+ * What it is: who I am in one paragraph (what I got curious about, and what I built to find
+ * out), four numbers, and what I do off the clock.
+ * To change the words: they're here, and once more in src/data/profile.js for the machines;
+ * tests/unit/agent.test.js says so if the two drift apart. The numbers are in src/data/lines.js.
+ * Rules: first person, plain, true, and sincere. No adjectives about myself, no city, no
+ * jokes at my own expense. A project's name is a red link to the thing itself.
+ * Not used yet: a photo, printed in dots.
+ *
  * The Profile, set as a feature: one paragraph in the standfirst's voice
  * (pitwall, bide, type, dime and the Sudoku linked from it), a box of numbers beside it that count
  * up once as they arrive (the paragraph, and a pen note of favourite subjects
@@ -45,6 +55,7 @@ export default function About() {
             startCar(grid, {
               pathAt: (x) => ({ x: 34 + x, y: -3, angle: 0 }),
               length: () => road.w,
+              play: true,
               target: () => {
                 // from the rule's cached place on the page (no measuring per frame)
                 const top = road.top - scroll.y;
@@ -70,7 +81,7 @@ export default function About() {
       <div className="press-container">
         <header className="about-head">
           <span className="kicker">Profile</span>
-          <KineticHeadline as="h2" font="name" className="about-headline">
+          <KineticHeadline as="h2" font="name" className="about-headline" play="roll">
             I like knowing how things work
           </KineticHeadline>
         </header>
@@ -80,23 +91,13 @@ export default function About() {
             <p className="about-standfirst">
               The best way I&rsquo;ve found to find out is to build one myself. I ride the bus and wanted to know how
               far off the arrival times really are, so I built{' '}
-              <a className="about-link" href="https://bide.tgoyal.me" target="_blank" rel="noopener noreferrer">
-                bide<span className="about-link-arrow" aria-hidden="true">↗</span>
-              </a>. I watch Formula&nbsp;1 and wondered if an AI could call a pit stop, so I built{' '}
-              <a className="about-link" href="https://pitwall.tgoyal.me" target="_blank" rel="noopener noreferrer">
-                pitwall<span className="about-link-arrow" aria-hidden="true">↗</span>
-              </a>.{' '}
-              <a className="about-link" href="https://dime.tgoyal.me" target="_blank" rel="noopener noreferrer">
-                dime<span className="about-link-arrow" aria-hidden="true">↗</span>
-              </a>{' '}
+              <a className="about-link" href="https://bide.tgoyal.me" target="_blank" rel="noopener noreferrer">bide</a>. I watch Formula&nbsp;1 and wondered if an AI could call a pit stop, so I built{' '}
+              <a className="about-link" href="https://pitwall.tgoyal.me" target="_blank" rel="noopener noreferrer">pitwall</a>.{' '}
+              <a className="about-link" href="https://dime.tgoyal.me" target="_blank" rel="noopener noreferrer">dime</a>{' '}
               came from wanting to track my spending the way I&rsquo;d text a friend,{' '}
-              <a className="about-link" href="https://type.tgoyal.me" target="_blank" rel="noopener noreferrer">
-                type<span className="about-link-arrow" aria-hidden="true">↗</span>
-              </a>{' '}
+              <a className="about-link" href="https://type.tgoyal.me" target="_blank" rel="noopener noreferrer">type</a>{' '}
               from buying a good keyboard and having nowhere fun to use it, and{' '}
-              <a className="about-link" href="https://sudoku.tgoyal.me" target="_blank" rel="noopener noreferrer">
-                a Sudoku<span className="about-link-arrow" aria-hidden="true">↗</span>
-              </a>{' '}
+              <a className="about-link" href="https://sudoku.tgoyal.me" target="_blank" rel="noopener noreferrer">a Sudoku</a>{' '}
               from one ad too many. I started out in electronics, spent time in a machine learning research lab,
               and I still learn best by taking things&nbsp;apart.
             </p>

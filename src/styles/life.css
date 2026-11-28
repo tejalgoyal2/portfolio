@@ -110,7 +110,38 @@ html.is-orbiting * {
 /* Page settings: the cube switched off */
 html.cube-off .stage-canvas,
 html.cube-off .cube-handle,
+html.cube-off .cube-again,
 html.cube-off .cube-notes { visibility: hidden; }
+
+/* once it's solved: mix it up again. It rides just under the cube (src/gl/stage.js) */
+.cube-again {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.4em 0.75em 0.4em 0.6em;
+  font-family: var(--font-data);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s, visibility 0.35s;
+}
+.cube-again.is-on { opacity: 1; visibility: visible; transition-delay: 0.9s; }
+.cube-again svg { width: 1.4em; height: 1.4em; fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: scale 0.4s var(--ease-stamp); }
+.cube-again:hover svg { scale: 1.2; }
+.cube-again:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.cube-again[data-ground='red'] { border-color: transparent; }
 
 /* the little car (src/life/car.js): line-drawn, paper-bodied, a red stripe */
 .press-car {
@@ -131,6 +162,11 @@ html.cube-off .cube-notes { visibility: hidden; }
 .car-glass { fill: color-mix(in oklch, var(--ink) 10%, var(--paper)); stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
 .car-stripe { stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; }
 .car-lamp { fill: var(--red); }
+.car-light { fill: oklch(82% 0.15 85); opacity: 0; }
+.car-beep { fill: none; stroke: var(--red); stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
+/* the one you can play with (the van's got its boulder) */
+.press-car.is-toy { pointer-events: auto; cursor: pointer; }
+.press-car.is-toy::before { content: ''; position: absolute; inset: -10px -12px; }
 .car-board { fill: var(--red); stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
 .car-pipe { stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
 .car-spin circle { fill: var(--ink); stroke: var(--ink); stroke-width: 1; }
