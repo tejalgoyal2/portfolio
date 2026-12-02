@@ -7,39 +7,27 @@ import { onLayout } from '../life/layout';
 import { handHTML } from '../life/hand';
 import { afterPrint } from '../life/idle';
 import { found } from '../life/discover';
+import { iconSet } from '../life/iconSet';
 
 /**
- * "Some broke." — so there's a bug loose in the empty paper beside the
- * Projects headline: one of the hand-drawn icons, wandering about on its own,
- * legs going, turning where it walks. It says nothing until you go after it:
- * then it scurries off, speed lines trailing, and gloats ("i'm fast af, baby"). It
- * takes some catching, because it has three lives. Get close and it jinks out from
- * under the cursor, and a click that misses startles it too, but running costs it
- * breath: four or five jumps in a row and it has to stop and pant. The first hit
- * it only plays dead: turn your back and it's off again. The second hurts, and it
- * bolts, faster than before. The third time it's really
- * caught: it's gone, and a little headstone fades up where it was — R.I.P. — and its
- * soul floats up out of it, swaying, and fades. A while later another one wanders in
- * from the edge, because there's always another one.
+ * A bug loose in the empty paper beside the Projects headline: one of the hand-drawn
+ * icons, wandering about on its own, legs going. Go after it and it hurries off, a little
+ * slower than you are, talking big. One click on it, or near enough, and that's that: a
+ * headstone where it was, and its soul floats up out of it. A while later another one
+ * wanders in, because there's always another one.
+ *
+ * (It used to have three lives and play dead. Nobody could catch it: Tejal, 2026-12-25.
+ * Keep it easy.)
  *
  * One small element moved with a transform, only while it's on screen; its
  * place on the page is measured when the layout changes, never per frame.
  * Reduced motion: it sits still (you can still squash it).
  */
 const SPEED = 34; // px/s, ambling
-const FLEE = 230; // px/s, running away
-const NEAR = 130;
-const JINK = 74; // px: this close and it jumps
-const LEAP = 560; // px/s, for as long as a jink lasts
-const JINK_FOR = 0.2; // s
-const BREATH = 0.22; // what a jink costs, out of 1
-const PANT = 0.95; // s it needs to get it back
-const DEAD_FOR = 1.5; // s it can keep up playing dead
+const HURRY = 96; // px/s, getting out of the way: anybody can keep up with that
+const NEAR = 120; // px: this close and it notices
+const REACH = 46; // px: a click this close gets it
 const GLOAT = 'i’m fast af baby';
-const TAUNTS = ['too slow!', 'nope', 'zoom zoom', 'nice try'];
-const PUFFED = ['huff… huff…', 'one sec…', 'ok ok, timeout'];
-const HURT = ['ow!', 'rude!', 'hey!!'];
-const ALIVE = ['psych!', 'just resting', 'you fell for it'];
 
 // its headstone, hand-drawn
 const STONE = `<svg viewBox="0 0 36 34" aria-hidden="true">
@@ -47,7 +35,6 @@ const STONE = `<svg viewBox="0 0 36 34" aria-hidden="true">
   <path class="stone-grass" d="M2 32.5h32M4 32l1.5-3.5M9 32l-1-3M27 32l1.4-3.2M32 32l-1.2-2.8"/>
   <text x="18" y="21" text-anchor="middle">RIP</text>
 </svg>`;
-// the soul: a little cartoon ghost with a wispy tail and sleepy eyes
 // its soul, the way anime draws one leaving: a round little head on a long wisp
 // of a tail, eyes wide, mouth open. Now and then it's wearing a blindfold.
 const SOUL = (blind) => `<svg viewBox="0 0 40 72" aria-hidden="true">
@@ -69,12 +56,15 @@ export default function Bug() {
     const bug = bugRef.current;
     const say = sayRef.current;
     if (!zone || !bug) return;
-    let alive = true;
+    let alive = false;
     let cancelled = false;
-    // its drawing comes from the icon set, a big file: fetched once the page has printed
+    // its drawing comes from the icon set, a big file: fetched once the page has printed.
+    // (No drawing, no bug)
     const stopIcons = afterPrint(() => {
-      import('../life/icons').then(({ ICON }) => {
-        if (!cancelled) bug.insertAdjacentHTML('afterbegin', ICON.bug || '');
+      iconSet().then(({ ICON }) => {
+        if (cancelled || !ICON.bug) return;
+        bug.insertAdjacentHTML('afterbegin', ICON.bug);
+        spawn();
       });
     });
 
@@ -92,55 +82,34 @@ export default function Bug() {
     measure();
     const offLayout = onLayout(measure);
 
-    // what it says: a bubble that rides along above it
+    const b = { x: 0, y: 0, th: 0, v: SPEED, t: 0 };
     let sayFor = 0;
     let sayW = 0;
-    let saidGloat = false;
-    let fled = 0;
-    let nextTaunt = 0;
-    const speak = (text, secs = 2.6) => {
-      if (!say) return;
-      say.innerHTML = handHTML(text);
-      sayW = say.offsetWidth;
-      say.classList.remove('is-on');
-      void say.offsetWidth; // restart the pop (a few times per life at most)
-      say.classList.add('is-on');
-      sayFor = secs;
-    };
+    let chased = 0; // s, this one
+    let gloated = false;
     const hush = () => {
       sayFor = 0;
       say?.classList.remove('is-on');
     };
-
-    let breath = 1; // how much running it has left in it
-    let jink = 0; // s left of a jump
-    let side = 1;
-    let pant = 0; // s until it's got its breath back
-    let down = 0; // s it goes on playing dead
-    let hits = 0; // three and it's over
-    let safe = 0; // s it can't be hit again (a double click is one hit)
-    const any = (list) => list[(Math.random() * list.length) | 0];
-    const b = { x: 0, y: 0, th: 0, v: SPEED, t: 0 };
+    const speak = (text, secs) => {
+      if (!say) return;
+      say.innerHTML = handHTML(text);
+      sayW = say.offsetWidth;
+      say.classList.add('is-on');
+      sayFor = secs;
+    };
     const spawn = () => {
       // in from an edge, heading inwards
       const edge = (Math.random() * 3) | 0;
       b.x = edge === 0 ? W + 20 : edge === 1 ? Math.random() * W : W * (0.3 + Math.random() * 0.7);
       b.y = edge === 0 ? Math.random() * H : edge === 1 ? H + 20 : -20;
       b.th = Math.atan2(H / 2 - b.y, W / 2 - b.x);
+      if (prefs.reduced) Object.assign(b, { x: W * 0.6, y: H * 0.5 });
+      chased = 0;
+      gloated = false;
       alive = true;
-      saidGloat = false;
-      fled = 0;
-      nextTaunt = 3;
-      breath = 1;
-      jink = pant = down = 0;
-      hits = safe = 0;
-      bug.classList.remove('is-squashed', 'is-down');
+      bug.classList.remove('is-squashed');
     };
-    spawn();
-    if (prefs.reduced) {
-      b.x = W * 0.6;
-      b.y = H * 0.5;
-    }
 
     let on = false;
     const io = new IntersectionObserver(([e]) => (on = e.isIntersecting));
@@ -148,84 +117,36 @@ export default function Bug() {
 
     let dash = 0;
     const tick = (time, deltaMs) => {
-      if (!on || document.hidden) return;
+      if (!on || !alive || document.hidden) return;
       const dt = Math.min(0.05, deltaMs / 1000);
-      let fleeing = false;
-      safe = Math.max(0, safe - dt);
-      if (down > 0 && (down -= dt) <= 0) {
-        // got away with it
-        bug.classList.remove('is-down');
-        speak(any(ALIVE), 1.8);
-        breath = 1;
-        b.v = LEAP;
-      }
-      if (alive && !prefs.reduced && down <= 0) {
+      let hurrying = false;
+      if (!prefs.reduced) {
         b.t += dt;
         const px = pointer.x - left;
         const py = pointer.y - (docTop - scroll.y);
-        const d = Math.hypot(px - b.x, py - b.y);
-        let want = b.th + Math.sin(b.t * 0.9) * 0.9 * dt + (Math.random() - 0.5) * 1.6 * dt;
-        let speed = SPEED;
-        const close = pointer.active && d < NEAR;
-        pant = Math.max(0, pant - dt);
-        jink = Math.max(0, jink - dt);
-        if (pant > 0) speed = close ? SPEED * 1.6 : 0; // it can hardly walk
-        else if (close) {
-          // scurry away from the cursor
-          want = Math.atan2(b.y - py, b.x - px);
-          speed = FLEE * (hits > 1 ? 1.25 : 1);
-          fleeing = true;
-          if (jink <= 0 && d < JINK) {
-            if (breath < BREATH) {
-              pant = PANT;
-              speak(any(PUFFED), PANT);
-            } else {
-              // out from under it, sideways, to whichever side has the room
-              breath -= BREATH;
-              jink = JINK_FOR;
-              side = Math.cos(want + 1.35) * (W / 2 - b.x) + Math.sin(want + 1.35) * (H / 2 - b.y) > 0 ? 1 : -1;
-            }
-          }
-        } else breath = Math.min(1, breath + dt * 0.22);
-        if (pant > 0) breath = Math.min(1, breath + (dt / PANT) * 0.95);
-        if (jink > 0) {
-          want += side * 1.35;
-          speed = LEAP;
-        }
-        // keep to the zone: turn back towards the middle near the edges
+        hurrying = pointer.active && Math.hypot(px - b.x, py - b.y) < NEAR;
+        let want = hurrying ? Math.atan2(b.y - py, b.x - px) : b.th + Math.sin(b.t * 0.9) * 0.9 * dt + (Math.random() - 0.5) * 1.6 * dt;
+        // keep to the paper: turn back towards the middle near the edges
         const m = 24;
         if (b.x < m || b.x > W - m || b.y < m || b.y > H - m) want = Math.atan2(H / 2 - b.y, W / 2 - b.x);
-        let dTh = want - b.th;
-        while (dTh > Math.PI) dTh -= Math.PI * 2;
-        while (dTh < -Math.PI) dTh += Math.PI * 2;
-        b.th += dTh * Math.min(1, dt * (jink > 0 ? 40 : speed > SPEED ? 9 : 2.5));
-        b.v += (speed - b.v) * Math.min(1, dt * (jink > 0 ? 30 : pant > 0 ? 12 : 5));
-        b.x += Math.cos(b.th) * b.v * dt;
-        b.y += Math.sin(b.th) * b.v * dt;
-        b.x = Math.max(-24, Math.min(W + 24, b.x));
-        b.y = Math.max(-24, Math.min(H + 24, b.y));
-
-        // the dare once it's in; a gloat midway through the chase; the odd taunt after
-        if (fleeing) {
-          fled += dt;
-          if (!saidGloat && fled > 1.3) {
-            saidGloat = true;
-            speak(GLOAT, 2.4);
-          } else if (saidGloat && fled > nextTaunt && sayFor <= 0) {
-            nextTaunt = fled + 3 + Math.random() * 3;
-            speak(TAUNTS[(Math.random() * TAUNTS.length) | 0], 1.6);
-          }
+        const turn = Math.atan2(Math.sin(want - b.th), Math.cos(want - b.th));
+        b.th += turn * Math.min(1, dt * (hurrying ? 6 : 2.5));
+        b.v += ((hurrying ? HURRY : SPEED) - b.v) * Math.min(1, dt * 5);
+        b.x = Math.max(-24, Math.min(W + 24, b.x + Math.cos(b.th) * b.v * dt));
+        b.y = Math.max(-24, Math.min(H + 24, b.y + Math.sin(b.th) * b.v * dt));
+        chased += hurrying ? dt : 0;
+        if (!gloated && chased > 1.1) {
+          gloated = true;
+          speak(GLOAT, 2.4);
         }
       }
       if (sayFor > 0 && (sayFor -= dt) <= 0) hush();
-      // its legs going: a little waddle as it walks; speed lines when it runs
-      const waddle = !alive || prefs.reduced || down > 0 ? 0 : pant > 0 ? Math.sin(b.t * 16) * 2.5 : Math.sin(b.t * (b.v / 3)) * 7;
+      // its legs going: a little waddle as it walks; speed lines when it hurries
+      const waddle = prefs.reduced ? 0 : Math.sin(b.t * (b.v / 3)) * 7;
       bug.style.transform = `translate3d(${(b.x - 20).toFixed(1)}px,${(b.y - 20).toFixed(1)}px,0) rotate(${((b.th * 180) / Math.PI + 90 + waddle).toFixed(1)}deg)`;
-      const wantDash = alive && down <= 0 && b.v > SPEED * 2.2 ? 1 : 0;
-      dash += (wantDash - dash) * Math.min(1, dt * 10);
+      dash += ((b.v > SPEED * 2 ? 1 : 0) - dash) * Math.min(1, dt * 10);
       bug.style.setProperty('--dash', dash.toFixed(2));
       if (sayFor > 0 && say) {
-        // kept whole inside the paper beside the headline
         // the bubble rides along just above it, its tail on the bug; near an
         // edge the bubble slides along so it stays whole, the tail doesn't
         const shift = Math.max(sayW / 2 + 4 - b.x, Math.min(0, W - sayW / 2 - 4 - b.x));
@@ -235,43 +156,9 @@ export default function Bug() {
     };
     gsap.ticker.add(tick);
 
-    // a click that lands beside it makes it jump, and that one's free
-    const startle = (e) => {
-      if (!on || !alive || prefs.reduced || down > 0 || pant > 0 || bug.contains(e.target)) return;
-      if (Math.hypot(e.clientX - left - b.x, e.clientY - (docTop - scroll.y) - b.y) > NEAR) return;
-      jink = JINK_FOR * 1.3;
-      side = Math.random() < 0.5 ? -1 : 1;
-    };
-    window.addEventListener('pointerdown', startle);
-
-    let respawn = 0;
-    const squash = (e) => {
-      if (!alive) return;
-      e.stopPropagation();
-      if (safe > 0) return;
-      hits += 1;
-      if (!prefs.reduced && hits < 3) {
-        hush();
-        b.v = 0;
-        jink = pant = 0;
-        if (hits === 1) {
-          // over it goes, legs in the air. It isn't dead
-          down = DEAD_FOR;
-          safe = 0.4;
-        } else {
-          down = 0;
-          safe = 0.7;
-          jink = 0.4;
-          breath = 1;
-          side = Math.random() < 0.5 ? -1 : 1;
-          speak(any(HURT), 1.2);
-        }
-        bug.classList.toggle('is-down', hits === 1);
-        return;
-      }
-      down = 0;
+    let next = 0;
+    const got = () => {
       alive = false;
-      bug.classList.remove('is-down');
       hush();
       bug.classList.add('is-squashed');
       found('bug');
@@ -297,7 +184,7 @@ export default function Bug() {
         );
         a.onfinish = () => soul.remove();
       }
-      // and a headstone where it fell
+      // and a headstone fades up where it fell, stays a moment, and fades away
       const stone = document.createElement('span');
       stone.className = 'cf-bug-stone';
       stone.innerHTML = STONE;
@@ -305,7 +192,6 @@ export default function Bug() {
       stone.style.top = `${b.y}px`;
       zone.appendChild(stone);
       const st = stone.animate(
-        // it simply fades up where it fell, stays a moment, and fades away
         [
           { opacity: 0, transform: 'translateY(4px)' },
           { opacity: 1, transform: 'translateY(0)', offset: 0.14 },
@@ -315,26 +201,34 @@ export default function Bug() {
         { duration: prefs.reduced ? 2400 : 3600, easing: 'ease-in-out' }
       );
       st.onfinish = () => stone.remove();
-      clearTimeout(respawn);
-      respawn = setTimeout(spawn, 5000 + Math.random() * 4000);
+      clearTimeout(next);
+      next = setTimeout(spawn, 5000 + Math.random() * 4000);
     };
-    bug.addEventListener('pointerdown', squash);
+    // on it, or as good as
+    const press = (e) => {
+      if (!on || !alive || e.button) return;
+      const near = Math.hypot(e.clientX - left - b.x, e.clientY - (docTop - scroll.y) - b.y) < REACH;
+      if (!near && !bug.contains(e.target)) return;
+      if (e.target.closest?.('a, button')) return;
+      e.stopPropagation(); // (not a ripple as well)
+      got();
+    };
+    window.addEventListener('pointerdown', press, true);
 
     return () => {
       cancelled = true;
       stopIcons();
       gsap.ticker.remove(tick);
-      window.removeEventListener('pointerdown', startle);
+      window.removeEventListener('pointerdown', press, true);
       io.disconnect();
       offLayout();
-      clearTimeout(respawn);
-      bug.removeEventListener('pointerdown', squash);
+      clearTimeout(next);
     };
   }, []);
 
   return (
     <div ref={zoneRef} className="cf-bugzone" aria-hidden="true">
-      <span ref={bugRef} className="cf-bug">
+      <span ref={bugRef} className="cf-bug is-squashed">
         <svg className="cf-bug-dash" viewBox="0 0 40 30">
           <path d="M12 2v12M20 6v18M28 2v12" />
         </svg>
