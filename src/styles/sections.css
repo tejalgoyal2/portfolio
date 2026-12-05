@@ -136,6 +136,33 @@ html.is-night { background: var(--ink); }
   animation: reel-skip 0.6s 1s ease-out both;
 }
 @keyframes reel-skip { from { opacity: 0; } }
+/* the other corner: it's silent until it's asked not to be (OpeningSound.jsx) */
+.opening-sound {
+  position: fixed;
+  left: 1.6rem;
+  bottom: 1.3rem;
+  z-index: 10002;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.42rem 0.7rem 0.42rem 0.55rem;
+  font-family: var(--font-data);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: opacity 0.3s, visibility 0.3s;
+  animation: reel-skip 0.5s 0.15s ease-out both;
+}
+.opening-sound svg { width: 1.45em; height: 1.45em; fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.opening-sound:hover { background: var(--paper-stock); }
+.opening-sound:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.opening-sound.is-over { opacity: 0; visibility: hidden; animation: none; }
+/* (Kern hasn't got a sound to his name) */
+body:has(.cut-stage:not(.reel)) .opening-sound { visibility: hidden; }
 
 /* while the loader's plate is flying into the masthead, the real one waits under it */
 html.np-handoff .mast-plate { visibility: hidden; }
@@ -340,8 +367,13 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 }
 
 .mast-cue {
+  align-self: center;
   margin-top: auto;
-  padding-top: clamp(1.5rem, 3vw, 2.5rem);
+  /* roomy to click, without moving anything */
+  margin-bottom: -0.9rem;
+  padding: clamp(1.5rem, 3vw, 2.5rem) 1.4rem 0.9rem;
+  border: 0;
+  background: none;
   text-align: center;
   font-family: var(--font-data);
   font-size: clamp(0.64rem, 0.9vw, 0.76rem);
@@ -350,16 +382,24 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   text-transform: uppercase;
   color: var(--ink-soft);
   opacity: 0;
-  animation: mast-cue-bob 2.4s var(--ease-set) infinite;
+  cursor: pointer;
 }
+.mast-cue span { display: inline-block; color: var(--red); animation: mast-cue-bob 2.4s var(--ease-set) infinite; }
+.mast-cue:hover { color: var(--ink); }
+.mast-cue:hover span { animation: mast-cue-drop 0.7s var(--ease-set) infinite; }
+.mast-cue:focus-visible { outline: 2px solid var(--red); outline-offset: -4px; }
 
 @keyframes mast-cue-bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(4px); }
 }
+@keyframes mast-cue-drop {
+  from { transform: translateY(-8px); opacity: 0; }
+  60%, to { transform: translateY(3px); opacity: 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .mast-cue { animation: none; }
+  .mast-cue span { animation: none !important; }
 }
 
 /* ── About — the feature story ───────────────────────────────────────────── */
@@ -451,25 +491,18 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   color: var(--ink-soft);
 }
 /* a link in running text: a quiet underline and a small arrow, nothing more */
+/* red, the page's colour for something you can click; the line under it says so to anyone
+   who can't tell the red from the ink */
 .about-link {
-  color: var(--ink);
+  color: var(--red-deep);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
-  text-decoration-color: oklch(from var(--ink) l c h / 0.45);
-  transition: text-decoration-color 0.2s var(--ease-set);
+  text-decoration-color: oklch(from var(--red) l c h / 0.5);
+  transition: color 0.2s var(--ease-set), text-decoration-color 0.2s var(--ease-set);
 }
 .about-link:hover,
-.about-link:focus-visible { text-decoration-color: var(--red); }
-.about-link-arrow {
-  /* inline, not inline-block: no place for a line to break before the full stop */
-  margin-left: 0.12em;
-  font-family: var(--font-data);
-  font-size: 0.7em;
-  line-height: 0;
-  vertical-align: 0.4em;
-  color: var(--red);
-}
+.about-link:focus-visible { color: var(--red); text-decoration-color: currentColor; text-decoration-thickness: 2px; }
 
 /* by the numbers: a box score in the rail, big figures that count up once */
 .about-rail-kicker {
@@ -647,20 +680,36 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   text-transform: uppercase;
   letter-spacing: 0.005em;
 }
-.skills-instruct {
+.skills-head { --line: 1.4; }
+/* two reels in a window one line high (Skills.jsx): what it is, and what it did */
+.reels {
+  --row: calc(var(--rows) * var(--line) * 1em);
+  --rows: 1;
+  display: grid;
+  /* wide enough for the longest name, once there's a name in it */
+  grid-template-columns: 5.6em minmax(0, 1fr);
+  transition: grid-template-columns 0.5s var(--ease-set), color 0.3s;
   margin-top: 0.9rem;
-  min-height: 1.4em;
   font-family: var(--font-read);
   font-size: clamp(1.1rem, 1.45vw, 1.3rem);
-  line-height: 1.4;
+  line-height: var(--line);
   color: var(--ink-soft);
 }
-/* what the skill you're pointing at was used for: it changes in place, no pop-up */
-.skills-said { display: inline-block; color: var(--ink); animation: skills-said 0.25s var(--ease-set); }
-.skills-said b { font-weight: 700; color: var(--red); margin-right: 0.3em; }
-.skills-said b::after { content: ':'; }
-@keyframes skills-said { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .skills-said { animation: none; } }
+.reel-window {
+  height: var(--row);
+  overflow: hidden;
+  /* the drum curves away, top and bottom */
+  mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
+}
+.reel-strip { margin: 0; padding: 0; list-style: none; translate: 0 calc(var(--at) * var(--row) * -1); transition: translate var(--spin) cubic-bezier(0.3, 1.18, 0.4, 1); will-change: translate; }
+.reel-window + .reel-window .reel-strip { transition-duration: calc(var(--spin) + 0.16s); }
+.reel-strip li { height: var(--row); text-wrap: balance; }
+.reel-window:first-child li { white-space: nowrap; transition: color 0.3s; }
+.reels.is-on { grid-template-columns: 10em minmax(0, 1fr); color: var(--ink); }
+.reels.is-on .reel-window:first-child li { font-weight: 700; color: var(--red); }
+@media (max-width: 1000px) { .reels { --rows: 2; } }
+@media (max-width: 720px) { .reels, .reels.is-on { grid-template-columns: 1fr; } .reel-window:first-child { height: calc(var(--line) * 1em); } .reel-window:first-child .reel-strip { translate: 0 calc(var(--at) * var(--line) * -1em); } .reel-window:first-child li { height: calc(var(--line) * 1em); } }
+@media (prefers-reduced-motion: reduce) { .reel-strip { transition: none !important; } }
 
 .skill-index {
   display: grid;
@@ -801,10 +850,6 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .cf-bug > svg:not(.cf-bug-dash) { width: 100%; height: 100%; transition: opacity 0.45s var(--ease-set); }
 /* caught: it simply goes (its headstone takes its place) */
 .cf-bug.is-squashed > svg:not(.cf-bug-dash) { opacity: 0; }
-/* on its back, legs in the air: it's only acting */
-.cf-bug.is-down > svg:not(.cf-bug-dash) { animation: bug-down 0.32s var(--ease-stamp) both, bug-kick 0.9s 0.34s ease-out both; }
-@keyframes bug-down { 0% { transform: none; } 45% { transform: scale(1.25, 0.1); } 100% { transform: scale(1, -1); } }
-@keyframes bug-kick { 0%, 40%, 100% { rotate: 0deg; } 10%, 30% { rotate: 9deg; } 20% { rotate: -9deg; } }
 /* speed lines behind it while it runs (it walks "up" its own drawing) */
 .cf-bug-dash {
   position: absolute;
@@ -925,6 +970,9 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   -webkit-tap-highlight-color: transparent;
 }
 .tile--lead { grid-column: 1 / -1; }
+/* the three under it are kept short: as tall as what's on them, and no taller */
+.tile:not(.tile--lead) .tile-face { padding: clamp(1.15rem, 1.8vw, 1.6rem); }
+.tile:not(.tile--lead) .tile-facts { margin-bottom: 1rem; padding-top: 0.8rem; }
 /* leans toward the cursor (--rx/--ry from Story.jsx), easing after it, and
    lifts a little on hover with a soft overshoot */
 .tile-lean {
@@ -1102,11 +1150,11 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 }
 .tile--lead .tile-name { font-size: clamp(3.4rem, 7vw, 6rem); line-height: 0.9; }
 .tile-why {
-  margin: 0.9rem 0 1.4rem;
+  margin: 0.7rem 0 1.15rem;
   max-width: 40ch;
   font-family: var(--font-read);
-  font-size: clamp(1.05rem, 1.3vw, 1.18rem);
-  line-height: 1.5;
+  font-size: clamp(1.05rem, 1.25vw, 1.14rem);
+  line-height: 1.44;
   color: var(--ink-soft);
   text-wrap: pretty;
 }
@@ -1188,8 +1236,8 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .tile:hover .tile-flip { color: var(--red); }
 .tile:hover .tile-flip span { rotate: 180deg; }
 .tile-flip:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-.tile-desc { margin: 0 0 0.7rem; font-family: var(--font-read); font-style: italic; font-size: 1rem; line-height: 1.5; color: var(--ink); }
-.tile-long { margin: 0 0 1rem; font-family: var(--font-read); font-size: 0.92rem; line-height: 1.55; color: var(--ink-soft); }
+.tile-desc { margin: 0 0 0.55rem; font-family: var(--font-read); font-style: italic; font-size: 1rem; line-height: 1.42; color: var(--ink); }
+.tile-long { margin: 0 0 0.8rem; font-family: var(--font-read); font-size: 0.92rem; line-height: 1.46; color: var(--ink-soft); }
 .tile--lead .tile-long { columns: 2; column-gap: 2rem; }
 .story-tech { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.9rem; }
 .story-tech-label { font-family: var(--font-data); font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); margin-right: 0.3rem; }
@@ -1260,7 +1308,17 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   text-transform: uppercase;
   color: var(--ink);
 }
-/* who it's for, said once over the list, in red pen */
+/* a handful of them to begin with, and the rest if they're asked for */
+.cf-also-more { padding: 0.3rem 0; font-family: var(--font-data); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--red-deep); background: none; border: 0; cursor: pointer; }
+.cf-also-more span { display: inline-block; margin-left: 0.3em; transition: rotate 0.35s var(--ease-set); }
+.cf-also-more[aria-expanded='true'] span { rotate: 180deg; }
+.cf-also-more:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+.cf-also-more:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.cf-also-foot { display: flex; justify-content: center; padding-top: 1.1rem; }
+.edition--rest[hidden] { display: none; }
+.edition--rest .ed-entry { animation: ed-in 0.5s calc(var(--i) * 38ms) var(--ease-set) both; }
+@keyframes ed-in { from { opacity: 0; transform: translateY(-14px); } }
+@media (prefers-reduced-motion: reduce) { .edition--rest .ed-entry { animation: none; } }
 .edition {
   --ed-rule: color-mix(in oklch, var(--ink) 18%, transparent);
   list-style: none;
@@ -2330,10 +2388,11 @@ html.cursor-hidden .resume-window.resume-window button { cursor: pointer !import
   font-size: 0.63rem;
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: var(--paper);
-  opacity: 0.45;
+  color: oklch(from var(--paper) l c h / 0.62);
   margin: 0;
 }
+.contact-colophon-text a { color: oklch(from var(--paper) l c h / 0.85); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+.contact-colophon-text a:hover { color: var(--paper); }
 
 @media (max-width: 1024px) {
   .contact-body {

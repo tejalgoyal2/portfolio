@@ -7,7 +7,8 @@
 // The four leads also have a `why`: what it is and why I made it, in a line or
 // two, told as a story rather than a pitch — that's the front of their tile,
 // with a few `facts` under it (only the ones worth a number: one, two or three);
-// `desc` and `long` are the back (the full file).
+// `desc` and `long` are the back (the full file), and `more` is what didn't fit there:
+// it's only on the pages made for machines.
 // `wave` is how the tile turns over (src/press/Story.jsx): rows, ripple,
 // spread or scan, each picked to suit the project.
 // `links` only ever holds links that work for anyone: pitwall's code is private, so it has none.
@@ -27,12 +28,13 @@ export const PROJECTS = [
   },
   {
     tier: 1, name: "bide", status: "LIVE", color: "#22d3ee",
-    why: "I ride the bus, and I got curious: how far off are those arrival times, really? So bide saves every prediction BC Transit makes and checks it against when the bus actually came. Then I made my own predictions and put them through the same test, every night. Around it is the whole city in 3D, with real hills, a real coastline and light that follows the sun.",
+    why: "I ride the bus, and I got curious: how far off are those arrival times, really? So bide saves every prediction BC Transit makes and checks it against when the bus actually came. Then I made my own predictions and put them through the same test, every night, on a 3D map of the whole city.",
     facts: [["49", "days in a row its predictions beat BC Transit’s own"], ["129M", "predictions marked against real arrivals"]],
     wave: "ripple",
     eli5: "Every bus in Victoria on a live 3D map, and a nightly check on whose arrival times are closer: the official ones or mine.",
     desc: "A live 3D map of every bus in Victoria, BC, with a nightly score for BC Transit’s guesses and mine.",
-    long: "Both sides are marked on the same trips, at the same stops, from the same moment, and my model is only ever tuned on earlier days. The main finding: the official times lean early, by about three minutes when a bus is 20 to 30 minutes out. The recorder is a Cloudflare Worker and a SQLite Durable Object, with a protobuf reader I wrote that decodes a feed in about 3 ms to fit the free plan. Then I rebuilt the recorder and the scoring on AWS in Go (Lambda, DynamoDB, Terraform) to see if it would give the same answers. On the same recorded day, all 806 numbers matched. That version also runs a LightGBM model, still on trial, that beat the official times by 10% on its first full day. The map uses no map library: streets, hills, buildings and tide are all hand-built in three.js.",
+    long: "Both sides are marked on the same trips, at the same stops, from the same moment, and my model is only ever tuned on earlier days. The main finding: the official times lean early, by about three minutes when a bus is 20 to 30 minutes out. The recorder is a Cloudflare Worker and a SQLite Durable Object, with a protobuf reader I wrote that decodes a feed in about 3 ms to fit the free plan. Then I rebuilt the recorder and the scoring on AWS in Go (Lambda, DynamoDB, Terraform) to see if it would give the same answers. On the same recorded day, all 806 numbers matched.",
+    more: "The AWS version also runs a LightGBM model, still on trial, that beat the official times by 10% on its first full day. The 3D map uses no map library: its streets, hills, buildings and tide are hand-built in three.js, and its light follows the sun.",
     tech: ["three.js", "JavaScript", "Cloudflare Workers", "Go", "AWS Lambda", "DynamoDB", "Terraform", "LightGBM", "GTFS-Realtime"],
     links: { live: "https://bide.tgoyal.me", github: "https://github.com/tejalgoyal2/bide" },
   },
