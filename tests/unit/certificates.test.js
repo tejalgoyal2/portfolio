@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CERTIFICATES, when } from '../../src/data/certificates.js';
 import { pair, sprinkle } from '../../src/certs/paint.js';
 import { EQUATIONS, equationOf, settle, write } from '../../src/certs/equations.js';
+import { SPARE } from '../../src/certs/spare.js';
 
 const furthest = (c) => {
   let r = 0;
@@ -41,9 +42,8 @@ describe('certificates', () => {
   });
 
   it('every equation shows its number, and draws something on the canvas wherever you push it', () => {
-    const spare = Object.keys(EQUATIONS).map((curve) => ({ name: curve, curve }));
-    for (const c of [...CERTIFICATES, ...spare]) {
-      const e = equationOf(c);
+    const all = [...CERTIFICATES.map((c) => [c, equationOf(c)]), ...Object.entries(SPARE).map(([name, e]) => [{ name }, e])];
+    for (const [c, e] of all) {
       expect(e.tex, c.name).toContain('class="live"');
       expect(e.p >= e.lo && e.p <= e.hi, c.name).toBe(true);
       for (let i = 0; i <= 24; i++) {
@@ -54,6 +54,25 @@ describe('certificates', () => {
         expect(pts.n, `${c.name} at ${v}`).toBeGreaterThan(2);
         expect(r > 0.3 && r < 1.25, `${c.name} at ${v}: reaches ${r}`).toBe(true);
       }
+    }
+  });
+
+  it('nothing that no certificate uses is sent to the browser: it waits in spare.js', () => {
+    const used = new Set(CERTIFICATES.map((c) => c.curve));
+    expect(Object.keys(EQUATIONS).filter((k) => !used.has(k))).toEqual([]);
+    expect(Object.keys(SPARE).filter((k) => EQUATIONS[k])).toEqual([]);
+    for (const e of Object.values(SPARE)) expect(e.title && e.fact && e.more?.[1] ? true : e.title).toBeTruthy();
+  });
+
+  it('the ones that never hold still go along smoothly', () => {
+    for (const [name, e] of [...Object.entries(EQUATIONS), ...Object.entries(SPARE)]) {
+      if (!e.flows || name === 'ripples') continue; // (a ring that's got to the edge starts again from the middle)
+      const [a, b] = [e.make(e.p, 3), e.make(e.p, 3 + 1 / 60)];
+      expect(b.n).toBe(a.n);
+      let most = 0;
+      for (let i = 0; i < a.n * 2; i++) most = Math.max(most, Math.abs(a.xy[i] - b.xy[i]));
+      expect(most, name).toBeGreaterThan(0);
+      expect(most, name).toBeLessThan(0.05);
     }
   });
 

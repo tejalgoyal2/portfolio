@@ -7,6 +7,16 @@ import { afterPrint } from '../life/idle';
 import { prefs } from '../life/prefs';
 import { clamp } from '../life/spring';
 
+// a screenful of them turn up at once, and some take a few milliseconds to work out: one a frame
+const queue = [];
+const next = () => {
+  queue.shift()?.();
+  if (queue.length) requestAnimationFrame(next);
+};
+const inTurn = (fn) => {
+  if (queue.push(fn) === 1) requestAnimationFrame(next);
+};
+
 /** A certificate's pattern, small. It draws itself once, when you reach it, then holds still. */
 export default function Thumb({ cert, nth }) {
   const ref = useRef(null);
@@ -31,7 +41,9 @@ export default function Thumb({ cert, nth }) {
       paint(g, pts, wash, { ...opts(), from: was, to: done });
       if (u === 1) gsap.ticker.remove(tick);
     };
+    let gone = false;
     const start = () => {
+      if (gone) return;
       pts = e.make(e.p);
       pts.dots = pts.brk[1] === 1 && pts.n > 200;
       fit(cv);
@@ -42,13 +54,14 @@ export default function Thumb({ cert, nth }) {
       ([x]) => {
         if (!x.isIntersecting) return;
         io.disconnect();
-        start();
+        inTurn(start);
       },
       { rootMargin: '0px 0px -8% 0px' }
     );
     const stop = afterPrint(() => io.observe(cv));
     const off = onLayout(size);
     return () => {
+      gone = true;
       stop();
       off();
       io.disconnect();

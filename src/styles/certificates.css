@@ -9,7 +9,8 @@
 }
 .certs-head { margin-bottom: clamp(1.75rem, 3vw, 2.75rem); }
 .certs-head .kicker { display: block; margin-bottom: 0.8rem; }
-.certs-deck { margin-top: 0.9rem; font-family: var(--font-read); font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink-soft); }
+.certs-sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.3rem 2rem; margin-top: 0.9rem; }
+.certs-deck { margin: 0; text-wrap: pretty; font-family: var(--font-read); font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink-soft); }
 
 .certs-body { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
 
@@ -37,6 +38,34 @@
 .cert-fact a { color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; white-space: nowrap; }
 .cert-fact a:hover { text-decoration-thickness: 2px; }
 .cert-fact strong { font-weight: 400; font-style: italic; color: var(--ink); }
+
+/* what they are, for anyone who asks (How.jsx): an eye, and a note under it */
+.certs-head { position: relative; z-index: 3; }
+.how { font-family: var(--font-read); }
+.how summary { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.2rem 0; font-size: 1.05rem; color: var(--red-deep); cursor: pointer; list-style: none; }
+.how summary::-webkit-details-marker { display: none; }
+.how summary span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.how summary:hover span { text-decoration-thickness: 2px; }
+.how summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.how-eye { width: 1.5em; height: 1.5em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.how-eye circle { fill: currentColor; stroke: none; transition: translate 0.3s var(--ease-set); }
+/* it opens a little wider when it's asked */
+.how-lid { transition: d 0.3s var(--ease-set); }
+.how-note { position: absolute; right: 0; top: calc(100% + 0.6rem); width: min(35rem, 100%); padding: 1.2rem 1.4rem 1.3rem; color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 4px; box-shadow: 5px 6px 0 oklch(20% 0.02 60 / 0.12); }
+.how[open] .how-note { animation: how-in 0.35s var(--ease-set); }
+@keyframes how-in { from { opacity: 0; translate: 0 -8px; } }
+.how-note p { margin: 0.7rem 0 0; font-size: 1.08rem; line-height: 1.45; text-wrap: pretty; }
+.how-note a { color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.how-note a:hover { text-decoration-thickness: 2px; }
+.how-wave { display: block; width: 100%; height: 4.6rem; overflow: hidden; border-bottom: 1px solid color-mix(in oklch, var(--ink) 22%, transparent); }
+.how-wave path { fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+.how-wave .axis { stroke: color-mix(in oklch, var(--ink) 30%, transparent); stroke-width: 1; }
+.how-wave .wave { stroke: var(--red); animation: how-wave 3.4s linear infinite; }
+@keyframes how-wave { to { transform: translateX(-120px); } }
+.how-label { display: flex; justify-content: space-between; margin-top: 0.35rem; font-size: 1rem; color: var(--ink-soft); }
+.how-label math { font-size: 1.1rem; color: var(--ink); }
+
+@media (max-width: 1180px) { .how-note { right: auto; left: 0; } }
 
 /* the subjects */
 .certs-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.75rem, 2vh, 1.6rem) 2rem; --thumb: clamp(3.7rem, 9.3vh, 6.5rem); }
@@ -92,6 +121,7 @@
   .cert-row, .cert-row:has(li:last-child:nth-child(-n + 2)) { grid-column: span 2; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .how-wave .wave, .how[open] .how-note { animation: none; }
   .cert-card { animation: none; }
   .cert-card.is-going { display: none; }
   .cert-pattern canvas, .cert-pattern::after, .cert-row ul { transition: none !important; }

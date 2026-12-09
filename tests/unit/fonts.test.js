@@ -41,7 +41,7 @@ function files(dir) {
 function copyChars() {
   const seen = new Set();
   for (const f of [join(ROOT, 'index.html'), ...files(join(ROOT, 'src'))]) {
-    if (f.endsWith('src/certs/equations.js')) continue; // set in the reader's own maths font, never in these
+    if (/src\/certs\/(equations|spare)\.js$/.test(f)) continue; // set in the reader's own maths font, never in these
     const text = readFileSync(f, 'utf8')
       .replace(/\\u\{?([0-9a-fA-F]{4,5})\}?/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
       .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))

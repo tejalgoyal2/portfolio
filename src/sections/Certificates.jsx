@@ -6,8 +6,22 @@ import Thumb from '../certs/Thumb';
 import { equationOf, write } from '../certs/equations';
 import { CERTIFICATES, GROUPS, when } from '../data/certificates';
 import { prefs } from '../life/prefs';
+import How from '../certs/How';
 
 /**
+ * FOR WHOEVER WORKS ON CERTIFICATES NEXT
+ *
+ * What it is: every certificate and award, each drawn by an equation of its own, live, from
+ * nothing but the equation. The idea is 3Blue1Brown's; the drawing is ours (no Manim in here).
+ * To add one: an entry in src/data/certificates.js, under its subject. It has a picture from
+ * that moment. For a better one, read the top of src/certs/equations.js, which says what
+ * makes a good one, and look in src/certs/spare.js, where there are some waiting.
+ * Where things are: Board.jsx is the big drawing, Thumb.jsx a small one, Row.jsx a subject,
+ * curves.js the math, paint.js puts it on a canvas.
+ * Rules: every curve is worked out here, never a stored picture. It has to be plain to anybody
+ * that these are graphs, so keep a few that everybody knows. The facts are short, checked and
+ * linked. All of it fits one screen on a desktop.
+ *
  * Certificates and awards, each drawn by an equation of its own. Each subject
  * is a row that scrolls sideways, so the section stays about a screen tall
  * however many there are. Rest on a pattern (or click it, or tab to it) and the
@@ -111,12 +125,16 @@ export default function Certificates() {
       <div className="press-container">
         <header className="certs-head" data-depart="lift">
           <span className="kicker">Certificates and awards</span>
-          <KineticHeadline as="h2" font="impact" className="skills-headline">
+          <KineticHeadline as="h2" font="impact" className="skills-headline" play="tick">
             Proof I did the homework
           </KineticHeadline>
-          <p className="certs-deck">
-            Each one is drawn by its own equation. Rest on a picture to see the math, or click its name to open it.
-          </p>
+          <div className="certs-sub">
+            <p className="certs-deck">
+              Every picture here is a graph: a line of math for each certificate, worked out as you watch. Pick one to
+              see its equation.
+            </p>
+            <How />
+          </div>
         </header>
 
         <div className="certs-body" data-content data-mask>

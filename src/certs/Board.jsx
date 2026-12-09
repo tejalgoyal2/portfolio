@@ -5,7 +5,7 @@ import { dotSize, fit, mixWash, paint, paintDust, pair, sprinkle, washOf } from 
 import { onLayout } from '../life/layout';
 import { afterPrint } from '../life/idle';
 import { prefs } from '../life/prefs';
-import { Spring, clamp, damp, lerp, smoothstep } from '../life/spring';
+import { Spring, clamp, damp, hash, lerp, smoothstep } from '../life/spring';
 
 /**
  * The big drawing. It turns into whichever certificate is picked: the old
@@ -16,7 +16,8 @@ import { Spring, clamp, damp, lerp, smoothstep } from '../life/spring';
  * number swings out and back once by itself, so you can see that it can.
  *
  * While you look, a second canvas on top shows how it's made: the circles that
- * carry the pen, or the hop from each dot to the next.
+ * carry the pen, the hop from each dot to the next, a marble dropping onto the heap.
+ * Some never hold still (`flows` in equations.js): those are worked out again every frame.
  *
  * Nothing here ever jumps. The number is on a spring and so is every speck of
  * dust, so a change of mind halfway just bends the way they're already going.
@@ -57,8 +58,8 @@ export default function Board({ cert, eqRef }) {
     let seen = false;
     let k = 1;
 
-    const make = (v) => {
-      const c = e.make(v);
+    const make = (v, t = 0) => {
+      const c = e.make(v, t);
       c.dots = c.brk[1] === 1 && c.n > 200;
       return c;
     };
@@ -224,6 +225,41 @@ export default function Board({ cert, eqRef }) {
           h.stroke();
           if (!j) blob(ax + (bx - ax) * w, ay + (by - ay) * w, 4.5);
         }
+      } else if (e.life === 'bob') {
+        // a cork on it, going nowhere but up and down
+        const S = top.width / 2;
+        const R = S - 4 * k;
+        const [x, y] = e.at(p, clock);
+        h.globalAlpha = 0.45 * shown;
+        h.lineWidth = 1 * k;
+        h.setLineDash([3 * k, 5 * k]);
+        h.beginPath();
+        h.moveTo(S + x * R, S - 0.62 * p * R);
+        h.lineTo(S + x * R, S + 0.62 * p * R);
+        h.stroke();
+        h.setLineDash([]);
+        h.globalAlpha = shown;
+        blob(S + x * R, S + y * R, 6);
+      } else if (e.life === 'fall') {
+        const S = top.width / 2;
+        const R = S - 4 * k;
+        h.globalAlpha = shown;
+        for (let j = 0; j < 3; j++) {
+          const f = clock * 0.62 + j / 3;
+          const nth = Math.floor(f) * 3 + j;
+          const u = f % 1;
+          const x = clamp(e.land(p, hash(nth) * 0.98 + 0.01), -0.95, 0.95);
+          const land = e.top(p, x);
+          // left or right at every pin, and it ends up where it ends up
+          const rows = 9;
+          const at = Math.min(rows, u * 1.25 * rows);
+          let sway = 0;
+          for (let r = 0; r < Math.ceil(at); r++) sway += (hash(nth * 7 + r) - 0.5) * (r + 1 > at ? at - r : 1);
+          let end = 0;
+          for (let r = 0; r < rows; r++) end += hash(nth * 7 + r) - 0.5;
+          const go = at / rows;
+          blob(S + (x * go + (sway - end * go) * 0.07) * R, S + (-0.92 + (land + 0.92) * go * go) * R, 4);
+        }
       } else if (e.life === 'trace') {
         const c = now.path || now;
         const i = Math.floor(clock * 110 * (e.slow || 1)) % c.n;
@@ -301,6 +337,10 @@ export default function Board({ cert, eqRef }) {
       }
       if (dust) float(dt);
       if (prefs.reduced) return;
+      if (e.flows && !dust) {
+        now = make(v, clock);
+        full();
+      }
       const quiet = !dust && (!moved || !now.dots);
       shown = damp(shown, quiet ? 1 : 0, quiet ? 4 : 12, dt);
       if (!dust) life();

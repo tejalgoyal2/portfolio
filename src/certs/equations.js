@@ -1,6 +1,25 @@
 import * as C from './curves.js';
 
 /**
+ * FOR WHOEVER ADDS THE NEXT CERTIFICATE
+ *
+ * 1. Add it to its subject in src/data/certificates.js (that file says what each field is).
+ *    That's all it needs: without a `curve` it's drawn from its own date.
+ * 2. To give it a better one, take one from spare.js (move the entry into EQUATIONS here, and
+ *    name it in the certificate's `curve`), or make one: a function in curves.js that returns
+ *    points, and an entry here.
+ *
+ * What makes a good one: a real equation, from math or physics or anywhere, whose picture is
+ * worth looking at and whose story has something to do with the subject (the bell curve for
+ * data; a spring settling down for incident response). Every row should have at least one that
+ * anybody would recognise as a graph. One number in it that changes the picture as it's moved,
+ * without anything jumping. A `fact` in three or four short sentences that a twelve-year-old
+ * would repeat at dinner, and that's true: check it, and link where it's told properly.
+ *
+ * Not drawn yet: a pendulum's phase portrait, the logistic map, prime spirals, a Bézier curve
+ * being built, population curves (S-shaped), a black body's glow, Kepler's equal areas, a
+ * Koch snowflake, a Mandelbrot edge, an electrocardiogram, traffic jams, a guitar string's modes.
+ *
  * Each pattern's equation, as it's set on the page (MathML, which browsers
  * typeset themselves), with the one number a visitor can change, and a line on
  * what it is. The numbers in `tex` and the numbers in `make` are the same ones:
@@ -11,10 +30,11 @@ import * as C from './curves.js';
  *   more              where the longer story is: [who tells it, the link]
  *   slide             each stroke moves to its new place when the number changes
  *   life              what moves on the big drawing while you look at it (src/certs/Board.jsx)
+ *   flows             it never holds still: make(p, t) is asked again every frame, t in seconds
  *   wash              where its colours spread from: [x, y, how far], the middle if left out
  */
 
-/* a little shorthand for MathML */
+/* a little shorthand for MathML (spare.js uses it too) */
 const i = (s) => `<mi>${s}</mi>`;
 const n = (s) => `<mn>${s}</mn>`;
 const o = (s) => `<mo>${s}</mo>`;
@@ -39,7 +59,38 @@ const PI = i('π');
 const turn = (k) => sup(i('e'), row(k, i('i'), i('t')));
 const mod = (m) => row('<mspace width="0.6em"></mspace>', o('('), '<mi>mod</mi>', '<mspace width="0.3em"></mspace>', n(m), o(')'));
 
+export const M = { i, n, o, row, sup, sub, frac, root, fn, P, eq, to, plus, minus, lines, gap, PI, turn, signed };
+
 export const EQUATIONS = {
+  /* the ones everybody's met */
+  sine: {
+    title: 'The wave everybody knows',
+    fact: 'Walk round a circle at a steady pace and only keep track of your height. Plot it, and you get this. Sound, light, tides and the electricity in your walls all move this way. The red number is how tall the wave is.',
+    more: ['Wikipedia', 'https://en.wikipedia.org/wiki/Sine_wave'],
+    wash: [-0.9, 0, 2],
+    p: 1, lo: 0.1, hi: 1.24, show: signed(2), flows: true, life: 'bob',
+    make: C.sine, at: (a, t) => [0, 0.62 * a * Math.sin(t * 1.5)],
+    tex: row(i('y'), eq, P, fn('sin', row(i('x'), minus, i('t')))),
+  },
+  calm: {
+    title: 'A knock, and then calm',
+    fact: 'Pluck a string or hit a pothole, and this is what comes next: it swings, and every swing is smaller than the one before. The red number is how quickly it settles. Handling an incident is the job of making that number bigger.',
+    more: ['Wikipedia', 'https://en.wikipedia.org/wiki/Damping'],
+    wash: [-0.9, 0, 1.9],
+    p: 1.1, lo: 0.2, hi: 3, show: signed(2), life: 'trace', slow: 1.4,
+    make: (k) => C.calm(k),
+    tex: row(i('y'), eq, sup(i('e'), row(minus, P, i('x'))), fn('sin', i('x'))),
+  },
+  bell: {
+    title: 'Luck, added up',
+    fact: 'Drop a thousand marbles through a board of pins. Each one bounces left or right by chance, and together they pile up in this shape every time. Heights, exam marks and measuring mistakes do it too. The red number is how spread out they are.',
+    more: ['Wikipedia', 'https://en.wikipedia.org/wiki/Galton_board'],
+    wash: [0, 0.8, 1.6],
+    p: 1, lo: 0.42, hi: 1.7, show: signed(2), life: 'fall',
+    make: C.bell, top: (s, x) => 0.72 - C.heap(s, x), land: (s, u) => C.normal(u) * 0.3 * s,
+    tex: row(i('y'), eq, sup(i('e'), row(minus, sup(i('x'), n(2)), o('/'), n(2), sup(i('σ'), n(2)))), gap, i('σ'), eq, P),
+  },
+
   /* number theory */
   elliptic: {
     title: 'The padlock curve',
@@ -92,14 +143,6 @@ export const EQUATIONS = {
     p: 2, lo: 1, hi: 3, show: signed(2), life: 'trace',
     make: C.ramp,
     tex: row(i('z'), o('('), i('t'), o(')'), eq, `<msubsup><mo largeop="true">∫</mo>${n(0)}${i('t')}</msubsup>`, sup(i('e'), row(i('i'), sup(i('s'), P))), '<mspace width="0.2em"></mspace>', i('d'), i('s')),
-  },
-  roots: {
-    title: 'The spiral of Theodorus',
-    fact: 'Each triangle is built on the long side of the last one. Plato wrote about the man who tried this. He stopped at 17, which is where the next triangle would land on the first.',
-    wash: [0, 0, 1.1],
-    p: 11, lo: 1, hi: 60, step: 1,
-    make: C.roots,
-    tex: row(sub(i('h'), i('n')), eq, root(row(i('n'), plus, n(1))), gap, i('n'), eq, n(1), o('…'), P),
   },
 
   /* chaos */
@@ -193,14 +236,6 @@ export const EQUATIONS = {
     arms: (a) => [[1, 1], [0.5, 6], [a, -14, 0.25]],
     tex: row(i('z'), eq, turn(''), plus, n(0.5), turn(n(6)), plus, P, i('i'), turn(row(minus, n(14)))),
   },
-  eight: {
-    title: 'Eights apart',
-    fact: 'A tide is a few rhythms added together: the moon’s, the sun’s, and some smaller ones. Before computers, brass machines did that adding with turning wheels, like the ones here. That’s how the tides for D-Day were worked out.',
-    more: ['Wikipedia', 'https://en.wikipedia.org/wiki/Tide-predicting_machine'],
-    p: 0.6, lo: 0, hi: 1.2, show: signed(2), life: 'arms',
-    arms: (a) => [[1, 1], [a, -7], [0.3, 17]],
-    tex: row(i('z'), eq, turn(''), plus, P, turn(row(minus, n(7))), plus, n(0.3), turn(n(17))),
-  },
   banknote: {
     title: 'The banknote line',
     fact: 'Two wheels, one line, and the pen never lifts. One wheel spins 11 times forwards while the other spins 26 back. That’s 37 apart, so the pattern repeats 37 times on its way round. Try copying that by hand: it’s why banknotes use it.',
@@ -228,17 +263,8 @@ export const EQUATIONS = {
     make: (m) => C.sand(3, m),
     tex: row(fn('cos', row(n(3), PI, i('x'))), fn('cos', row(P, PI, i('y'))), eq, fn('cos', row(P, PI, i('x'))), fn('cos', row(n(3), PI, i('y')))),
   },
-  sandHigh: {
-    title: 'A higher note',
-    fact: 'The same plate, humming a higher note. It now shakes in smaller patches, so there are more quiet lines between them for the sand to settle on. Violin makers do this to a loose violin back, to check the wood before they glue it.',
-    more: ['the University of New South Wales', 'https://newt.phys.unsw.edu.au/jw/chladni.html'],
-    wash: [0, 0, 1.25],
-    p: 8, lo: 1, hi: 14, step: 1, skip: 5,
-    make: (m) => C.sand(5, m),
-    tex: row(fn('cos', row(n(5), PI, i('x'))), fn('cos', row(P, PI, i('y'))), eq, fn('cos', row(P, PI, i('x'))), fn('cos', row(n(5), PI, i('y')))),
-  },
 
-  /* the same step, again (fold and roots are spare: nothing uses them yet) */
+  /* the same step, again */
   tree: {
     title: 'Keep branching',
     fact: 'One rule: split in two, get a bit shorter, repeat. Leonardo da Vinci noticed that all of a tree’s branches, bundled together, would be about as thick as its trunk. In 2011 a physicist offered a reason: it’s how a tree stands up to wind.',
@@ -247,14 +273,6 @@ export const EQUATIONS = {
     p: 26, lo: 4, hi: 90, show: (v) => `${v.toFixed(0)}°`,
     make: C.tree,
     tex: row(i('θ'), to, i('θ'), o('±'), P, gap, i('ℓ'), to, n(0.74), i('ℓ')),
-  },
-  fold: {
-    title: 'Folded paper',
-    fact: 'Fold a strip of paper in half eight times, always the same way, then open every crease to 90°. It’s drawn between the chapters of Jurassic Park.',
-    wash: [-0.8, 0, 1.8],
-    p: 90, lo: 20, hi: 125, show: (v) => `${v.toFixed(0)}°`,
-    make: (d) => C.fold(d, 8),
-    tex: row(sub('<mtext>turn</mtext>', i('k')), eq, o('±'), P, gap, i('k'), eq, sup(n(2), i('j')), o('('), n(4), i('m'), o('±'), n(1), o(')')),
   },
 };
 
@@ -273,7 +291,12 @@ function fromDate(date) {
   };
 }
 
-for (const e of Object.values(EQUATIONS)) if (e.arms) e.make = (p) => C.circles(e.arms(p), e.n);
+/** The ones made of circles say what the circles are; this draws them. */
+export const armed = (all) => {
+  for (const e of Object.values(all)) if (e.arms) e.make = (p) => C.circles(e.arms(p), e.n);
+  return all;
+};
+armed(EQUATIONS);
 
 export const equationOf = (c) => EQUATIONS[c.curve] || fromDate(c.date);
 export const write = (e, v) => (e.step ? String(Math.round(v)) : e.show(v));
