@@ -62,10 +62,11 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
     side = 0;
     dirty = true;
   };
-  const roomFor = (size) => Math.ceil((size * 1.3 + 40) / 16) * 16;
+  // (its corners never reach past `size`; the rest is for the jelly, and for the hop when it's done)
+  const roomFor = (size, hop) => Math.ceil((size * (hop ? 1.32 : 1.1) + 12) / 16) * 16;
   const frameBox = (st) => {
     const { small, big } = presence.sizes();
-    const want = st.r * 2 <= small * 1.08 ? roomFor(small * 1.08) : roomFor(Math.max(big, st.r * 2));
+    const want = st.r * 2 <= small * 1.08 ? roomFor(small * 1.08, true) : roomFor(Math.max(big, st.r * 2), st.hopping);
     if (want !== side) {
       side = want;
       solid.size(side * dpr, side * dpr);

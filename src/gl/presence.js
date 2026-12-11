@@ -121,6 +121,7 @@ export function createPresence(view, hitBtn) {
   let first = true;
   const spin = { v: 0 };
   const pop = { v: 1 };
+  let hopping = false; // done, and showing off: it needs more room than usual
   // the visitor's own view of the cube: a drag turns it, and it glides to rest
   let orbitQ = [0, 0, 0, 1];
   const ACROSS = [1, 0, 0];
@@ -273,6 +274,7 @@ export function createPresence(view, hitBtn) {
     state.y = cy;
     state.r = rad;
     state.near = near;
+    state.hopping = hopping;
     // on screen and not tucked away past the edge: notes about it may show
     state.seen = !hidden && rad > 8 && away.value < 0.3 && cx > -rad * 0.3 && cx < W + rad * 0.3 && cy > -rad * 0.3 && cy < H + rad * 0.3;
 
@@ -299,7 +301,8 @@ export function createPresence(view, hitBtn) {
   function celebrate() {
     if (prefs.reduced) return;
     gsap.fromTo(spin, { v: 0 }, { v: Math.PI * 2, duration: 1.6, ease: 'power3.inOut', overwrite: true });
-    gsap.timeline({ overwrite: true })
+    hopping = true;
+    gsap.timeline({ overwrite: true, onComplete: () => (hopping = false), onInterrupt: () => (hopping = false) })
       .to(pop, { v: 1.14, duration: 0.35, ease: 'power2.out' })
       .to(pop, { v: 1, duration: 1.1, ease: 'elastic.out(1, 0.45)' });
   }

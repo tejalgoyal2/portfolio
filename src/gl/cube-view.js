@@ -206,6 +206,7 @@ export async function createCubeView(canvas, director) {
       const { x, y, side } = crop;
       solid.begin({ eye, near: CUBE_REACH * Math.max(...pose.size) * 1.02, at: [pose.x, pose.y, 0], size: pose.size, turn, edge, crop: [vw / 2 - x - side / 2, side / 2 + y - vh / 2, 2 / side, 2 / side] });
       solid.draw(model.parts[0], 27);
+      solid.end();
     },
     /** The face under a point on the screen, or null if there's no cube there. */
     pick(x, y) {

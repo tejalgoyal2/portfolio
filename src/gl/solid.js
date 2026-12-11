@@ -10,8 +10,14 @@ import { linear } from './maths';
  *
  *   readModel(url)        a model from scripts/models/bake.mjs
  *   createSolid(canvas, { model, vs, fs, lights, attribs })
- *     .on(uniforms) / .draw(part, copies) / .size(w, h) / .clear()
+ *     .begin(uniforms) / .draw(part, copies) / .end() / .size(w, h) / .clear()
+ *
+ * The smoothing of its edges (four samples to a pixel) is done here, in a buffer of our own,
+ * rather than asked of the browser: the browser's comes with a depth buffer four times as big
+ * as this needs. `size(1, 1)` gives all of it back while there's nothing to see.
  */
+const SAMPLES = 4;
+
 export async function readModel(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`no ${url}`);
@@ -54,7 +60,7 @@ vec4 ink(vec3 c){c=clamp(c,0.,1.);return vec4(mix(1.055*pow(c,vec3(1./2.4))-.055
 `;
 
 export function createSolid(canvas, { model, vs, fs, lights, setUp }) {
-  const gl = context({ antialias: true, depth: true, premultipliedAlpha: true, powerPreference: 'low-power' }, canvas);
+  const gl = context({ antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' }, canvas);
   if (!gl) return null;
   const light = {
     sky: linear(lights.sky[0]).map((v) => v * lights.sky[1]),
@@ -66,7 +72,24 @@ export function createSolid(canvas, { model, vs, fs, lights, setUp }) {
   let p = null;
   let ready = null;
 
+  // where it's drawn before it's shown: colour and depth, SAMPLES of each to a pixel
+  let smooth = null;
+  const buffers = () => {
+    const [w, h] = [canvas.width, canvas.height];
+    if (smooth?.w === w && smooth.h === h) return;
+    smooth ||= { f: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() };
+    Object.assign(smooth, { w, h });
+    const n = Math.min(SAMPLES, gl.getParameter(gl.MAX_SAMPLES));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.f);
+    for (const [b, kind, at] of [[smooth.colour, gl.RGBA8, gl.COLOR_ATTACHMENT0], [smooth.depth, gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT]]) {
+      gl.bindRenderbuffer(gl.RENDERBUFFER, b);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, kind, w, h);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, b);
+    }
+  };
+
   const make = () => {
+    smooth = null;
     p = program(gl, `#version 300 es\nprecision highp float;\n${vs}`, `#version 300 es\nprecision highp float;precision highp int;\n${LIGHT}${fs}`, ['xyz', 'dir', 'own', 'own1', 'own2', 'own3']);
     const buffer = (kind, data) => {
       const b = gl.createBuffer();
@@ -128,14 +151,26 @@ export function createSolid(canvas, { model, vs, fs, lights, setUp }) {
       if (canvas.width === w && canvas.height === h) return;
       canvas.width = w;
       canvas.height = h;
+      if (made && smooth) buffers(); // (the old ones go now, not when it's next drawn)
     },
     clear() {
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.clear(gl.COLOR_BUFFER_BIT);
     },
     begin(values) {
+      buffers();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.f);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       set(values);
+    },
+    /** All of it's drawn: onto the page with it. */
+    end() {
+      const { w, h, f } = smooth;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     },
     set,
     draw({ from, count }, copies = 0) {
