@@ -22,9 +22,19 @@ const SHOWN = 80;
 const PENDING_MAX = 500;
 const PER_DAY = 3; // stamps a day from each address
 
-export async function onRequestGet({ request, env, waitUntil }) {
+export async function onRequestGet(context) {
+  try {
+    return await sheet(context);
+  } catch (e) {
+    // the database is having a moment: a clean sheet that says it's warming up, not an error
+    console.error('gratitude: could not read the sheet', e);
+    return json({ stamps: [], open: false }, 200);
+  }
+}
+
+async function sheet({ request, env, waitUntil }) {
   const open = !!(env.DB && env.TURNSTILE_SECRET && env.SALT);
-  if (!env.DB) return json({ words: [], open: false }, 200);
+  if (!env.DB) return json({ stamps: [], open: false }, 200);
   // the same answer for everyone for half a minute, from the edge cache where there is one
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   const key = new Request(new URL('/api/gratitude', request.url).toString(), { method: 'GET' });
@@ -109,9 +119,16 @@ export async function onRequestPost({ request, env }) {
   const ai = listFlags(word) ? 'unsafe' : await aiCheck(env, word);
   const ok = ai === 'safe' || (ai === 'unknown' && env.ALLOW_WITHOUT_AI === '1');
   const now = Date.now();
-  await env.DB.prepare('INSERT INTO words (word, status, created_at, x, y) VALUES (?1, ?2, ?3, ?4, ?5)')
-    .bind(word, ok ? 'approved' : 'pending', now, x, y)
-    .run();
-  if (ok) await addToTally(env, word, now);
+  try {
+    await env.DB.prepare('INSERT INTO words (word, status, created_at, x, y) VALUES (?1, ?2, ?3, ?4, ?5)')
+      .bind(word, ok ? 'approved' : 'pending', now, x, y)
+      .run();
+  } catch (e) {
+    // it didn't take: that one doesn't count towards their three
+    console.error('gratitude: could not keep a stamp', e);
+    await env.DB.prepare('UPDATE daily SET n = n - 1 WHERE hash = ?1 AND n > 0').bind(hash).run().catch(() => {});
+    return json({ error: 'try again' }, 503);
+  }
+  if (ok) await addToTally(env, word, now).catch(() => {}); // (only the admin page's count)
   return json({ received: true, printed: ok, word, left: PER_DAY - put.n });
 }

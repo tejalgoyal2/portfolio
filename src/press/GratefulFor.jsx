@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { TURNSTILE_SITEKEY } from '../data/site';
 import { found } from '../life/discover';
+import { local, parsed } from '../life/store';
 
 /**
+ * FOR WHOEVER WORKS ON THE GRATITUDE SHEET NEXT
+ *
+ * It works, and people have stamped it: be careful. The page's side is here; the server's is
+ * functions/api/gratitude (what it checks, and in what order) and lib/gratitude.js (the
+ * words that wait for a look). /letters-admin is where those are let through or not.
+ * Rules: anonymous, always. Three a day, by the server's count. A stamp is never lost
+ * without saying so, and what went wrong is said in words, not codes. Nothing's ever
+ * written from a preview or from a test. Don't change the look of a stamp that's already up.
+ *
  * Grateful for — the stamp sheet. A sheet of cream paper
  * on the red, covered in rubber-stamped words: things people passing through
  * were grateful for, each pressed down wherever they chose. Not a question
@@ -23,36 +33,16 @@ const PER_DAY = 3; // the same limit the server keeps
 const TODAY_KEY = 'press-letter-day'; // "day:how many", this browser's count for today
 const MINE_KEY = 'press-stamp-mine';
 const today = () => new Date().toISOString().slice(0, 10);
-const store = {
-  get(k) {
-    try {
-      return localStorage.getItem(k);
-    } catch {
-      return null;
-    }
-  },
-  set(k, v) {
-    try {
-      localStorage.setItem(k, v);
-    } catch {
-      /* fine: it's only a reminder for this browser */
-    }
-  },
-};
 // how many this browser has stamped today (a plain day from before the count means one)
 const usedToday = () => {
-  const [day, n] = (store.get(TODAY_KEY) || '').split(':');
+  const [day, n] = (local.get(TODAY_KEY) || '').split(':');
   return day === today() ? Math.min(PER_DAY, Number(n) || 1) : 0;
 };
-const setUsed = (n) => store.set(TODAY_KEY, `${today()}:${n}`);
+const setUsed = (n) => local.set(TODAY_KEY, `${today()}:${n}`);
 // your last few stamps (one, as an object, from before there could be more)
 const readMine = () => {
-  try {
-    const v = JSON.parse(store.get(MINE_KEY) || 'null');
-    return Array.isArray(v) ? v : v ? [v] : [];
-  } catch {
-    return [];
-  }
+  const v = parsed(local, MINE_KEY, []);
+  return [v].flat().filter((s) => typeof s?.word === 'string' && Number.isFinite(s.x) && Number.isFinite(s.y));
 };
 
 // a stamp's ink and angle come from its word and place, so it's the same for everyone
@@ -84,6 +74,9 @@ function freeSpot(stamps) {
 const within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const keyOf = (s) => `${s.word}|${s.x}|${s.y}`;
 
+// (nobody's left waiting on a line that's gone quiet)
+const soon = (ms) => AbortSignal.timeout?.(ms);
+
 let turnstileLoading = null;
 const loadTurnstile = () =>
   (turnstileLoading ||= new Promise((resolve, reject) => {
@@ -92,7 +85,11 @@ const loadTurnstile = () =>
     s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
     s.async = true;
     s.onload = () => resolve(window.turnstile);
-    s.onerror = reject;
+    s.onerror = (e) => {
+      turnstileLoading = null; // (it can be tried again)
+      s.remove();
+      reject(e);
+    };
     document.head.appendChild(s);
   }));
 
@@ -133,7 +130,7 @@ export default function GratefulFor() {
       ([e]) => {
         if (!e.isIntersecting) return;
         io.disconnect();
-        fetch('/api/gratitude')
+        fetch('/api/gratitude', { signal: soon(12000) })
           .then((r) => (r.ok ? r.json() : Promise.reject()))
           .then((d) => {
             // a stamp from before stamps had a place gets one from its word
@@ -221,6 +218,7 @@ export default function GratefulFor() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ word, token: t, x, y }),
+        signal: soon(25000),
       });
       token.current = '';
       if (window.turnstile && widget.current && widget.current !== 'loading') window.turnstile.reset(widget.current);
@@ -257,7 +255,7 @@ export default function GratefulFor() {
       const n = Number.isFinite(d.left) ? PER_DAY - d.left : Math.min(PER_DAY, usedToday() + 1);
       setUsed(n);
       setUsedState(n);
-      store.set(MINE_KEY, JSON.stringify([...readMine(), { word: d.word, x, y }].slice(-PER_DAY)));
+      local.set(MINE_KEY, JSON.stringify([...readMine(), { word: d.word, x, y }].slice(-PER_DAY)));
       setState(n >= PER_DAY ? 'done' : 'idle');
       const more = PER_DAY - n;
       const then = more === 2 ? ' Two more today, if you’ve got them.' : more === 1 ? ' One more today.' : '';
