@@ -67,6 +67,7 @@ export default function KineticHeadline({
       );
       // the type has set: now it can be played with
       tl.eventCallback('onComplete', () => {
+        gsap.set(chars, { clearProps: 'transform' }); // (a letter that's only lying there needn't say where)
         still?.();
         still = headPlay(root, play);
       });

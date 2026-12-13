@@ -263,6 +263,10 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 .kh-word { position: relative; }
 .kh-pen { position: absolute; height: auto; overflow: visible; pointer-events: none; fill: none; stroke: var(--red); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
 .kh-pen path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+/* a letter that's acting something out is drawn over itself (src/life/letters.js) */
+.kh-actor { position: absolute; z-index: 1; overflow: visible; pointer-events: none; fill: currentColor; }
+.kh-actor .kh-mark { fill: var(--red); }
+.kh-char.is-acting { color: transparent; }
 [data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
 [data-ground='red'] .kh-pen { stroke: var(--paper); }
 .kh-ghost {
@@ -488,12 +492,12 @@ button.press-stamp {
   color: var(--paper);
   opacity: 0.82;
 }
-a.wire-item { text-decoration: none; transition: opacity 0.2s, color 0.2s; }
-a.wire-item:hover { opacity: 1; color: oklch(72% 0.19 27); }
+button.wire-item { appearance: none; margin: 0; padding-inline: 0; line-height: inherit; border: 0; background: none; cursor: inherit; transition: opacity 0.2s, color 0.2s; }
+button.wire-item:hover { opacity: 1; color: oklch(72% 0.19 27); }
 /* a tape: take hold of it and pull */
 .wire { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .wire.is-held { cursor: grabbing; }
-.wire.is-held a { pointer-events: none; }
+.wire.is-held button { pointer-events: none; }
 .wire-item--pen {
   font-family: var(--font-pen);
   font-size: 1.45rem;
@@ -1028,8 +1032,9 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
   transform-origin: 50% -0.04em;
   color: color-mix(in oklch, var(--folio-ink) calc(var(--ink) * var(--folio-wash) * 100%), transparent);
   -webkit-text-stroke: 1.5px color-mix(in oklch, var(--folio-ink) calc(var(--folio-line) * 100%), transparent);
-  will-change: rotate;
 }
+/* on layers of their own only while there's somebody to swing for: they're big */
+.folio.is-up .folio-sort { will-change: rotate; }
 /* the peg: a little clothes-peg over the string */
 .folio-sort::before {
   content: "";
