@@ -1,36 +1,36 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { BLOG_POSTS } from '../data/blog';
-import { PROJECTS } from '../data/projects';
-import { primaryLink } from '../../lib/agent-content';
 import { useBideDays } from '../life/bide';
+import { goTo } from '../life/goTo';
 import { scroll } from '../life/scroll';
 
 /**
  * FOR WHOEVER WORKS ON THE STRIP NEXT
  *
- * What it is: a ticker tape under the front page with what's new. Every item goes
- * somewhere, and it's a tape: take hold of it and pull it along, or throw it, and it
- * settles back to its own pace. It quickens when the page is scrolled, too.
- * To add news: a line in `news`, in capitals, with where it goes. Keep it to things that
- * are true today and will be next month; numbers come from the data, not from here.
- * The `pen` ones are asides in red, and go nowhere.
- * Rules: one line high, never blinks, never stops anybody. It's driven off the shared
- * gsap.ticker, transform only, and not at all while it's off screen. Everything in it is
- * said properly somewhere else on the page, so it's hidden from screen readers.
+ * What it is: a ticker tape under the front page with what's new. It's a tape: take hold of
+ * it and pull it along, or throw it, and it settles back to its own pace. It quickens when
+ * the page is scrolled, too. Click a line and the page goes to where that story is told.
+ * To add news: a line in `news`, in capitals, with where on the page it's told: a section, or
+ * a project by name. Keep it to things that are true today and will be next month; numbers
+ * come from the data, not from here. The `pen` ones are asides in red, and go nowhere.
+ * Rules: nothing on it ever leaves the page (Tejal, 2026-12-25: somebody who's only playing
+ * with it shouldn't find themselves on another site). One line high, never blinks, never
+ * stops anybody. It's driven off the shared gsap.ticker, transform only, and not at all while
+ * it's off screen. Everything in it is said properly somewhere else on the page, so it's
+ * hidden from screen readers.
  * Not used yet: a line for whatever was pushed to GitHub last.
  */
-const at = (name) => primaryLink(PROJECTS.find((p) => p.name === name) || {});
 const news = (days) => [
-  { t: `NEW ON THE BLOG: ${BLOG_POSTS[0].title}`, to: BLOG_POSTS[0].url },
+  { t: `NEW ON THE BLOG: ${BLOG_POSTS[0].title}`, to: ['writing'] },
   { t: 'scroll down, and the cube solves itself', pen: true },
-  { t: `BIDE: ${days} DAYS IN A ROW CLOSER THAN THE OFFICIAL BUS TIMES`, to: at('bide') },
-  { t: 'DIME CAN READ YOUR RECEIPTS NOW', to: at('dime') },
+  { t: `BIDE: ${days} DAYS IN A ROW CLOSER THAN THE OFFICIAL BUS TIMES`, to: ['projects', 'bide'] },
+  { t: 'DIME CAN READ YOUR RECEIPTS NOW', to: ['projects', 'dime'] },
   { t: 'give this a pull', pen: true },
-  { t: 'VOID IS OUT FOR MAC, FREE AND OPEN SOURCE', to: at('void') },
-  { t: 'CHAINLOG: 592 CRASHES, NOTHING LOST', to: at('chainlog') },
-  { t: 'WIKI: ONE NEW LESSON, EVERY DAY', to: at('wiki') },
-  { t: 'AI AGENTS: THERE’S A PAGE HERE FOR YOU', to: '/agents' },
+  { t: 'VOID IS OUT FOR MAC, FREE AND OPEN SOURCE', to: ['projects', 'void'] },
+  { t: 'CHAINLOG: 592 CRASHES, NOTHING LOST', to: ['projects', 'chainlog'] },
+  { t: 'WIKI: ONE NEW LESSON, EVERY DAY', to: ['projects', 'wiki'] },
+  { t: 'AI AGENTS: THERE’S A PAGE HERE FOR YOU', to: ['contact', 'agents'] },
 ];
 
 function Run({ items }) {
@@ -39,9 +39,9 @@ function Run({ items }) {
       {items.map((item, i) => (
         <Fragment key={i}>
           {item.to ? (
-            <a className="wire-item" href={item.to} target="_blank" rel="noopener noreferrer" tabIndex={-1} draggable="false">
+            <button type="button" className="wire-item" onClick={() => goTo(...item.to)} tabIndex={-1}>
               {item.t}
-            </a>
+            </button>
           ) : (
             <span className={`wire-item${item.pen ? ' wire-item--pen' : ''}`}>{item.t}</span>
           )}
