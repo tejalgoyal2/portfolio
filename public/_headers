@@ -10,10 +10,10 @@
   Cross-Origin-Opener-Policy: same-origin
   Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; upgrade-insecure-requests
 
-# the front page tells machines where its llms.txt is (the same link as in <head>, for
+# the front page tells machines what else there is (the same links as in <head>, for
 # clients that only look at headers)
 /
-  Link: </llms.txt>; rel="describedby"; type="text/plain"
+  Link: </agents.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="describedby"; type="text/plain", </.well-known/mcp.json>; rel="service-desc"; type="application/json"
 
 # files made for machines (scripts/agent-layer.mjs): plain text, cached for an hour, and
 # free for any site or tool to read
@@ -23,6 +23,21 @@
   Access-Control-Allow-Origin: *
 /llms-full.txt
   Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+/agents.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+/index.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+  Link: <https://tgoyal.me/agents>; rel="canonical"
+/resume.json
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+/.well-known/mcp.json
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
 

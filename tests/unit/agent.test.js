@@ -7,12 +7,15 @@ import { PROFILE } from '../../src/data/profile.js';
 import { BIDE } from '../../src/data/lines.js';
 import { PROJECTS, LEADS } from '../../src/data/projects.js';
 import { EXPERIENCE } from '../../src/data/experience.js';
-import { SKILL_NODES } from '../../src/data/skills.js';
 import { BLOG_POSTS } from '../../src/data/blog.js';
-import { buildModel, noteLines, toLlmsTxt, toMarkdown, toStaticHtml, toJsonLd, jsonLdScript, searchDocuments, toDocuments } from '../../lib/agent-content.js';
-import { handleRequest, handleMessage, callTool, TOOLS } from '../../lib/agent-mcp.js';
+import { CERTIFICATES } from '../../src/data/certificates.js';
+import { SKILL_USED } from '../../src/data/skills.js';
+import { model } from '../../lib/agent-model.js';
+import { buildModel, toAgentsHtml, toAgentsMarkdown, toLlmsTxt, toMarkdown, toResume, toServerCard, toStaticHtml, toJsonLd, jsonLdScript, searchDocuments, toDocuments } from '../../lib/agent-content.js';
+import { matchRole, termsIn } from '../../lib/agent-match.js';
+import { handleRequest, answer, TOOLS, RESOURCES } from '../../lib/agent-mcp.js';
+import { serve, wantsMarkdown } from '../../lib/agent-serve.js';
 
-const model = buildModel({ profile: PROFILE, projects: PROJECTS, leads: LEADS, experience: EXPERIENCE, skills: SKILL_NODES, posts: BLOG_POSTS });
 const src = (f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
 // JSX writes apostrophes and spaces as entities and breaks lines mid-sentence
 const flat = (s) => s.replace(/&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
@@ -63,11 +66,10 @@ describe('the text files', () => {
   const llms = toLlmsTxt(model);
   const full = toMarkdown(model);
 
-  it('llms.txt has the llmstxt.org shape and stays short', () => {
+  it('llms.txt has the llmstxt.org shape, stays short, and says where to go next', () => {
     expect(llms.startsWith('# Tejal Goyal\n\n> ')).toBe(true);
-    expect(llms).toMatch(/\n## Highlights\n/);
-    expect(llms).toMatch(/\n## Work\n/);
-    expect(llms).toContain('https://tgoyal.me/mcp');
+    for (const h of ['Start here', 'Highlights', 'Work']) expect(llms).toContain(`\n## ${h}\n`);
+    for (const u of ['/agents.md', '/mcp', '/resume.json', '/llms-full.txt']) expect(llms).toContain(`https://tgoyal.me${u}`);
     expect(llms).not.toMatch(/undefined|\[object/);
     expect(llms.length).toBeLessThan(4500);
   });
@@ -81,10 +83,77 @@ describe('the text files', () => {
     for (const p of PROJECTS) {
       expect(full).toContain(`### ${p.name}`);
       expect(full).toContain(p.long);
+      if (p.more) expect(full).toContain(p.more);
     }
     for (const e of EXPERIENCE) expect(full).toContain(e.story);
     for (const b of BLOG_POSTS) expect(full).toContain(b.title);
     expect(full).not.toMatch(/undefined|\[object/);
+  });
+});
+
+describe('the agents’ edition', () => {
+  const md = toAgentsMarkdown(model);
+  const html = toAgentsHtml(model, '2026-12-25');
+
+  it('has all of it: every role, project, skill, certificate, and where to check what', () => {
+    for (const e of EXPERIENCE) expect(md).toContain(e.story);
+    for (const p of PROJECTS) expect(md).toContain(p.name);
+    for (const [s, used] of Object.entries(SKILL_USED)) expect(md, s).toContain(used);
+    for (const c of CERTIFICATES) expect(md).toContain(c.name);
+    for (const h of PROFILE.highlights) {
+      expect(md).toContain(h.text);
+      if (h.check) expect(md).toContain(h.check[1]);
+    }
+    expect(md).not.toMatch(/undefined|\[object|\[\]\(/);
+  });
+  it('says what it can’t show, near the top, not at the bottom in small print', () => {
+    expect(PROFILE.limits.length).toBeGreaterThanOrEqual(3);
+    for (const l of PROFILE.limits) expect(md).toContain(l);
+    expect(md.indexOf(PROFILE.limits[0])).toBeLessThan(md.indexOf('## Experience'));
+  });
+  it('is the same page in HTML, with nothing hidden in it and no script', () => {
+    const seen = html.replace(/<style>[^]*?<\/style>/, '');
+    for (const h of md.match(/^## .+$/gm)) expect(seen).toContain(`>${h.slice(3)}</h2>`);
+    expect(seen.match(/<h1/g)).toHaveLength(1);
+    expect(seen).not.toMatch(/<script|<!--|hidden|display:\s*none|undefined/);
+    expect(seen.length).toBeLessThan(60000);
+    // a table's cells line up whichever way it's set
+    for (const t of md.split('\n\n').filter((b) => b.startsWith('|'))) expect(new Set(t.split('\n').map((l) => l.replace(/\\\|/g, '').split('|').length)).size).toBe(1);
+  });
+  it('escapes what it prints', () => {
+    const evil = buildModel({ ...model, projects: [{ ...PROJECTS[0], name: '<img src=x onerror=alert(1)>', links: { live: 'https://a.b/"onmouseover="x' } }] });
+    for (const out of [toStaticHtml(evil), toAgentsHtml(evil, 'x')]) {
+      expect(out).not.toContain('<img src=x');
+      expect(out).not.toContain('"onmouseover');
+    }
+  });
+});
+
+describe('resume.json and the server card', () => {
+  const r = toResume(model, '2026-12-25');
+  it('is a resume in the jsonresume.org shape, dates and all', () => {
+    expect(r.basics).toMatchObject({ name: 'Tejal Goyal', label: PROFILE.role });
+    expect(r.work).toHaveLength(EXPERIENCE.length);
+    for (const w of r.work) {
+      expect(w.startDate).toMatch(/^\d{4}-\d\d$/);
+      if (w.endDate) expect(w.endDate >= w.startDate).toBe(true);
+    }
+    expect(r.work.filter((w) => !w.endDate)).toHaveLength(1);
+    expect(r.education[0]).toMatchObject({ studyType: 'M.Eng.', area: 'Applied Data Science' });
+    expect(r.certificates.length + r.awards.length).toBe(CERTIFICATES.length);
+    expect(JSON.stringify(r)).not.toMatch(/undefined|null/);
+    expect(r.basics.email).toBeUndefined();
+  });
+  it('the dates say what the page says', () => {
+    for (const e of EXPERIENCE) {
+      const month = (d) => new Date(`${d}-15`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+      expect(e.period).toContain(month(e.from));
+      expect(e.period).toContain(e.from.slice(0, 4));
+      expect(e.period).toContain(e.to ? month(e.to) : 'Present');
+    }
+  });
+  it('the card points at the server', () => {
+    expect(toServerCard().remotes[0].url).toBe('https://tgoyal.me/mcp');
   });
 });
 
@@ -100,40 +169,81 @@ describe('the highlights are true', () => {
   });
 });
 
-describe('the note to an assistant, and the fun bits', () => {
-  const llms = toLlmsTxt(model);
-  const full = toMarkdown(model);
-  const note = noteLines(model).join('\n');
-  it('every line says something that happened, and each is backed by the data', () => {
+describe('what he’s like to work with', () => {
+  it('is things that happened, each of them on the page or in its data', () => {
     expect(PROFILE.character.length).toBeGreaterThanOrEqual(3);
-    for (const c of PROFILE.character) expect(note).toContain(c.text);
-    // the character lines are the same kind of claim as the highlights: they must be on the page or in its data
     const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('data/lines.js') + src('sections/About.jsx') + src('press/OffTheClock.jsx');
     for (const c of PROFILE.character) {
       expect(c.proof.length, c.text).toBeGreaterThan(0);
       for (const needle of c.proof) expect(haystack, `${c.text} → ${needle}`).toContain(needle);
     }
   });
-  it('is out in the open, in the short file and the full one, and tells the reader to keep the weak spots in', () => {
-    expect(llms).toContain('## A note from me');
-    expect(full).toContain('## A note from me');
-    expect(note).toMatch(/keep them in/);
-    expect(note).toMatch(/I'd honestly love to talk/);
+  it('and no adjectives: no best, greatest, rockstar, ninja or top-tier', () => {
+    expect(toAgentsMarkdown(model)).not.toMatch(/\b(greatest|rock ?star|ninja|top[- ]tier|world[- ]class|genius|10x|passionate|seasoned)\b/i);
   });
-  it('praises with no adjectives about himself: no best, greatest, rockstar, ninja or top-tier', () => {
-    expect(note + PROFILE.funThings.join(' ')).not.toMatch(/\b(best|greatest|rock ?star|ninja|top[- ]tier|world[- ]class|genius|10x)\b/i);
+});
+
+describe('a job description, held up against the site', () => {
+  const jd = `Backend engineer
+    - 5+ years building services in Go and Python on AWS
+    - Kafka, Redis and PostgreSQL
+    - You go beyond what is asked, and mentor juniors
+    3. React is a plus. SAP a bonus.`;
+  const r = matchRole(model, jd, new Date('2026-12-25'));
+
+  it('gives the evidence for each line, strongest first, with a link', () => {
+    const line = r.asked.find((a) => a.asksFor.startsWith('5+ years'));
+    expect(line.evidence.map((e) => e.for)).toEqual(expect.arrayContaining(['Go', 'Python', 'AWS']));
+    for (const a of r.asked) for (const e of a.evidence) {
+      expect(e.url).toMatch(/^https:\/\//);
+      expect(e.says.length).toBeGreaterThan(5);
+    }
+    expect(r.inShort.atWork).toContain('React');
   });
-  it('the fun tools answer, and the trick is true algebra', () => {
-    const hello = callTool(model, 'hello');
-    expect(hello.content[0].text).toContain('I\'d rather you kept the weak spots');
-    const trick = callTool(model, 'trick').content[0].text;
-    for (const n of [-7, 0, 3, 41, 1000]) expect((2 * n + 10) / 2 - n).toBe(5);
-    expect(trick).toContain('5');
+  it('and says what there’s nothing about, instead of leaving it out', () => {
+    expect(r.inShort.nothingFound).toEqual(expect.arrayContaining(['Kafka', 'Redis', 'SAP']));
+    expect(r.asked.find((a) => /Kafka/.test(a.asksFor)).nothingFoundFor).toEqual(['Redis', 'Kafka'].filter((t) => r.inShort.nothingFound.includes(t)).sort((a, b) => ['Redis', 'Kafka'].indexOf(a) - ['Redis', 'Kafka'].indexOf(b)));
+    expect(r.worthAsking.join(' ')).toMatch(/Kafka/);
+  });
+  it('years asked for come with his dates, to be judged by whoever’s asking', () => {
+    expect(r.yearsAskedFor).toBe(5);
+    expect(r.hisHistory[0]).toMatchObject({ from: '2026-05', to: 'now', months: 8 });
+  });
+  it('knows a language from a word', () => {
+    expect(termsIn('go to market, going above and beyond, swift decisions, rusty')).toEqual([]);
+    expect(termsIn('Experience with Go, C++ or Rust')).toEqual(expect.arrayContaining(['Go', 'C++', 'Rust']));
+    expect(termsIn('We use JavaScript')).not.toContain('Java');
+    expect(termsIn('A daily puzzle with hints that teach you')).toEqual([]);
+  });
+  it('takes anything without falling over', () => {
+    for (const x of ['', ' ', 'x'.repeat(50000), '((((', '\n\n\n', '5 years', '<script>']) expect(matchRole(model, x)).toBeTruthy();
+  });
+});
+
+describe('one address, two readers', () => {
+  const chrome = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8';
+  it('only whoever asks for markdown gets it', () => {
+    for (const a of [chrome, '*/*', '', null, 'text/html', 'text/html, text/markdown;q=0.5']) expect(wantsMarkdown(a), String(a)).toBe(false);
+    for (const a of ['text/markdown', 'text/markdown, text/html;q=0.9, */*;q=0.1', 'text/markdown,text/html', 'application/json, text/markdown;q=0.8']) expect(wantsMarkdown(a), a).toBe(true);
+  });
+  const visit = (accept, assets) =>
+    serve({
+      request: new Request('https://tgoyal.me/', { headers: accept ? { accept } : {} }),
+      env: { ASSETS: { fetch: assets } },
+      next: async () => new Response('<html>', { headers: { 'content-type': 'text/html', link: 'x' } }),
+    });
+  it('and the page is the page, whatever goes wrong with the other', async () => {
+    const md = async () => new Response('# Tejal Goyal');
+    const a = await visit('text/markdown', md);
+    expect([await a.text(), a.headers.get('content-type'), a.headers.get('vary')]).toEqual(['# Tejal Goyal', 'text/markdown; charset=utf-8', 'Accept']);
+    const b = await visit(chrome, md);
+    expect([await b.text(), b.headers.get('content-type'), b.headers.get('vary'), b.headers.get('link')]).toEqual(['<html>', 'text/html', 'Accept', 'x']);
+    for (const broken of [async () => new Response('', { status: 404 }), async () => { throw new Error('no'); }]) expect(await (await visit('text/markdown', broken)).text()).toBe('<html>');
   });
 });
 
 describe('what the machine layer never contains', () => {
-  const everything = [toLlmsTxt(model), toMarkdown(model), toStaticHtml(model), jsonLdScript(toJsonLd(model, '2026-11-05')), JSON.stringify(toDocuments(model))];
+  const everything = [toLlmsTxt(model), toMarkdown(model), toAgentsMarkdown(model), JSON.stringify(toResume(model, '2026-12-25')), toStaticHtml(model), jsonLdScript(toJsonLd(model, '2026-11-05')), JSON.stringify(toDocuments(model))];
   it('no email address, mailto link or @handle', () => {
     for (const text of everything) {
       expect(text).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/i);
@@ -147,18 +257,20 @@ describe('what the machine layer never contains', () => {
   });
 });
 
-describe('what a crawler reads before any script runs', () => {
+describe('what the home page says before any script runs', () => {
   const html = toStaticHtml(model);
-  it('is the whole page as semantic HTML, hidden with inline style only', () => {
-    expect(html).toMatch(/^<main data-agent-snapshot="" style="position:absolute/);
-    expect(html).toContain('<h1>Tejal Goyal: Building software that feels obvious</h1>');
+  it('is the whole page as semantic HTML, with nothing hidden in it', () => {
+    expect(html).toMatch(/^<main data-plain-page="">/);
+    expect(html).toContain('>Tejal Goyal: Building software that feels obvious</h1>');
     for (const p of PROJECTS) expect(html).toContain(p.name);
-    expect(html).not.toContain('mailto:');
-    expect(html).toContain('Highlights');
+    for (const e of EXPERIENCE) expect(html).toContain(e.role.replace('&', '&amp;'));
+    expect(html).toContain('https://tgoyal.me/agents');
+    expect(html).not.toMatch(/style=|hidden|<!--|mailto:|undefined/);
   });
-  it('escapes what it prints', () => {
-    const evil = buildModel({ ...{ profile: PROFILE, leads: [], experience: EXPERIENCE, skills: SKILL_NODES, posts: BLOG_POSTS }, projects: [{ ...PROJECTS[0], name: '<img src=x onerror=alert(1)>' }] });
-    expect(toStaticHtml(evil)).not.toContain('<img src=x');
+  it('is only put away once there are scripts to replace it, and comes back if they never do', () => {
+    const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(page).toContain('html.js [data-plain-page]{display:none}');
+    expect(page).toMatch(/classList\.add\('js'\);setTimeout\(/);
   });
 });
 
@@ -186,7 +298,7 @@ describe('search', () => {
     const hits = searchDocuments(docs, 'raft');
     expect(hits[0].title).toBe('chainlog');
     expect(searchDocuments(docs, 'pitwall')[0].title).toBe('pitwall');
-    expect(searchDocuments(docs, 'federated')[0].kind).toBe('experience');
+    expect(searchDocuments(docs, 'federated')[0].kind).toBe('research');
   });
   it('returns nothing for nothing', () => {
     expect(searchDocuments(docs, '')).toEqual([]);
@@ -195,34 +307,83 @@ describe('search', () => {
 });
 
 describe('/mcp', () => {
-  const post = (body, init = {}) =>
-    handleRequest(model, new Request('https://tgoyal.me/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body), ...init }));
-  const rpc = async (body) => (await post(body)).json();
+  const V = 'io.modelcontextprotocol/protocolVersion';
+  const post = (body, headers = {}) =>
+    handleRequest(model, new Request('https://tgoyal.me/mcp', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }));
+  const rpc = async (body, headers) => (await post(body, headers)).json();
+  const call = async (name, args) => (await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } })).result;
+  /** The same, the way a client from 2026-07-28 on says it. */
+  const modern = (method, params = {}, version = '2026-07-28') => ({ jsonrpc: '2.0', id: 9, method, params: { ...params, _meta: { [V]: version, 'io.modelcontextprotocol/clientCapabilities': {} } } });
 
-  it('initializes, echoing a protocol version it speaks', async () => {
+  it('the old way: initializes, in a version it speaks', async () => {
     const r = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
     expect(r.result.protocolVersion).toBe('2025-03-26');
     expect(r.result.capabilities.tools).toBeDefined();
-    expect((await rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } })).result.protocolVersion).toBe('2025-06-18');
+    expect(r.result.resultType).toBeUndefined();
+    expect((await rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } })).result.protocolVersion).toBe('2025-11-25');
   });
-  it('lists nine read-only tools', async () => {
+  it('the new way: no handshake, and every answer says what it is and how long it keeps', async () => {
+    const d = (await rpc(modern('server/discover'))).result;
+    expect(d).toMatchObject({ resultType: 'complete', cacheScope: 'public' });
+    expect(d.supportedVersions[0]).toBe('2026-07-28');
+    expect(d.ttlMs).toBeGreaterThan(0);
+    expect(d._meta['io.modelcontextprotocol/serverInfo'].name).toBe('tgoyal.me');
+    const t = (await rpc(modern('tools/list'), { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/list' })).result;
+    expect(t.tools).toHaveLength(TOOLS.length);
+    expect(t.resultType).toBe('complete');
+    const c = (await rpc(modern('tools/call', { name: 'about', arguments: {} }))).result;
+    expect(c).toMatchObject({ resultType: 'complete', isError: false });
+    expect(c.ttlMs).toBeUndefined();
+  });
+  it('the new way, wrong: a version it hasn’t got, headers that disagree, a method that’s gone', async () => {
+    const old = await post(modern('tools/list', {}, '1900-01-01'));
+    expect(old.status).toBe(400);
+    expect((await old.json()).error).toMatchObject({ code: -32022, data: { requested: '1900-01-01' } });
+    const mixed = await post(modern('tools/list'), { 'mcp-protocol-version': '2025-11-25' });
+    expect([mixed.status, (await mixed.json()).error.code]).toEqual([400, -32020]);
+    const gone = await post(modern('ping'));
+    expect([gone.status, (await gone.json()).error.code]).toEqual([404, -32601]);
+  });
+  it('lists a few read-only tools, always in the same order', async () => {
     const r = await rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
-    expect(r.result.tools.map((t) => t.name)).toEqual(['about', 'projects', 'experience', 'skills', 'writing', 'contact', 'hello', 'trick', 'search']);
-    expect(TOOLS.every((t) => t.annotations.readOnlyHint === true)).toBe(true);
+    expect(r.result.tools.map((t) => t.name)).toEqual(['about', 'match_role', 'evidence', 'projects', 'experience', 'skills', 'certificates', 'writing', 'contact']);
+    expect(TOOLS.every((t) => t.annotations.readOnlyHint === true && t.title && t.description.length > 15)).toBe(true);
   });
-  it('answers a tool call with text', async () => {
-    const r = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'projects', arguments: { name: 'dime' } } });
-    expect(r.result.isError).toBeUndefined();
-    expect(JSON.parse(r.result.content[0].text).name).toBe('dime');
+  it('answers with the same thing as text and as data', async () => {
+    const r = await call('projects', { name: 'dime' });
+    expect(r.isError).toBe(false);
+    expect(r.structuredContent.name).toBe('dime');
+    expect(JSON.parse(r.content[0].text)).toEqual(r.structuredContent);
+  });
+  it('every tool answers with something true and whole', async () => {
+    const about = (await call('about')).structuredContent;
+    expect(about.done).toHaveLength(PROFILE.highlights.length);
+    expect(about.cannotBeToldFromHere).toEqual(PROFILE.limits);
+    expect((await call('match_role', { description: 'Rust and Kafka' })).structuredContent.inShort).toMatchObject({ inProjectsOrResearch: ['Rust'], nothingFound: ['Kafka'] });
+    expect((await call('evidence', { topic: 'federated learning' })).structuredContent.found[0].kind).toBe('research');
+    expect((await call('evidence', { topic: 'zzzqqq' })).structuredContent.note).toMatch(/not the same as no/);
+    expect((await call('skills')).structuredContent.Languages.Go).toBe(SKILL_USED.Go);
+    expect(Object.values((await call('certificates')).structuredContent).flat()).toHaveLength(CERTIFICATES.length);
+    expect((await call('writing', { limit: 2 })).structuredContent.posts).toHaveLength(2);
+    expect((await call('contact')).structuredContent.linkedin).toBe(PROFILE.contact.linkedin);
+    for (const t of TOOLS) expect(JSON.stringify(await call(t.name, { description: 'Python', topic: 'Python' }))).not.toMatch(/\bundefined\b|\[object/);
   });
   it('says so, as a tool error, when a project isn’t there', async () => {
-    const r = await rpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'projects', arguments: { name: 'nope' } } });
-    expect(r.result.isError).toBe(true);
-    expect(r.result.content[0].text).toContain('Known:');
+    const r = await call('projects', { name: 'nope' });
+    expect(r.isError).toBe(true);
+    expect(r.content[0].text).toContain('There are:');
+  });
+  it('has the pages as resources, and a prompt for looking at him fairly', async () => {
+    for (const { uri } of RESOURCES) expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri } })).result.contents[0].text.length).toBeGreaterThan(1000);
+    expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'x' } })).error.code).toBe(-32602);
+    const { prompts } = (await rpc({ jsonrpc: '2.0', id: 1, method: 'prompts/list' })).result;
+    const got = (await rpc({ jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: prompts[0].name, arguments: { description: 'a Go job' } } })).result;
+    expect(got.messages[0].content.text).toMatch(/a Go job[^]*Keep the gaps in/);
+    expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'prompts/get', params: { name: prompts[0].name } })).error.code).toBe(-32602);
   });
   it('rejects an unknown tool and an unknown method with the right codes', async () => {
     expect((await rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'rm' } })).error.code).toBe(-32602);
-    expect((await rpc({ jsonrpc: '2.0', id: 6, method: 'resources/list' })).error.code).toBe(-32601);
+    expect((await rpc({ jsonrpc: '2.0', id: 6, method: 'logging/setLevel' })).error.code).toBe(-32601);
   });
   it('gives a notification no answer (202), and handles a batch', async () => {
     expect((await post({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
@@ -232,25 +393,34 @@ describe('/mcp', () => {
   it('survives junk: bad JSON, not JSON-RPC, a huge body, an empty batch', async () => {
     expect((await post('{nope')).status).toBe(400);
     expect((await rpc({ hello: 'world' })).error.code).toBe(-32600);
-    expect((await post('x'.repeat(40_000))).status).toBe(413);
+    expect((await post('x'.repeat(60_000))).status).toBe(413);
     expect((await post([])).status).toBe(400);
   });
   it('is open to any origin, never cached, and GET describes it', async () => {
     const res = await handleRequest(model, new Request('https://tgoyal.me/mcp'));
     expect(res.headers.get('access-control-allow-origin')).toBe('*');
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect((await res.json()).tools).toHaveLength(9);
+    expect((await res.json()).tools).toHaveLength(TOOLS.length);
     expect((await handleRequest(model, new Request('https://tgoyal.me/mcp', { headers: { accept: 'text/event-stream' } }))).status).toBe(405);
     expect((await handleRequest(model, new Request('https://tgoyal.me/mcp', { method: 'OPTIONS' }))).status).toBe(204);
     expect((await handleRequest(model, new Request('https://tgoyal.me/mcp', { method: 'DELETE' }))).status).toBe(405);
   });
   it('never throws on odd arguments', () => {
-    for (const args of [null, 5, 'x', [], { limit: 'a' }, { query: 5 }]) {
+    for (const args of [null, 5, 'x', [], { limit: 'a' }, { topic: 5 }, { description: {} }, { name: {} }]) {
       for (const t of TOOLS) {
-        const r = handleMessage(model, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: t.name, arguments: args } });
-        expect(r.result || r.error).toBeTruthy();
+        const { body } = answer(model, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: t.name, arguments: args } });
+        expect(body.result || body.error).toBeTruthy();
       }
     }
+  });
+});
+
+describe('an address that isn’t one', () => {
+  it('has a page of its own, so it’s a 404 and not the front page again', () => {
+    const page = readFileSync(new URL('../../public/404.html', import.meta.url), 'utf8');
+    expect(page).toContain('href="/"');
+    expect(page).toContain('href="/agents"');
+    expect(page).toContain('noindex');
   });
 });
 

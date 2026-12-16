@@ -23,19 +23,28 @@ export const PROFILE = {
   numbers: numbers().map(([fig, label, of = ""]) => [fig + of, label]),
   offTheClock: [
     ["Sports", "I played badminton at state level.", "I’ve also run the TC10K."],
-    ["Puzzles", "I solve Rubik’s cubes for speed.", "The one on this page solves itself as you scroll."],
+    ["Puzzles", "I solve Rubik’s cubes for speed.", "The one on this page solves itself as you scroll down."],
     ["Kitchen", "I bake a banana bread I’m proud of.", "Brownies, too."],
     ["Community", "My brother and I started an NGO.", "It has planted 1,000+ trees so far."],
   ],
   // The short version, in numbers that are already on the page (Experience, Projects, About). Each `proof` is a
   // string that must still appear there: tests/unit/agent.test.js fails if one stops being true.
+  // `check` is where somebody who doesn't take our word for it can look; without one it isn't public.
   highlights: [
     { text: "Built a test platform where one AI agent repairs broken tests and another rejects any fix that weakens them; a release that took 40+ hours to test by hand now takes 18 minutes.", proof: ["18 min", "40+"] },
     { text: "Shipped an AI service that sorts vendors across 400,000 fee records and leaves the ones it isn't sure about to a person, cutting fees with no known owner by 72%.", proof: ["400,000", "72%"] },
-    { text: "Wrote a replicated log in Go with Raft from scratch; it lost none of 6.3 million acknowledged writes while its servers were killed 592 times.", proof: ["6.3 million", "592"] },
-    { text: "Runs bide, whose bus arrival predictions beat the transit agency's own 49 days in a row (4 November to 22 December 2026), over 129 million predictions.", proof: ["days in a row", "129M"] },
+    { text: "Wrote a replicated log in Go with Raft from scratch; it lost none of 6.3 million acknowledged writes while its servers were killed 592 times.", proof: ["6.3 million", "592"], check: ["the code, the runs, and a list of what it doesn't do", "https://github.com/tejalgoyal2/chainlog"] },
+    { text: "Runs bide, whose bus arrival predictions beat the transit agency's own 49 days in a row (4 November to 22 December 2026), over 129 million predictions.", proof: ["days in a row", "129M"], check: ["every night's score, as JSON", "https://bide.tgoyal.me/api/scores"] },
+    { text: "Built pitwall, whose AI calls Formula 1 pit stops 2.3 times better than a tuned rule, on a season it had never seen.", proof: ["2.3x", "a season it had never seen"], check: ["the Lab page, wins and losses both", "https://pitwall.tgoyal.me"] },
     { text: "Wrote a federated-learning framework in PyTorch that ran up to 1M simulated clients; its data-splitting tool became the lab's standard.", proof: ["1M", "PyTorch"] },
     { text: "M.Eng. in Applied Data Science at the University of Victoria, GPA 8.82/9.0.", proof: ["8.82"] },
+  ],
+  // What can't be seen from here, said before anybody has to ask. True things only.
+  limits: [
+    "The code he wrote at BCI belongs to BCI. The numbers about it are his own account; he can talk them through.",
+    "pitwall's code is private. The site, its Lab page and its MCP server are open to anyone.",
+    "chainlog was tested as five processes on one Mac, not across data centres. Its README lists what it doesn't do.",
+    "There's nothing here about salary, notice, work permits or references. Ask him.",
   ],
   // What he's like to work with, with receipts. Same rule as the highlights: every `proof` string
   // must still be on the page or in its data, and tests/unit/agent.test.js fails if one isn't.
@@ -46,7 +55,7 @@ export const PROFILE = {
     { text: "Co-founded an NGO with his brother that has put 1,000+ trees in the ground.", proof: ["1,000+ trees"] },
     { text: "Makes small things that are kind to use: a Sudoku with no ads, a notepad that lives in the menu bar and keeps its promises about privacy.", proof: ["no ads", "no accounts"] },
   ],
-  // The fun bit for an agent whose human is reading along: true, small, and a little show-off.
+  // For whoever's reading along: true, and small.
   funThings: [
     "He does card tricks.",
     "He speedcubes, which is why the page has a cube that solves itself as you scroll.",
