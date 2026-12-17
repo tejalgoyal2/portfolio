@@ -13,7 +13,7 @@ import { settings } from './settings';
 const SOLID = [
   'a', 'button', 'input', 'textarea', 'select', 'label', 'img', 'video',
   '.tile', '.opdesk-strip-wrap', '.wire', '.press-stamp', '.redacted', '.skill',
-  '.running-head', '.press-loader', '[data-content]',
+  '.running-head', '.press-loader', '.press-car', 'math', '[data-content]',
 ].join(',');
 // Text: only the lines themselves are content — the bare paper beside a short
 // line, or round a headline, is still paper you can press.

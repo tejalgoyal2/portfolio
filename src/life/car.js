@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { prefs } from './prefs';
+import { meep, parp } from './sound';
 
 /**
  * A little line-drawn car that drives along a path as you scroll — over the
@@ -20,8 +21,10 @@ import { prefs } from './prefs';
  *
  * With `play` you can play with it, and it lets you know, a little: once you've stopped
  * scrolling with it on the screen, its lights wink twice and it gives a puff, and again
- * now and then, a few times at most and never after you've tried it. Point at it and it
- * revs, lights on; click it and it hops, and beeps.
+ * now and then, a few times at most and never after you've tried it. Point at the saloon
+ * and it revs, lights on; click it and it hops, and hoots. The van's is a different trick:
+ * its surfboard goes up, over, and lands back on the roof, and it has a lower voice. A click
+ * on either is theirs: the paper under them doesn't ripple.
  *
  *   startCar(host, { pathAt(s) → { x, y, angle }, length(), target() → s, scale, kind })
  *   kind: 'sedan' (the little saloon) | 'van' (a camper with a surfboard on top)
@@ -171,23 +174,60 @@ export function startCar(host, { pathAt, length, target, scale = 1, className = 
   const svg = el.querySelector('.car-svg');
   const light = el.querySelector('.car-light');
   const beep = el.querySelector('.car-beep');
+  const board = el.querySelector('.car-board');
   let winks = 0; // how many times it's let you know
   let restFor = 0;
   let known = !play || prefs.reduced;
+  let flying = null; // the surfboard, while it's up
   const here = () => puff({ x: state.x, y: state.y, angle: state.angle }, scale);
   const wink = () => light?.animate([{ opacity: 0 }, { opacity: 0.8 }, { opacity: 0 }, { opacity: 0.8 }, { opacity: 0 }], { duration: 760, easing: 'ease-in-out' });
+  const rattle = () => board?.animate(Array.from({ length: 7 }, (_, i) => ({ transform: `rotate(${i % 6 ? (i % 2 ? -5 : 4) : 0}deg)` })), { duration: 420 });
   const rev = () => {
     known = true;
     if (prefs.reduced) return;
     svg.animate(Array.from({ length: 13 }, (_, i) => ({ translate: `0 ${i % 2 && i < 12 ? -1.1 : 0}px` })), { duration: 620 });
+    if (!flying) rattle();
     [0, 130, 300].forEach((t) => setTimeout(here, t));
   };
-  const honk = () => {
-    known = true;
-    if (prefs.reduced) return;
+  const hop = () => {
     svg.animate([{ translate: '0 0' }, { translate: '0 -9px', offset: 0.35, easing: 'ease-in' }, { translate: '0 0', offset: 0.7 }, { translate: '0 -2px', offset: 0.84 }, { translate: '0 0' }], { duration: 460, easing: 'ease-out' });
     beep?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.1 }, { opacity: 1, offset: 0.35 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.55 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: 640 });
     wink();
+  };
+  // the van ducks to throw it, up it goes, once round, and the springs give as it lands
+  const kickflip = () => {
+    if (flying) return;
+    const N = 40;
+    flying = board.animate(
+      Array.from({ length: N + 1 }, (_, i) => {
+        const u = i / N;
+        const turn = u * u * (3 - 2 * u);
+        return { transform: `translateY(${(-4 * 34 * u * (1 - u)).toFixed(2)}px) rotate(${(-360 * turn * face).toFixed(1)}deg)` };
+      }),
+      { duration: 760, delay: 90 }
+    );
+    svg.animate(
+      [
+        { translate: '0 0' },
+        { translate: '0 2.2px', offset: 0.07, easing: 'ease-out' },
+        { translate: '0 -3px', offset: 0.17 },
+        { translate: '0 0', offset: 0.3 },
+        { translate: '0 0', offset: 0.735, easing: 'ease-out' },
+        { translate: '0 2.8px', offset: 0.79 },
+        { translate: '0 -1.2px', offset: 0.9 },
+        { translate: '0 0' },
+      ],
+      { duration: 1150 }
+    );
+    flying.onfinish = flying.oncancel = () => (flying = null);
+    setTimeout(here, 870);
+  };
+  const honk = (e) => {
+    if (e.button) return;
+    e.stopPropagation(); // (the paper under it isn't what was pressed)
+    known = true;
+    (kind === 'van' ? parp : meep)();
+    if (!prefs.reduced) (kind === 'van' ? kickflip : hop)();
   };
   if (play) {
     el.classList.add('is-toy');
@@ -198,8 +238,9 @@ export function startCar(host, { pathAt, length, target, scale = 1, className = 
     restFor = on && Math.abs(state.v) < 4 ? restFor + dt : 0;
     if (restFor < (winks ? 7 : 1.8)) return;
     restFor = 0;
-    if (++winks >= 3) known = true;
+    if (++winks >= (kind === 'van' ? 1 : 3)) known = true;
     wink();
+    rattle();
     setTimeout(here, 240);
   };
 

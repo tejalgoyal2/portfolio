@@ -21,7 +21,8 @@ gsap.registerPlugin(ScrollTrigger);
  * it trundles up again after; it gains when the van slows, always nearly,
  * never quite. Turn the van round into it and the van's front tosses it up
  * into the air; it comes down further along and carries on. When they're
- * close a little "!" pops up over the van.
+ * close a little "!" pops up over the van. Click the van and its surfboard does a trick
+ * (src/life/car.js).
  *
  * The ridges are drawn for the real width (rounded peaks, eased valleys, from
  * a fixed seed so they're the same every visit). Reduced motion: the range is
@@ -120,6 +121,7 @@ export default function Ridge() {
     const stopCar = startCar(root, {
       kind: 'van',
       scale: 1.1,
+      play: true,
       pathAt: (s) => ({ x: s, y: ground(s) + 1.5, angle: slope(s) }),
       length: () => w,
       target: () => {

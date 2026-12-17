@@ -84,6 +84,112 @@ export function clack(dur = 0.3) {
 }
 
 /*
+ * The three cars' voices, made on the spot as well. A horn is two reeds a third apart, a
+ * little out of tune with each other, squeezed through a small trumpet; what tells one car
+ * from another is how low, how nasal and how long. All of them only when they're clicked.
+ */
+/** One note of a horn: `at` and `len` in seconds. */
+function toot(t, { at, len, notes, bright, gain, out }) {
+  const g = ac.createGain();
+  const [a, z] = [t + at, t + at + len];
+  g.gain.setValueAtTime(0.0001, a);
+  g.gain.exponentialRampToValueAtTime(gain, a + 0.014);
+  g.gain.setValueAtTime(gain, z - 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, z + 0.05);
+  // the trumpet: nothing much under it, a bark in the middle, nothing harsh over it
+  const low = ac.createBiquadFilter();
+  Object.assign(low, { type: 'highpass' }).frequency.value = notes[0] * 0.8;
+  const bark = ac.createBiquadFilter();
+  Object.assign(bark, { type: 'peaking' }).frequency.value = bright;
+  bark.Q.value = 1.1;
+  bark.gain.value = 9;
+  const top = ac.createBiquadFilter();
+  Object.assign(top, { type: 'lowpass' }).frequency.value = bright * 2.1;
+  low.connect(bark).connect(top).connect(g).connect(out);
+  for (const [i, f] of notes.entries()) {
+    const o = ac.createOscillator();
+    o.type = i ? 'square' : 'sawtooth';
+    // it takes a breath to get up to the note, and sags as it's let go
+    o.frequency.setValueAtTime(f * 0.955, a);
+    o.frequency.exponentialRampToValueAtTime(f, a + 0.03);
+    o.frequency.setValueAtTime(f, z - 0.01);
+    o.frequency.exponentialRampToValueAtTime(f * 0.965, z + 0.05);
+    const share = ac.createGain();
+    share.gain.value = i ? 0.34 : 0.5;
+    o.connect(share).connect(low);
+    o.start(a);
+    o.stop(z + 0.07);
+  }
+}
+const aloud = (make) => () => {
+  if (!settings.sound) return;
+  try {
+    warmSound();
+    const out = ac.createGain();
+    out.gain.value = 1;
+    out.connect(ac.destination);
+    make(ac.currentTime + 0.01, out);
+  } catch {
+    /* no audio: a polite car */
+  }
+};
+/** The little saloon: meep-meep. */
+export const meep = aloud((t, out) => {
+  const reed = { notes: [494, 622], bright: 1500, gain: 0.11, out };
+  toot(t, { ...reed, at: 0, len: 0.085 });
+  toot(t, { ...reed, at: 0.15, len: 0.19 });
+});
+/** The camper van: one long, low, friendly one. */
+export const parp = aloud((t, out) => {
+  toot(t, { notes: [277, 349], bright: 900, gain: 0.13, at: 0, len: 0.42, out });
+});
+/** The rally car: no horn at all. The engine goes up, holds, lets go, and the tyres complain. */
+export const rally = aloud((t, out) => {
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.13, t + 0.07);
+  g.gain.setValueAtTime(0.13, t + 0.95);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+  const f = ac.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 2;
+  f.frequency.setValueAtTime(380, t);
+  f.frequency.linearRampToValueAtTime(1500, t + 0.4);
+  f.frequency.linearRampToValueAtTime(420, t + 1.4);
+  f.connect(g).connect(out);
+  // four cylinders, near enough: a note, the one below it, and a rough edge
+  for (const [k, type, share] of [[1, 'sawtooth', 0.55], [0.5, 'square', 0.3], [1.503, 'sawtooth', 0.16]]) {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(62 * k, t);
+    o.frequency.exponentialRampToValueAtTime(205 * k, t + 0.38);
+    o.frequency.linearRampToValueAtTime(188 * k, t + 0.9);
+    o.frequency.exponentialRampToValueAtTime(58 * k, t + 1.45);
+    const s = ac.createGain();
+    s.gain.value = share;
+    o.connect(s).connect(f);
+    o.start(t);
+    o.stop(t + 1.52);
+  }
+  const tyres = ac.createBufferSource();
+  tyres.buffer = noise;
+  tyres.loop = true;
+  const squeal = ac.createBiquadFilter();
+  squeal.type = 'bandpass';
+  squeal.Q.value = 7;
+  squeal.frequency.setValueAtTime(1150, t + 0.25);
+  squeal.frequency.linearRampToValueAtTime(860, t + 1.2);
+  const h = ac.createGain();
+  h.gain.setValueAtTime(0.0001, t + 0.2);
+  h.gain.exponentialRampToValueAtTime(0.09, t + 0.42);
+  h.gain.setValueAtTime(0.09, t + 0.9);
+  h.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+  tyres.connect(squeal).connect(h).connect(out);
+  tyres.start(t + 0.2);
+  tyres.stop(t + 1.3);
+});
+
+/*
  * His sword (src/opening): when the opening's been asked for again, or, softer, the first
  * time round for anyone who's asked to hear it (src/press/OpeningSound.jsx). The one sound
  * here that isn't made up on the spot: it's cut from the same shot he is. sword.m4a

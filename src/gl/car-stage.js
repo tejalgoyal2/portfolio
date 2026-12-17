@@ -5,11 +5,13 @@
 // small engine shiver, and rolls a little with the page's scroll. Point at it
 // and it stops, flashes its headlights twice, and a pen note says where it's
 // headed (src/data/site.js switches the note to a link once the game is live).
+// Click it and it does a donut: once round its front wheels, back out, tyres smoking.
+// (The little saloon up in the Profile only hops and beeps: this one's a rally car.)
 //
-// Its own small canvas, the width of the road and only as tall as the car: a
-// second, tiny WebGL view (one shared canvas round both the cube and the car
-// would have to span most of the screen down here), with the cube's own small
-// renderer (solid.js). Drawn from the shared gsap.ticker, only while the road is on screen.
+// Its own small canvas, only as big as the car, and it rides along the road with it (one
+// shared canvas round both the cube and the car would have to span most of the screen down
+// here), with the cube's own small renderer (solid.js). Drawn from the shared gsap.ticker,
+// only while the road is on screen; off it, the canvas's memory is given back.
 // Reduced motion: it's parked in its spot; the headlights still wink.
 import { gsap } from 'gsap';
 import { prefs } from '../life/prefs';
@@ -18,11 +20,12 @@ import { found } from '../life/discover';
 import modelUrl from './models/car.bin?url';
 import { linear, rows, tilted } from './maths';
 import { createSolid, readModel } from './solid';
+import { rally } from '../life/sound';
 
 const HEADLIGHT = linear('#fff1c2');
 
-// one unit is one CSS pixel, seen square on from a long way off: the canvas is the road's
-// width and the car's height. A part is turned about its own middle (`mid`), then the whole
+// one unit is one CSS pixel, seen square on from a long way off: the canvas is as big as the
+// car can look, whichever way round it is. A part is turned about its own middle (`mid`), then the whole
 // car stands where it is on the road
 const VS = `
 in vec4 xyz;in vec3 dir;
@@ -41,6 +44,10 @@ void main(){
   c=ink(lit(look[m].rgb,look[m].a,shine[m].a,shine[m].rgb+(m==LAMP?beam:vec3(0.)),N,vec3(0.,0.,1.)));
 }`;
 const STILL = rows([0, 0, 0, 1]);
+const FOOT = 24; // the wheels are this far up from the canvas's foot, on the tarmac
+const DONUT = 1.3; // s, once round
+const PITCH = 0.26; // seen a little from above,
+const YAW = -0.38; // and turned a touch towards you
 
 export async function startCarStage({ road, canvas, hit, note, beam }) {
   const model = await readModel(modelUrl).catch(() => null);
@@ -59,26 +66,29 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
   if (!solid) return null;
   await solid.ready;
 
-  // a three-quarter view: turned a touch towards you, seen a little from above
-  const stand = rows(tilted(0.26, -0.38));
   const size = { x: model.size[0], y: model.size[1] };
   const [body, ...wheels] = model.parts;
+  const body2front = Math.max(...wheels.map((w) => w.at[0])); // from its middle to its front axle
 
-  let W = 1;
+  let W = 1; // the road
+  let side = 1; // the canvas, across
   let H = 1;
   let scale = 1;
   let sinceDraw = 0;
-  let placedAt = NaN; // where the car's hit box, note and beam were last put
+  let placedAt = NaN; // where the car's canvas, hit box, note and beam were last put
+  let on = false;
   const resize = () => {
     placedAt = NaN;
     W = road.clientWidth;
     const len = W < 720 ? 150 : 230; // the car's length on screen
     scale = len / size.x;
-    H = Math.ceil(size.y * scale * 1.5 + 16);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    solid.size(Math.floor(W * dpr), Math.floor(H * dpr));
-    canvas.style.width = `${W}px`;
+    side = Math.ceil((len * 1.3 + 16) / 2) * 2;
+    H = Math.ceil(size.y * scale * 1.32 + FOOT);
+    canvas.style.width = `${side}px`;
     canvas.style.height = `${H}px`;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (on) solid.size(side * dpr, H * dpr);
+    else solid.size(1, 1);
   };
   resize();
   window.addEventListener('resize', resize);
@@ -95,10 +105,14 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
   let shiver = 0; // the body's own small moves: up, and tipped
   let tip = 0;
   let glow = 0;
-  let on = false;
+  let round = -1; // s into a donut
+  let smoke = 0;
 
   const io = new IntersectionObserver(([e]) => {
     on = e.isIntersecting;
+    resize();
+    if (on) draw();
+    else round = -1;
     // the first time the road comes into view, it drives in
     if (on && !arrived) arrived = true;
   });
@@ -123,10 +137,49 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
   hit.addEventListener('pointerleave', onLeave);
   hit.addEventListener('focus', onEnter);
   hit.addEventListener('blur', onLeave);
-  hit.addEventListener('click', flash);
+  const onClick = () => {
+    flash();
+    if (prefs.reduced || round >= 0 || hit.tagName === 'A') return; // (a link's going somewhere already)
+    round = 0;
+    rally();
+  };
+  hit.addEventListener('click', onClick);
+
+  /** Where it's got to in a donut: how far round, and how far that's moved its middle. */
+  const donut = () => {
+    if (round < 0) return { turn: 0, x: 0, y: 0, go: 0 };
+    const u = Math.min(1, round / DONUT);
+    const way = u * u * u * (u * (u * 6 - 15) + 10);
+    const over = round - DONUT;
+    // it comes out of it a little sideways, and catches it
+    const turn = -Math.PI * 2 * way - (over > 0 ? 0.13 * Math.exp(-over * 6) * Math.sin(over * 13) : 0);
+    // round its front wheels: they stay put, and the back does the travelling
+    const arm = body2front * scale;
+    return { turn, x: arm * (Math.cos(YAW) - Math.cos(YAW + turn)), y: 0.35 * arm * (Math.sin(YAW) - Math.sin(YAW + turn)) * Math.sin(PITCH), go: 16 * u * u * (1 - u) * (1 - u) };
+  };
+  /** A puff off the back tyres, drifting up and coming apart. */
+  const puff = (at, d) => {
+    const dot = document.createElement('span');
+    dot.className = 'car-smoke';
+    const back = body2front * scale * 0.95;
+    const r = 13 + Math.random() * 9;
+    const [px, py] = [at - back * Math.cos(YAW + d.turn) + (Math.random() - 0.5) * 26, FOOT + d.y + 4 - back * Math.sin(YAW + d.turn) * Math.sin(PITCH)];
+    Object.assign(dot.style, { width: `${r * 2}px`, height: `${r * 2}px`, left: `${(px - r).toFixed(1)}px`, bottom: `${(py - r * 0.8).toFixed(1)}px` });
+    road.append(dot);
+    const [dx, dy] = [(Math.random() - 0.5) * 50, -18 - Math.random() * 34];
+    dot.animate(
+      [
+        { transform: 'scale(0.4)', opacity: 0 },
+        { transform: `translate(${dx * 0.25}px, ${dy * 0.2}px) scale(1.1)`, opacity: 0.5, offset: 0.18 },
+        { transform: `translate(${dx}px, ${dy}px) scale(2.5)`, opacity: 0 },
+      ],
+      { duration: 850 + Math.random() * 500, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' }
+    ).onfinish = () => dot.remove();
+  };
 
   const place = () => {
     const len = size.x * scale;
+    canvas.style.transform = `translate3d(${Math.round(x - side / 2)}px,0,0)`;
     hit.style.transform = `translate3d(${(x - len * 0.55).toFixed(1)}px,0,0)`;
     hit.style.width = `${(len * 1.1).toFixed(0)}px`;
     if (note) note.style.transform = `translate3d(${(x - len * 0.2).toFixed(1)}px,0,0)`;
@@ -162,7 +215,15 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
     }
     // parked and only idling: the shiver reads the same at 30 fps, for half the draws
     sinceDraw += dt;
-    const parked = Math.abs(v) < 0.5 && Math.abs(goal - x) < 0.5 && flashT < 0;
+    if (round >= 0) {
+      round += dt;
+      const d = donut();
+      spin -= d.go * 26 * dt; // (they're not gripping much)
+      smoke += d.go * dt * 26;
+      for (; smoke > 1; smoke--) puff(x + d.x, d);
+      if (round > DONUT + 0.7) round = -1;
+    }
+    const parked = Math.abs(v) < 0.5 && Math.abs(goal - x) < 0.5 && flashT < 0 && round < 0;
     if (parked && sinceDraw < 1 / 30 - 0.002) return;
     sinceDraw = 0;
     if (!(Math.abs(x - placedAt) <= 0.05)) {
@@ -172,13 +233,28 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
     draw();
   };
   const draw = () => {
-    if (!solid.alive()) return;
-    solid.begin({ at: [x, 12, 0] /* wheels on the road: a few px in from the canvas's foot */, view: [W, H, 2000], big: scale, stand, mid: [0, 0, 0], lift: [0, shiver, 0], part: rows(tilted(0, 0, tip)), beam: HEADLIGHT.map((c) => c * glow) });
+    if (!solid.alive() || !on) return;
+    const d = donut();
+    // its middle moves as it goes round, and the canvas with it
+    const left = Math.round(x + d.x - side / 2);
+    if (round >= 0 || placedAt !== x) canvas.style.transform = `translate3d(${left}px,0,0)`;
+    const flat = PITCH - 0.05 * d.go; // (so none of it drops off the foot of the canvas)
+    solid.begin({
+      at: [x + d.x - left, FOOT + d.y + 12 * d.go, 0],
+      view: [side, H, 2000],
+      big: scale,
+      stand: rows(tilted(flat, YAW + d.turn)),
+      mid: [0, 0, 0],
+      lift: [0, shiver, 0],
+      part: rows(tilted(-0.075 * d.go, 0, tip)),
+      beam: HEADLIGHT.map((c) => c * glow),
+    });
     solid.draw(body);
     for (const w of wheels) {
       solid.set({ mid: w.at, lift: [0, 0, 0], part: spin ? rows(tilted(0, 0, spin)) : STILL });
       solid.draw(w);
     }
+    solid.end();
   };
   solid.whenBack(draw);
   gsap.ticker.add(tick);
@@ -195,7 +271,8 @@ export async function startCarStage({ road, canvas, hit, note, beam }) {
     hit.removeEventListener('pointerleave', onLeave);
     hit.removeEventListener('focus', onEnter);
     hit.removeEventListener('blur', onLeave);
-    hit.removeEventListener('click', flash);
+    hit.removeEventListener('click', onClick);
+    road.querySelectorAll('.car-smoke').forEach((d) => d.remove());
     solid.drop();
   };
 }
