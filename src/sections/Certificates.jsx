@@ -125,7 +125,7 @@ export default function Certificates() {
       <div className="press-container">
         <header className="certs-head" data-depart="lift">
           <span className="kicker">Certificates and awards</span>
-          <KineticHeadline as="h2" font="impact" className="skills-headline" play="tick">
+          <KineticHeadline as="h2" font="impact" className="skills-headline" play="check">
             Proof I did the homework
           </KineticHeadline>
           <div className="certs-sub">
@@ -137,7 +137,7 @@ export default function Certificates() {
           </div>
         </header>
 
-        <div className="certs-body" data-content data-mask>
+        <div className="certs-body" data-mask>
           <div className="certs-stage">
             <Board cert={on} eqRef={eqRef} />
             <div className="cert-cards">

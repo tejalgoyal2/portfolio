@@ -48,6 +48,7 @@
 .how summary:hover span { text-decoration-thickness: 2px; }
 .how summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
 .how-eye { width: 1.5em; height: 1.5em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.how-eye g { transform-box: fill-box; transform-origin: 50% 50%; }
 .how-eye circle { fill: currentColor; stroke: none; transition: translate 0.3s var(--ease-set); }
 /* it opens a little wider when it's asked */
 .how-lid { transition: d 0.3s var(--ease-set); }
@@ -60,10 +61,12 @@
 .how-wave { display: block; width: 100%; height: 4.6rem; overflow: hidden; border-bottom: 1px solid color-mix(in oklch, var(--ink) 22%, transparent); }
 .how-wave path { fill: none; stroke-width: 2.4; vector-effect: non-scaling-stroke; }
 .how-wave .axis { stroke: color-mix(in oklch, var(--ink) 30%, transparent); stroke-width: 1; }
-.how-wave .wave { stroke: var(--red); animation: how-wave 3.4s linear infinite; }
-@keyframes how-wave { to { transform: translateX(-120px); } }
-.how-label { display: flex; justify-content: space-between; margin-top: 0.35rem; font-size: 1rem; color: var(--ink-soft); }
-.how-label math { font-size: 1.1rem; color: var(--ink); }
+.how-wave .wave { stroke: var(--red); }
+.how-label { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.how-note .how-label { margin-top: 0.55rem; }
+.how-label math { font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math, serif; font-size: 1.55rem; line-height: 1.2; color: var(--red); }
+/* as wide whatever it says, so nothing beside it moves */
+.how-label mn { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 1180px) { .how-note { right: auto; left: 0; } }
 
@@ -121,7 +124,7 @@
   .cert-row, .cert-row:has(li:last-child:nth-child(-n + 2)) { grid-column: span 2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .how-wave .wave, .how[open] .how-note { animation: none; }
+  .how[open] .how-note { animation: none; }
   .cert-card { animation: none; }
   .cert-card.is-going { display: none; }
   .cert-pattern canvas, .cert-pattern::after, .cert-row ul { transition: none !important; }
