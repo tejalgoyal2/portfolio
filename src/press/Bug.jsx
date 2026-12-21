@@ -11,23 +11,32 @@ import { iconSet } from '../life/iconSet';
 
 /**
  * A bug loose in the empty paper beside the Projects headline: one of the hand-drawn
- * icons, wandering about on its own, legs going. Go after it and it hurries off, a little
- * slower than you are, talking big. One click on it, or near enough, and that's that: a
- * headstone where it was, and its soul floats up out of it. A while later another one
- * wanders in, because there's always another one.
+ * icons, wandering about on its own, legs going. Go after it and it's off like a shot, and
+ * the first time or two you're nearly on it, it jumps out from under you. But it's a
+ * sprinter: every second of being chased costs it, so whoever doesn't get it at once finds
+ * it slower and slower, until it's puffing along and anybody could. One click on it, or
+ * near enough, and that's that: a headstone where it was, and its soul floats up out of it.
+ * A while later another one wanders in, fresh, because there's always another one.
  *
- * (It used to have three lives and play dead. Nobody could catch it: Tejal, 2026-12-25.
- * Keep it easy.)
+ * (It's been too hard, with three lives, and too slow. It starts quick now and gives you a
+ * hand by itself: Tejal, 2026-12-25.)
  *
  * One small element moved with a transform, only while it's on screen; its
  * place on the page is measured when the layout changes, never per frame.
  * Reduced motion: it sits still (you can still squash it).
  */
-const SPEED = 34; // px/s, ambling
-const HURRY = 96; // px/s, getting out of the way: anybody can keep up with that
-const NEAR = 120; // px: this close and it notices
+const SPEED = 52; // px/s, ambling
+const FRESH = 265; // px/s, running, to begin with
+const SPENT = 95; // px/s, when it's run itself out
+const TIRES = 3.2; // s of being chased that take most of it out of it
+const NEAR = 130; // px: this close and it notices
 const REACH = 46; // px: a click this close gets it
+const JINK = 62; // px: this close, and it jumps
+const LEAP = 520; // px/s, for as long as a jump lasts
+const JINK_FOR = 0.17; // s
+const JINKS = 2; // it's only got so many in it
 const GLOAT = 'i’m fast af baby';
+const PUFFED = 'ok… ok… slow down';
 
 // its headstone, hand-drawn
 const STONE = `<svg viewBox="0 0 36 34" aria-hidden="true">
@@ -87,6 +96,10 @@ export default function Bug() {
     let sayW = 0;
     let chased = 0; // s, this one
     let gloated = false;
+    let puffed = false;
+    let jinks = 0;
+    let jink = 0; // s left of a jump
+    let ready = 0; // s till it could again
     const hush = () => {
       sayFor = 0;
       say?.classList.remove('is-on');
@@ -105,8 +118,8 @@ export default function Bug() {
       b.y = edge === 0 ? Math.random() * H : edge === 1 ? H + 20 : -20;
       b.th = Math.atan2(H / 2 - b.y, W / 2 - b.x);
       if (prefs.reduced) Object.assign(b, { x: W * 0.6, y: H * 0.5 });
-      chased = 0;
-      gloated = false;
+      chased = jinks = jink = ready = 0;
+      gloated = puffed = false;
       alive = true;
       bug.classList.remove('is-squashed');
     };
@@ -124,27 +137,43 @@ export default function Bug() {
         b.t += dt;
         const px = pointer.x - left;
         const py = pointer.y - (docTop - scroll.y);
-        hurrying = pointer.active && Math.hypot(px - b.x, py - b.y) < NEAR;
-        let want = hurrying ? Math.atan2(b.y - py, b.x - px) : b.th + Math.sin(b.t * 0.9) * 0.9 * dt + (Math.random() - 0.5) * 1.6 * dt;
+        const far = pointer.active ? Math.hypot(px - b.x, py - b.y) : Infinity;
+        hurrying = far < NEAR;
+        // nearly had it: off to one side, whichever has more paper
+        jink = Math.max(0, jink - dt);
+        ready = Math.max(0, ready - dt);
+        if (far < JINK && !jink && !ready && jinks < JINKS && chased > 0.05) {
+          jinks++;
+          jink = JINK_FOR;
+          ready = 0.8;
+          const away = Math.atan2(b.y - py, b.x - px);
+          const room = (a) => Math.min(b.x + Math.cos(a) * 90, W - b.x - Math.cos(a) * 90, b.y + Math.sin(a) * 90, H - b.y - Math.sin(a) * 90);
+          b.th = room(away + 1.1) > room(away - 1.1) ? away + 1.1 : away - 1.1;
+        }
+        let want = jink ? b.th : hurrying ? Math.atan2(b.y - py, b.x - px) : b.th + Math.sin(b.t * 0.9) * 0.9 * dt + (Math.random() - 0.5) * 1.6 * dt;
         // keep to the paper: turn back towards the middle near the edges
         const m = 24;
         if (b.x < m || b.x > W - m || b.y < m || b.y > H - m) want = Math.atan2(H / 2 - b.y, W / 2 - b.x);
         const turn = Math.atan2(Math.sin(want - b.th), Math.cos(want - b.th));
-        b.th += turn * Math.min(1, dt * (hurrying ? 6 : 2.5));
-        b.v += ((hurrying ? HURRY : SPEED) - b.v) * Math.min(1, dt * 5);
+        b.th += turn * Math.min(1, dt * (hurrying ? 7 : 2.5));
+        const run = SPENT + (FRESH - SPENT) * Math.exp(-chased / TIRES);
+        b.v += ((jink ? LEAP : hurrying ? run : SPEED) - b.v) * Math.min(1, dt * (jink ? 30 : 7));
         b.x = Math.max(-24, Math.min(W + 24, b.x + Math.cos(b.th) * b.v * dt));
         b.y = Math.max(-24, Math.min(H + 24, b.y + Math.sin(b.th) * b.v * dt));
         chased += hurrying ? dt : 0;
-        if (!gloated && chased > 1.1) {
+        if (!gloated && chased > 0.9) {
           gloated = true;
-          speak(GLOAT, 2.4);
+          speak(GLOAT, 2.2);
+        } else if (!puffed && chased > 6) {
+          puffed = true;
+          speak(PUFFED, 2.4);
         }
       }
       if (sayFor > 0 && (sayFor -= dt) <= 0) hush();
       // its legs going: a little waddle as it walks; speed lines when it hurries
       const waddle = prefs.reduced ? 0 : Math.sin(b.t * (b.v / 3)) * 7;
       bug.style.transform = `translate3d(${(b.x - 20).toFixed(1)}px,${(b.y - 20).toFixed(1)}px,0) rotate(${((b.th * 180) / Math.PI + 90 + waddle).toFixed(1)}deg)`;
-      dash += ((b.v > SPEED * 2 ? 1 : 0) - dash) * Math.min(1, dt * 10);
+      dash += ((b.v > 150 ? 1 : 0) - dash) * Math.min(1, dt * 10);
       bug.style.setProperty('--dash', dash.toFixed(2));
       if (sayFor > 0 && say) {
         // the bubble rides along just above it, its tail on the bug; near an
