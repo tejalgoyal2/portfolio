@@ -503,6 +503,19 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 }
 .about-link:hover,
 .about-link:focus-visible { color: var(--red); text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+.about-link { white-space: nowrap; } /* (a line never breaks between a name and its arrow) */
+.about-link-arrow {
+  display: inline-block;
+  margin-left: 0.1em;
+  font-family: var(--font-data);
+  font-size: 0.62em;
+  font-weight: 700;
+  line-height: 0;
+  vertical-align: 0.62em;
+  transition: translate 0.2s var(--ease-set);
+}
+.about-link:hover .about-link-arrow,
+.about-link:focus-visible .about-link-arrow { translate: 0.12em -0.12em; }
 
 /* by the numbers: a box score in the rail, big figures that count up once */
 .about-rail-kicker {
@@ -552,15 +565,16 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   border-bottom: 3px double var(--ink);
   padding: 0.85rem 0 1.4rem;
 }
+/* the same four columns as the desks under it, so each corner starts where its column does */
 .weekend-mast {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: baseline;
-  gap: 1rem;
   padding-bottom: 0.8rem;
   border-bottom: 1px solid var(--ink);
 }
 .weekend-title {
+  grid-column: 2 / 4;
   margin: 0;
   font-family: var(--font-name);
   font-weight: 900;
@@ -581,7 +595,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   text-transform: uppercase;
   color: var(--ink-soft);
 }
-.weekend-meta--end { text-align: right; }
+.weekend-meta--end { padding-left: calc(clamp(0.9rem, 1.8vw, 1.6rem) + 1px); }
 .weekend-desks {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -681,7 +695,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   letter-spacing: 0.005em;
 }
 .skills-head { --line: 1.4; }
-/* two reels in a window one line high (Skills.jsx): what it is, and what it did */
+/* two windows a line high (Skills.jsx): what it is, and what it did */
 .reels {
   --row: calc(var(--rows) * var(--line) * 1em);
   --rows: 1;
@@ -698,18 +712,23 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .reel-window {
   height: var(--row);
   overflow: hidden;
-  /* the drum curves away, top and bottom */
+  /* the edge a line goes over */
   mask-image: linear-gradient(transparent, #000 16%, #000 84%, transparent);
 }
-.reel-strip { margin: 0; padding: 0; list-style: none; translate: 0 calc(var(--at) * var(--row) * -1); transition: translate var(--spin) cubic-bezier(0.3, 1.18, 0.4, 1); will-change: translate; }
-.reel-window + .reel-window .reel-strip { transition-duration: calc(var(--spin) + 0.16s); }
-.reel-strip li { height: var(--row); text-wrap: balance; }
-.reel-window:first-child li { white-space: nowrap; transition: color 0.3s; }
+.reel-strip { position: relative; height: 100%; margin: 0; padding: 0; list-style: none; }
+/* the one that's going goes up, and the one that's coming comes up after it */
+.reel-strip li { position: absolute; inset: 0 0 auto; display: none; height: var(--row); text-wrap: balance; transition: translate 0.36s cubic-bezier(0.22, 1, 0.36, 1); }
+.reel-strip li:is(.is-now, .was) { display: block; }
+.reel-strip li.is-now { translate: 0 0; }
+@starting-style { .reel-strip li.is-now { translate: 0 100%; } }
+.reel-strip li.was { translate: 0 -100%; }
+.reel-window + .reel-window .reel-strip li { transition-delay: 0.045s; }
+.reel-window:first-child li { white-space: nowrap; }
 .reels.is-on { grid-template-columns: 10em minmax(0, 1fr); color: var(--ink); }
-.reels.is-on .reel-window:first-child li { font-weight: 700; color: var(--red); }
+.reel-window:first-child li:not(:first-child) { font-weight: 700; color: var(--red); }
 @media (max-width: 1000px) { .reels { --rows: 2; } }
-@media (max-width: 720px) { .reels, .reels.is-on { grid-template-columns: 1fr; } .reel-window:first-child { height: calc(var(--line) * 1em); } .reel-window:first-child .reel-strip { translate: 0 calc(var(--at) * var(--line) * -1em); } .reel-window:first-child li { height: calc(var(--line) * 1em); } }
-@media (prefers-reduced-motion: reduce) { .reel-strip { transition: none !important; } }
+@media (max-width: 720px) { .reels, .reels.is-on { grid-template-columns: 1fr; } .reel-window:first-child { --row: calc(var(--line) * 1em); height: var(--row); } }
+@media (prefers-reduced-motion: reduce) { .reel-strip li { transition: none !important; } }
 
 .skill-index {
   display: grid;
@@ -801,6 +820,9 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   .about-numbers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
   .about-num:nth-last-child(2) { border-bottom: 0; }
   .weekend-desks { grid-template-columns: 1fr 1fr; row-gap: 0.4rem; }
+  .weekend-mast { grid-template-columns: 1fr auto 1fr; gap: 1rem; }
+  .weekend-title { grid-column: auto; }
+  .weekend-meta--end { padding: 0; margin-right: -0.16em; text-align: right; }
   .weekend-desk:nth-child(3) { padding-left: 0; border-left: 0; }
   .weekend-desk:nth-child(2) { padding-right: 0; }
 }
@@ -1471,6 +1493,9 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
   margin: 0.35rem 0 0;
   color: oklch(87% 0.016 80);
 }
+.led-org a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; text-decoration-color: oklch(87% 0.016 80 / 0.4); transition: color 0.2s var(--ease-set), text-decoration-color 0.2s var(--ease-set); }
+.led-org a > span { display: inline-block; margin-left: 0.15em; font-family: var(--font-data); font-size: 0.78em; font-weight: 700; font-style: normal; line-height: 0; vertical-align: 0.5em; color: var(--red-wet); }
+.led-org a:hover, .led-org a:focus-visible { color: var(--paper); text-decoration-color: var(--red-wet); }
 .led-story {
   font-family: var(--font-read);
   font-size: clamp(1.02rem, 1.2vw, 1.12rem);
@@ -1582,7 +1607,7 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
 @media (max-width: 1024px) {
   .cf-index { grid-template-columns: 1fr; }
   .led-entry {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr); /* (never as wide as its longest line wants) */
     gap: 0.4rem;
   }
   .led-period { padding-top: 0; }
@@ -1690,19 +1715,21 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
   display: flex;
   flex-direction: column;
   /* Real CSS 3D tilt with a per-card perspective() so each clipping has its own
-     vanishing point — at rest the card is flat (cx/cy/cz = 0, just the sine
-     scatter); the marquee's translateX on the parent can't warp it. --cx/--cy
+     vanishing point; the marquee's translateX on the parent can't warp it. At
+     rest it's flat, and says so (only the sine scatter): a 3D transform, even of
+     nothing, is a layer of its own, and there are twenty of these. --cx/--cy
      (rotateX/Y) and --cz (translateZ toward the viewer) are pointer-tracked by
      JS. Default transition is a soft eased glide used on leave so the card
      settles back to rest; .is-tilt swaps in a short linear transition while the
      cursor is tracking so the tilt follows in real time. */
-  transform: perspective(900px) rotateX(var(--cx, 0deg)) rotateY(var(--cy, 0deg))
-    translateZ(var(--cz, 0px)) translateY(var(--sine-y, 0px))
-    rotate(var(--sine-r, 0deg));
+  transform: translateY(var(--sine-y, 0px)) rotate(var(--sine-r, 0deg));
   transition: transform 0.55s var(--ease-set), box-shadow 0.3s;
   position: relative;
 }
 .opdesk-card.is-tilt {
+  transform: perspective(900px) rotateX(var(--cx, 0deg)) rotateY(var(--cy, 0deg))
+    translateZ(var(--cz, 0px)) translateY(var(--sine-y, 0px))
+    rotate(var(--sine-r, 0deg));
   transition: transform 0.1s linear, box-shadow 0.3s;
 }
 .opdesk-card:hover {
@@ -1997,8 +2024,9 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
   height: 2px;
   background: repeating-linear-gradient(90deg, oklch(95% 0.014 85 / 0.7) 0 26px, transparent 26px 52px);
 }
-.car-canvas { position: absolute; left: 0; bottom: 12px; display: block; opacity: 0; transition: opacity 0.6s var(--ease-set); }
+.car-canvas { position: absolute; left: 0; bottom: 0; display: block; opacity: 0; transition: opacity 0.6s var(--ease-set); }
 .car-canvas.is-ready { opacity: 1; }
+.car-smoke { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, oklch(95% 0.014 85 / 0.8), oklch(95% 0.014 85 / 0.35) 60%, transparent); opacity: 0; }
 .car-hit {
   position: absolute;
   left: 0;

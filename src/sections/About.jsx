@@ -28,6 +28,14 @@ import { useBideDays } from '../life/bide';
  * the headline sets itself like type, and a little car drives the rule under
  * it as you scroll.
  */
+/** A way out of here: it's red, underlined, and has an arrow, so nobody takes it for emphasis. */
+const Out = ({ href, children }) => (
+  <a className="about-link" href={href} target="_blank" rel="noopener noreferrer">
+    {children}
+    <span className="about-link-arrow" aria-hidden="true">↗</span>
+  </a>
+);
+
 export default function About() {
   const rootRef = useRef(null);
   const days = useBideDays();
@@ -91,13 +99,13 @@ export default function About() {
             <p className="about-standfirst">
               The best way I&rsquo;ve found to find out is to build one myself. I ride the bus and wanted to know how
               far off the arrival times really are, so I built{' '}
-              <a className="about-link" href="https://bide.tgoyal.me" target="_blank" rel="noopener noreferrer">bide</a>. I watch Formula&nbsp;1 and wondered if an AI could call a pit stop, so I built{' '}
-              <a className="about-link" href="https://pitwall.tgoyal.me" target="_blank" rel="noopener noreferrer">pitwall</a>.{' '}
-              <a className="about-link" href="https://dime.tgoyal.me" target="_blank" rel="noopener noreferrer">dime</a>{' '}
+              <Out href="https://bide.tgoyal.me">bide</Out>. I watch Formula&nbsp;1 and wondered if an AI could call a pit stop, so I built{' '}
+              <Out href="https://pitwall.tgoyal.me">pitwall</Out>.{' '}
+              <Out href="https://dime.tgoyal.me">dime</Out>{' '}
               came from wanting to track my spending the way I&rsquo;d text a friend,{' '}
-              <a className="about-link" href="https://type.tgoyal.me" target="_blank" rel="noopener noreferrer">type</a>{' '}
+              <Out href="https://type.tgoyal.me">type</Out>{' '}
               from buying a good keyboard and having nowhere fun to use it, and{' '}
-              <a className="about-link" href="https://sudoku.tgoyal.me" target="_blank" rel="noopener noreferrer">a Sudoku</a>{' '}
+              <Out href="https://sudoku.tgoyal.me">a Sudoku</Out>{' '}
               from one ad too many. I started out in electronics, spent time in a machine learning research lab,
               and I still learn best by taking things&nbsp;apart.
             </p>

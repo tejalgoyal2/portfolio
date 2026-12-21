@@ -15,7 +15,7 @@ import { prefs } from '../life/prefs';
  *
  * How it goes: when somebody slows down here the skills fly in as their icons and turn into
  * words (src/life/skillArrive.js); if they leave and come back, they do it again. Point at
- * one and it rolls over to its icon, and the two reels under the headline spin round to it.
+ * one and it rolls over to its icon, and the line under the headline changes to it.
  * Left alone, one rolls over by itself now and then, until somebody's tried it.
  * Not used yet: a skill lighting up the projects it was used in.
  */
@@ -23,18 +23,21 @@ const ALL = SKILL_NODES.flatMap((g) => g.items);
 const REEL = [[prefs.fine ? 'Point at one' : 'Tap one', 'to see where I’ve used it.'], ...ALL.map((s) => [s, SKILL_USED[s]])];
 
 /**
- * Two reels, like a fruit machine's: every skill on one, what it did on the other, in the
- * page's order. They turn to whichever's asked for, past all the ones between, and the
- * second stops just after the first.
+ * Two windows, like a fruit machine's: the skill in one, what it did in the other. When
+ * another's pointed at, the line that's up goes out over the top and the new one comes up
+ * from below, straight after it, however far apart they are on the page. (It used to spin
+ * past everything in between: too much. Tejal, 2026-12-25.)
  */
-function Reels({ at, far }) {
+function Reels({ at, was }) {
   return (
-    <div className={`reels${at ? ' is-on' : ''}`} aria-hidden="true" style={{ '--at': at, '--spin': `${Math.min(0.85, 0.42 + far * 0.022).toFixed(2)}s` }}>
+    <div className={`reels${at ? ' is-on' : ''}`} aria-hidden="true">
       {[0, 1].map((side) => (
         <div className="reel-window" key={side}>
           <ul className="reel-strip">
             {REEL.map((line, i) => (
-              <li key={i}>{line[side]}</li>
+              <li key={i} className={i === at ? 'is-now' : i === was ? 'was' : undefined}>
+                {line[side]}
+              </li>
             ))}
           </ul>
         </div>
@@ -45,9 +48,9 @@ function Reels({ at, far }) {
 
 export default function Skills() {
   const ref = useRef(null);
-  // the skill being pointed at (it stays up until the next), and how far round that is from the last
-  const [{ at, far }, turn] = useState({ at: 0, far: 0 });
-  const point = (to) => turn((was) => (was.at === to ? was : { at: to, far: Math.abs(to - was.at) }));
+  // the skill being pointed at (it stays up until the next), and the one it took over from
+  const [{ at, was }, turn] = useState({ at: 0, was: -1 });
+  const point = (to) => turn((now) => (now.at === to ? now : { at: to, was: now.at }));
   // the slugs wait, unseen, for their icons from the very first paint (not
   // only once the arrival script has started), so the cells never show first
   useLayoutEffect(() => {
@@ -63,7 +66,7 @@ export default function Skills() {
           <KineticHeadline as="h2" font="impact" className="skills-headline" play="hammer">
             What I build with
           </KineticHeadline>
-          <Reels at={at} far={far} />
+          <Reels at={at} was={was} />
         </header>
 
         <div className="skill-index">
