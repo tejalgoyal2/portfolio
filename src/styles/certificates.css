@@ -1,140 +1,120 @@
-/* ── Certificates — the crossword you can walk round (src/certs) ─────────── */
+/* ── Certificates (src/sections/Certificates.jsx, src/certs) ─────────────── */
 .certs {
   position: relative;
   z-index: 1;
   padding-block: clamp(3rem, 7vw, 6rem);
   color: var(--ink);
-  overflow-x: clip;
 }
-.certs-grid {
-  display: grid;
-  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.5fr);
-  gap: clamp(1.5rem, 3vw, 3rem);
-  align-items: center;
-}
-.certs-side { position: relative; z-index: 1; }
+.certs-head { margin-bottom: clamp(1.5rem, 3vw, 2.5rem); }
 .certs-head .kicker { display: block; margin-bottom: 0.8rem; }
-.certs-headline {
-  font-size: clamp(2.2rem, 5vw, 4.4rem);
-  line-height: 0.95;
-  text-transform: uppercase;
-  letter-spacing: 0.005em;
-  max-width: 6.2em;
-  text-wrap: balance;
-}
-.certs-deck {
-  margin-top: 1rem;
-  max-width: 34ch;
-  font-family: var(--font-read);
-  font-size: clamp(1.05rem, 1.3vw, 1.2rem);
-  line-height: 1.45;
-  color: var(--ink-soft);
-}
+.certs-deck { margin-top: 0.9rem; max-width: 46ch; font-family: var(--font-read); font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink-soft); }
 
-.certs-list { list-style: none; margin: clamp(1.25rem, 2.4vw, 2rem) 0 0; padding: 0; }
-.certs-list li { position: relative; }
-.cert {
-  display: grid;
-  grid-template-columns: 1.05rem 1fr;
-  column-gap: 0.85rem;
-  width: 100%;
-  padding: 0.5rem 0.6rem 0.5rem 0;
-  text-align: left;
-  color: inherit;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.cert-chip {
-  grid-row: 1 / 3;
-  width: 1.05rem;
-  height: 1.05rem;
-  margin-top: 0.22rem;
-  border-radius: 3px;
-  background: var(--cert);
-  transition: transform 0.35s var(--ease-stamp);
-}
-.cert.is-open .cert-chip { background: none; border: 1.5px dashed var(--cert); }
-.cert-name {
-  font-family: var(--font-read);
-  font-size: 1.08rem;
-  font-weight: 500;
-  line-height: 1.3;
-  transition: color 0.16s var(--ease-set);
-}
-.cert-meta { margin-top: 0.1rem; font-family: var(--font-read); font-size: 0.95rem; color: var(--ink-ghost); }
-.cert:hover .cert-chip,
-.cert.is-pointed .cert-chip { transform: scale(1.25) rotate(8deg); }
-.cert[aria-pressed="true"] .cert-chip { transform: scale(1.45) rotate(45deg); }
-.cert[aria-pressed="true"] .cert-name { color: var(--red-deep); }
-.cert:focus-visible,
-.certs-knock:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
-.cert-proof { position: absolute; right: 0; top: 0.55rem; font-family: var(--font-read); font-size: 0.95rem; color: var(--red-deep); }
+/* the draft switch: only while we're choosing */
+.certs-draft { position: relative; z-index: 2; float: right; display: flex; border: 1.5px solid var(--ink); border-radius: 6px; overflow: hidden; background: var(--paper); }
+.certs-draft button { padding: 0.5em 0.85em; font-family: var(--font-read); font-size: 1rem; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.certs-draft button + button { border-left: 1.5px solid var(--ink); }
+.certs-draft button[aria-pressed="true"] { color: var(--paper); background: var(--ink); }
 
-/* the stage runs out past the column to the edge of the window */
-.certs-stage {
+/* 1. the sentence */
+.cs { --gap: 3.6rem; position: relative; padding-bottom: var(--gap); }
+.cs-text {
   position: relative;
-  height: clamp(480px, 82vh, 860px);
-  margin-right: calc((min(1280px, 92vw) - 100vw) / 2);
-}
-.certs-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  touch-action: pan-y;
-  transition: opacity 0.4s;
-}
-.certs-canvas.is-ready { opacity: 1; }
-/* with a word pulled out, the rest of it fades away under its clue */
-.certs-stage.is-picked .certs-canvas { mask-image: linear-gradient(#000 74%, transparent 90%); }
-.certs-foot {
-  position: absolute;
-  inset: auto 6% 0 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1.5rem;
-  pointer-events: none;
-}
-.certs-clue {
   margin: 0;
-  max-width: 26ch;
+  max-width: 25em;
   font-family: var(--font-read);
-  font-size: clamp(1.3rem, 2.1vw, 1.9rem);
-  line-height: 1.2;
-  text-wrap: balance;
-  animation: clue-in 0.45s var(--ease-set) both;
+  font-size: clamp(1.7rem, 3.75vw, 3.4rem);
+  font-weight: 400;
+  line-height: 1.34;
+  letter-spacing: -0.018em;
 }
-.certs-count { color: var(--ink-ghost); }
-.certs-hint { font-size: 1.05rem; color: var(--ink-ghost); }
-.certs-knock {
-  flex: none;
-  pointer-events: auto;
-  padding: 0.6em 1em;
-  font-family: var(--font-read);
-  font-size: 1.05rem;
-  color: var(--paper);
-  background: var(--ink);
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: transform 0.2s var(--ease-stamp), background 0.16s;
+.cs-w {
+  position: relative;
+  display: inline-block;
+  opacity: 0.1;
+  transition: transform 0.5s var(--ease-set), opacity 0.35s var(--ease-set), color 0.2s var(--ease-set);
 }
-.certs-knock:hover { background: var(--red); transform: rotate(-3deg); }
-.certs-knock:active { transform: rotate(-9deg) translateY(2px); }
-@keyframes clue-in { from { opacity: 0; transform: translateY(10px); } }
+.cs-w.is-in { opacity: 1; }
+.cs-w.is-down, .cs-caret.is-down { transform: translateY(var(--gap)); }
+.cs-phrase { cursor: pointer; outline: none; }
+/* each word rules its own piece of the underline, over the space after it too */
+.cs-phrase .cs-w::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.1em;
+  height: 0.055em;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.3s var(--ease-set);
+}
+.cs-phrase .cs-w.is-joined::after { right: calc(-1 * var(--sp, 0px) - 0.7px); }
+.cs-phrase .cs-w.has-tail::after { right: 0.22em; }
+.cs-phrase .cs-w.is-in::after { transform: none; }
+.cs-phrase.is-doing .cs-w { color: var(--ink-ghost); }
+.cs-phrase.is-doing .cs-w::after { background: repeating-linear-gradient(90deg, var(--ink-ghost) 0 0.14em, transparent 0.14em 0.24em); }
+.cs-tail { color: var(--ink); }
+/* while one phrase is open, the rest steps back */
+.cs.is-parted .cs-text.is-written .cs-w { opacity: 0.26; }
+.cs.is-parted .cs-text.is-written .is-open .cs-w { opacity: 1; color: var(--red-deep); }
+.cs-caret {
+  position: absolute;
+  width: 0.06em;
+  margin-left: 0.12em;
+  background: var(--red);
+  transition: transform 0.5s var(--ease-set);
+}
+.cs-text.is-written .cs-caret { animation: caret 1.1s steps(1) infinite; }
+@keyframes caret { 50% { opacity: 0; } }
+.cs-fact { position: absolute; margin: 0; min-height: var(--gap); display: flex; align-items: center; font-family: var(--font-read); font-size: clamp(1.05rem, 1.45vw, 1.3rem); line-height: 1.3; }
+.cs-fact:empty { visibility: hidden; }
+.cs-fact strong { font-weight: 600; margin-right: 0.5em; }
+.cs-fact-in > span { color: var(--ink-soft); }
+.cs-fact a { color: var(--red-deep); }
+.cs-fact-in { animation: fact-in 0.4s 0.08s var(--ease-set) both; }
+@keyframes fact-in { from { opacity: 0; transform: translateY(-0.6em); } }
+.cs-foot { margin: 1.6rem 0 0; font-family: var(--font-read); font-size: 1.1rem; color: var(--ink-ghost); transition: transform 0.5s var(--ease-set); }
+.cs.is-parted .cs-foot { transform: translateY(var(--gap)); }
 
-@media (max-width: 900px) {
-  .certs-grid { grid-template-columns: minmax(0, 1fr); }
-  .certs-side { display: contents; }
-  .certs-head { order: 0; }
-  .certs-stage { order: 1; height: min(118vw, 74vh); margin-inline: -4vw; }
-  .certs-list { order: 2; margin-top: 0; }
-  .certs-foot { inset: auto 4vw 0; }
+/* 2. the seals */
+.seals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr)); gap: 2.5rem 1.5rem; }
+.seal canvas { display: block; width: 100%; max-width: 210px; aspect-ratio: 1; margin: 0 0 1rem -4px; }
+.seal h3 { margin: 0; font-family: var(--font-read); font-size: 1.15rem; font-weight: 500; line-height: 1.28; text-wrap: balance; }
+.seal h3 a { color: inherit; }
+.seal p { margin: 0.25rem 0 0; font-family: var(--font-read); font-size: 1rem; color: var(--ink-ghost); }
+.ink-red { color: var(--red); }
+.ink-blue { color: var(--blue-plate); }
+.ink-black { color: var(--ink); }
+
+/* 3. the ticks */
+.ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: clamp(1.5rem, 3vw, 2.75rem) clamp(2rem, 4vw, 4rem); border-top: 3px solid var(--ink); padding-top: clamp(1.75rem, 3.5vw, 3rem); }
+.ticks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
+.ticks-list li { position: relative; }
+.tick { display: flex; align-items: center; gap: 0.7rem; width: 100%; padding: 0.3rem 0; font-family: var(--font-read); font-size: 1.22rem; line-height: 1.35; text-align: left; color: var(--ink); background: none; border: 0; cursor: pointer; }
+.tick-box { flex: none; width: 1.9rem; height: 1.9rem; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tick-box rect { stroke: var(--ink); stroke-width: 1.3; }
+.tick:not(.is-done) .tick-box rect { stroke: var(--ink-ghost); stroke-dasharray: 2.6 2.4; }
+.tick-box path { stroke: var(--red); stroke-width: 2.6; stroke-dasharray: 1 1.2; stroke-dashoffset: 1.1; rotate: var(--lean); transform-origin: 40% 70%; }
+.ticks.is-on .is-done path { stroke-dashoffset: 0; transition: stroke-dashoffset 0.34s cubic-bezier(0.5, 0, 0.2, 1) calc(0.25s + var(--n) * 0.24s); }
+.tick.is-tried path { animation: try 2s both; }
+@keyframes try { 0% { stroke-dashoffset: 1.1; } 14%, 45% { stroke-dashoffset: 0; opacity: 1; } 70%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.tick:not(.is-done) .tick-roll { color: var(--ink-ghost); }
+.tick-roll { display: grid; overflow: hidden; }
+.tick-roll > span { grid-area: 1 / 1; transition: translate 0.42s cubic-bezier(0.22, 0.9, 0.24, 1); }
+.tick-roll > span + span { translate: 0 110%; color: var(--red-deep); }
+.tick:is(:hover, :focus-visible) .tick-roll > span { translate: 0 -110%; }
+.tick:is(:hover, :focus-visible) .tick-roll > span + span { translate: 0 0; }
+.tick-note { position: absolute; left: 11.5rem; top: 0; font-family: var(--font-pen); font-size: 1.6rem; color: var(--red); pointer-events: none; rotate: -4deg; }
+
+.cs-phrase:focus-visible .cs-w, .tick:focus-visible, .certs-draft button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+@media (max-width: 720px) {
+  .cs { --gap: 5rem; }
+  .certs-draft { float: none; width: max-content; margin-bottom: 1.5rem; }
+  .seals { grid-template-columns: 1fr 1fr; }
+  .seal h3 { font-size: 1.05rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .certs-clue { animation: none; }
-  .cert-chip, .certs-knock, .certs-canvas { transition: none; }
+  .cs-w, .cs-w::after, .cs-caret, .cs-foot, .tick-roll > span, .ticks.is-on .is-done path { transition: none !important; }
+  .cs-caret, .cs-fact-in, .tick.is-tried path { animation: none !important; }
 }

@@ -478,31 +478,31 @@ test('reduced motion: everything readable, nothing hidden, tiles swap at once', 
   await ctx.close();
 });
 
-test('certificates: it builds as you reach it; a word picked from the list or the blocks shows its clue; it falls over and gets back up', async ({ page }) => {
+test('certificates: the sentence writes itself, and a phrase parts the lines to show its certificate', async ({ page }) => {
   const errors = await open(page);
-  await scrollTo(page, '[data-section="certificates"]', -20);
-  await expect(page.locator('.certs-canvas.is-ready')).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(1800);
-  const row = page.locator('.cert', { hasText: 'Platform Essentials' });
-  await row.click();
-  await expect(row).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.certs-clue')).toContainText('(10)');
-  // the picked word sits in the middle of the stage: clicking it there puts it back
-  await page.waitForTimeout(1800);
-  const box = await page.locator('.certs-canvas').boundingBox();
-  const middle = [box.x + box.width / 2, box.y + box.height * 0.46];
-  await page.mouse.click(...middle);
-  await expect(row).toHaveAttribute('aria-pressed', 'false');
-  // a drag only looks round it
-  await page.waitForTimeout(1200);
-  await page.mouse.move(...middle);
-  await page.mouse.down();
-  await page.mouse.move(middle[0] - 160, middle[1] + 30, { steps: 6 });
-  await page.mouse.up();
-  await expect(page.locator('.cert[aria-pressed="true"]')).toHaveCount(0);
-  await page.locator('.certs-knock').click();
-  await page.waitForTimeout(4200);
-  await row.click();
-  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await scrollTo(page, '[data-section="certificates"]', -30);
+  await expect(page.locator('.cs-text.is-written')).toBeVisible({ timeout: 10_000 });
+  // it really is one sentence: no full stop anywhere in it
+  expect((await page.locator('.cs-text').innerText()).includes('.')).toBe(false);
+  const phrase = page.locator('.cs-phrase', { hasText: 'can’t skip' });
+  await phrase.locator('.cs-w').first().hover();
+  await expect(page.locator('.cs-fact')).toContainText('Falcon 101: Platform Essentials');
+  await expect(page.locator('.cs-w.is-down').first()).toBeAttached();
+  await page.mouse.move(5, 5);
+  await expect(page.locator('.cs-w.is-down')).toHaveCount(0);
+  // and with a keyboard
+  await phrase.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.cs-fact')).toContainText('Falcon 102');
   expect(errors).toEqual([]);
 });
+
+for (const [draft, sel] of [['seals', '.seal'], ['ticks', '.tick']]) {
+  test(`certificates: the ${draft} draft shows all of them`, async ({ page }) => {
+    const errors = await open(page);
+    await scrollTo(page, '[data-section="certificates"]', -30);
+    await page.locator('.certs-draft button', { hasText: new RegExp(draft, 'i') }).click();
+    await expect(page.locator(sel)).toHaveCount(7);
+    expect(errors).toEqual([]);
+  });
+}
