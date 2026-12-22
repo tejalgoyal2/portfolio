@@ -2,6 +2,58 @@
 
 export const BLOG_POSTS = [
   {
+    "title": "I Didn’t Know What Was Filling My Mac, So I Built Void",
+    "date": "2026-12-21",
+    "preview": "Somewhere on a lot of Macs there is a folder called UBF8T346G9.Office. It can be large. It looks like a cat walked across a keyboard.",
+    "url": "https://tejalgoyal2.github.io/posts/2026/12/21/void-what-is-filling-my-mac/",
+    "tags": [
+      "project",
+      "macos"
+    ]
+  },
+  {
+    "title": "I Started Grading Victoria’s Bus Predictions Every Night",
+    "date": "2026-12-01",
+    "preview": "If you take the bus, you know this relationship. The app says four minutes. You wait. It says four minutes. Then the bus vanishes from existence and you begin…",
+    "url": "https://tejalgoyal2.github.io/posts/2026/12/01/grading-victoria-bus-predictions/",
+    "tags": [
+      "project",
+      "dev"
+    ]
+  },
+  {
+    "title": "I Built an AI Race Engineer So I Could Argue With F1 Pit Calls",
+    "date": "2026-11-16",
+    "preview": "Every Formula 1 fan is a race strategist for about ninety minutes on a Sunday. You watch a team leave their driver out on tyres that are clearly finished, you…",
+    "url": "https://tejalgoyal2.github.io/posts/2026/11/16/pit-wall-ai-race-engineer/",
+    "tags": [
+      "project",
+      "dev"
+    ]
+  },
+  {
+    "title": "I Redesigned Dime Because It Looked Like a Server Log",
+    "date": "2026-11-03",
+    "preview": "Leclerc finished second in Austin, which for a Ferrari fan is basically a parade. Riding that high, I’d like to talk about money.",
+    "url": "https://tejalgoyal2.github.io/posts/2026/11/03/dime-round-two/",
+    "tags": [
+      "dev",
+      "vibe-coding",
+      "project"
+    ]
+  },
+  {
+    "title": "My Portfolio Just Sat There, So I Made It React to You",
+    "date": "2026-10-24",
+    "preview": "In June I wrote up the whole story of building tgoyal.me, and signed off with a little list: a better mobile experience, maybe an easter egg or two.",
+    "url": "https://tejalgoyal2.github.io/posts/2026/10/24/my-portfolio-moves-now/",
+    "tags": [
+      "dev",
+      "vibe-coding",
+      "project"
+    ]
+  },
+  {
     "title": "Building tgoyal.me With Claude: The Full Guide, Every Prompt Included",
     "date": "2026-06-08",
     "preview": "The first time I gave Claude total creative freedom over my portfolio, it produced the most average website I have ever seen. The second time, I handed it…",
@@ -52,61 +104,6 @@ export const BLOG_POSTS = [
       "dev",
       "vibe-coding",
       "project"
-    ]
-  },
-  {
-    "title": "Nib: A Menu Bar Scratchpad, an Apple Rant, and the State of AI and Swift",
-    "date": "2026-05-01",
-    "preview": "I had an itch to build something. Not for any grand reason — just that feeling where you want to make a thing and see if you can. The thing I landed on was a…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/05/01/building-nib/",
-    "tags": [
-      "dev",
-      "macos",
-      "vibe-coding",
-      "project"
-    ]
-  },
-  {
-    "title": "I Built My Own Sudoku App Because an Ad Interrupted My Winning Streak",
-    "date": "2026-04-30",
-    "preview": "I play Sudoku on my commute. Every day. It’s the one thing that keeps me from doom-scrolling through LinkedIn job posts or reading about whatever Ferrari did…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/04/30/ad-free-sudoku/",
-    "tags": [
-      "vibe-coding",
-      "project",
-      "life"
-    ]
-  },
-  {
-    "title": "I Got Tired of My Apps Looking Like Every Other AI Project, So I Built a Design Language",
-    "date": "2026-04-29",
-    "preview": "Every vibe-coded app looks the same. You know the one — purple-indigo gradient background, three identical feature cards in a row, a glowing orb that serves no…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/04/29/chibi-design-system/",
-    "tags": [
-      "dev",
-      "vibe-coding",
-      "project"
-    ]
-  },
-  {
-    "title": "I Built an Interactive Attack Path Visualizer Because Spreadsheets Aren’t Scary Enough",
-    "date": "2026-04-14",
-    "preview": "During my cybersecurity co-op I spent a lot of time staring at IAM configurations. Access policies, MFA enforcement gaps, privileged account sprawl, the whole…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/04/14/iam-threat-mapper/",
-    "tags": [
-      "dev",
-      "security",
-      "project"
-    ]
-  },
-  {
-    "title": "The Resume System Worked. So Naturally, I Broke It Trying to Make It Better.",
-    "date": "2026-04-11",
-    "preview": "I wrote a whole post about building an AI resume system that took five versions to get right. Five versions. Weeks of iteration. A companion how-to guide and…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/04/11/optimizing-ai-resume-system/",
-    "tags": [
-      "dev",
-      "vibe-coding"
     ]
   }
 ];
