@@ -1,0 +1,140 @@
+/* ── Certificates — the crossword you can walk round (src/certs) ─────────── */
+.certs {
+  position: relative;
+  z-index: 1;
+  padding-block: clamp(3rem, 7vw, 6rem);
+  color: var(--ink);
+  overflow-x: clip;
+}
+.certs-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.5fr);
+  gap: clamp(1.5rem, 3vw, 3rem);
+  align-items: center;
+}
+.certs-side { position: relative; z-index: 1; }
+.certs-head .kicker { display: block; margin-bottom: 0.8rem; }
+.certs-headline {
+  font-size: clamp(2.2rem, 5vw, 4.4rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  max-width: 6.2em;
+  text-wrap: balance;
+}
+.certs-deck {
+  margin-top: 1rem;
+  max-width: 34ch;
+  font-family: var(--font-read);
+  font-size: clamp(1.05rem, 1.3vw, 1.2rem);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.certs-list { list-style: none; margin: clamp(1.25rem, 2.4vw, 2rem) 0 0; padding: 0; }
+.certs-list li { position: relative; }
+.cert {
+  display: grid;
+  grid-template-columns: 1.05rem 1fr;
+  column-gap: 0.85rem;
+  width: 100%;
+  padding: 0.5rem 0.6rem 0.5rem 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.cert-chip {
+  grid-row: 1 / 3;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.22rem;
+  border-radius: 3px;
+  background: var(--cert);
+  transition: transform 0.35s var(--ease-stamp);
+}
+.cert.is-open .cert-chip { background: none; border: 1.5px dashed var(--cert); }
+.cert-name {
+  font-family: var(--font-read);
+  font-size: 1.08rem;
+  font-weight: 500;
+  line-height: 1.3;
+  transition: color 0.16s var(--ease-set);
+}
+.cert-meta { margin-top: 0.1rem; font-family: var(--font-read); font-size: 0.95rem; color: var(--ink-ghost); }
+.cert:hover .cert-chip,
+.cert.is-pointed .cert-chip { transform: scale(1.25) rotate(8deg); }
+.cert[aria-pressed="true"] .cert-chip { transform: scale(1.45) rotate(45deg); }
+.cert[aria-pressed="true"] .cert-name { color: var(--red-deep); }
+.cert:focus-visible,
+.certs-knock:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.cert-proof { position: absolute; right: 0; top: 0.55rem; font-family: var(--font-read); font-size: 0.95rem; color: var(--red-deep); }
+
+/* the stage runs out past the column to the edge of the window */
+.certs-stage {
+  position: relative;
+  height: clamp(480px, 82vh, 860px);
+  margin-right: calc((min(1280px, 92vw) - 100vw) / 2);
+}
+.certs-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  touch-action: pan-y;
+  transition: opacity 0.4s;
+}
+.certs-canvas.is-ready { opacity: 1; }
+/* with a word pulled out, the rest of it fades away under its clue */
+.certs-stage.is-picked .certs-canvas { mask-image: linear-gradient(#000 74%, transparent 90%); }
+.certs-foot {
+  position: absolute;
+  inset: auto 6% 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  pointer-events: none;
+}
+.certs-clue {
+  margin: 0;
+  max-width: 26ch;
+  font-family: var(--font-read);
+  font-size: clamp(1.3rem, 2.1vw, 1.9rem);
+  line-height: 1.2;
+  text-wrap: balance;
+  animation: clue-in 0.45s var(--ease-set) both;
+}
+.certs-count { color: var(--ink-ghost); }
+.certs-hint { font-size: 1.05rem; color: var(--ink-ghost); }
+.certs-knock {
+  flex: none;
+  pointer-events: auto;
+  padding: 0.6em 1em;
+  font-family: var(--font-read);
+  font-size: 1.05rem;
+  color: var(--paper);
+  background: var(--ink);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-stamp), background 0.16s;
+}
+.certs-knock:hover { background: var(--red); transform: rotate(-3deg); }
+.certs-knock:active { transform: rotate(-9deg) translateY(2px); }
+@keyframes clue-in { from { opacity: 0; transform: translateY(10px); } }
+
+@media (max-width: 900px) {
+  .certs-grid { grid-template-columns: minmax(0, 1fr); }
+  .certs-side { display: contents; }
+  .certs-head { order: 0; }
+  .certs-stage { order: 1; height: min(118vw, 74vh); margin-inline: -4vw; }
+  .certs-list { order: 2; margin-top: 0; }
+  .certs-foot { inset: auto 4vw 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .certs-clue { animation: none; }
+  .cert-chip, .certs-knock, .certs-canvas { transition: none; }
+}

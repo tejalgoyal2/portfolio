@@ -4,6 +4,7 @@ export const SECTIONS = [
   { key: 'hero', label: 'Front page' },
   { key: 'about', label: 'Profile' },
   { key: 'skills', label: 'Skills' },
+  { key: 'certificates', label: 'Certificates' },
   { key: 'projects', label: 'Projects' },
   { key: 'experience', label: 'Experience' },
   { key: 'writing', label: 'Writing' },

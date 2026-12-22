@@ -477,3 +477,32 @@ test('reduced motion: everything readable, nothing hidden, tiles swap at once', 
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test('certificates: it builds as you reach it; a word picked from the list or the blocks shows its clue; it falls over and gets back up', async ({ page }) => {
+  const errors = await open(page);
+  await scrollTo(page, '[data-section="certificates"]', -20);
+  await expect(page.locator('.certs-canvas.is-ready')).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(1800);
+  const row = page.locator('.cert', { hasText: 'Platform Essentials' });
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.certs-clue')).toContainText('(10)');
+  // the picked word sits in the middle of the stage: clicking it there puts it back
+  await page.waitForTimeout(1800);
+  const box = await page.locator('.certs-canvas').boundingBox();
+  const middle = [box.x + box.width / 2, box.y + box.height * 0.46];
+  await page.mouse.click(...middle);
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  // a drag only looks round it
+  await page.waitForTimeout(1200);
+  await page.mouse.move(...middle);
+  await page.mouse.down();
+  await page.mouse.move(middle[0] - 160, middle[1] + 30, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('.cert[aria-pressed="true"]')).toHaveCount(0);
+  await page.locator('.certs-knock').click();
+  await page.waitForTimeout(4200);
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  expect(errors).toEqual([]);
+});
