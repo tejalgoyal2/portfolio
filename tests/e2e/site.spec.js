@@ -6,6 +6,7 @@
 // everything readable. The gratitude API and Turnstile are stubbed, so
 // nothing here touches Cloudflare.
 import { test, expect } from '@playwright/test';
+import { CERTIFICATES } from '../../src/data/certificates.js';
 
 const STAMPS = ['coffee', 'the sea', 'rain', 'friends'].map((word, i) => ({ word, x: 0.2 + i * 0.18, y: 0.3 + (i % 2) * 0.3 }));
 
@@ -420,7 +421,7 @@ test('contact: the resume sits where the stamp was and opens over the page', asy
   await scrollTo(page, '.contact', 0);
   await page.waitForTimeout(600);
   await page.locator('a.resume').click();
-  const win = page.locator('.resume-window');
+  const win = page.locator('.resume-window:not(.cert-window)');
   await expect(win).toHaveAttribute('open', '');
   await expect(win.locator('iframe')).toHaveAttribute('src', /\/resume\.pdf/);
   await page.keyboard.press('Escape');
@@ -478,31 +479,56 @@ test('reduced motion: everything readable, nothing hidden, tiles swap at once', 
   await ctx.close();
 });
 
-test('certificates: the sentence writes itself, and a phrase parts the lines to show its certificate', async ({ page }) => {
+test('certificates: pointing at one brings up its equation, and the red number follows the cursor', async ({ page }) => {
   const errors = await open(page);
-  await scrollTo(page, '[data-section="certificates"]', -30);
-  await expect(page.locator('.cs-text.is-written')).toBeVisible({ timeout: 10_000 });
-  // it really is one sentence: no full stop anywhere in it
-  expect((await page.locator('.cs-text').innerText()).includes('.')).toBe(false);
-  const phrase = page.locator('.cs-phrase', { hasText: 'can’t skip' });
-  await phrase.locator('.cs-w').first().hover();
-  await expect(page.locator('.cs-fact')).toContainText('Falcon 101: Platform Essentials');
-  await expect(page.locator('.cs-w.is-down').first()).toBeAttached();
-  await page.mouse.move(5, 5);
-  await expect(page.locator('.cs-w.is-down')).toHaveCount(0);
-  // and with a keyboard
-  await phrase.focus();
-  await page.keyboard.press('Tab');
-  await expect(page.locator('.cs-fact')).toContainText('Falcon 102');
+  await scrollTo(page, '.certs-body', -70);
+  await expect(page.locator('.cert')).toHaveCount(CERTIFICATES.length);
+  const seeds = page.locator('.cert', { hasText: 'Falcon 101' });
+  await seeds.hover();
+  await expect(page.locator('.cert-card h3')).toHaveText('Falcon 101: Platform Essentials');
+  const live = page.locator('.cert-eq .live');
+  await expect(live).toHaveText('137.51°');
+  // the first drawing, then the change into this one, have to finish before it answers
+  const box = await page.locator('.board-top').boundingBox();
+  await expect(async () => {
+    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width * 0.12, box.y + box.height / 2);
+    await expect(live).not.toHaveText('137.51°', { timeout: 600 });
+  }).toPass({ timeout: 10_000 });
+  await page.mouse.move(box.x + box.width / 2, box.y - 40);
+  await expect(live).toHaveText('137.51°');
   expect(errors).toEqual([]);
 });
 
-for (const [draft, sel] of [['seals', '.seal'], ['ticks', '.tick']]) {
-  test(`certificates: the ${draft} draft shows all of them`, async ({ page }) => {
-    const errors = await open(page);
-    await scrollTo(page, '[data-section="certificates"]', -30);
-    await page.locator('.certs-draft button', { hasText: new RegExp(draft, 'i') }).click();
-    await expect(page.locator(sel)).toHaveCount(7);
-    expect(errors).toEqual([]);
-  });
-}
+test('certificates: a picture opens over the page, a public one links out, an unfinished one does neither', async ({ page }) => {
+  const errors = await open(page);
+  await scrollTo(page, '.certs-body', -70);
+  const award = page.locator('.cert', { hasText: 'Best Secure Build' });
+  await expect(award).toContainText('Award');
+  await award.click();
+  const img = page.locator('.cert-window img');
+  await expect(img).toBeVisible();
+  await expect.poll(() => img.evaluate((el) => el.naturalWidth)).toBeGreaterThan(1000);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cert-window')).not.toBeVisible();
+  await expect(page.locator('.cert', { hasText: 'Claude Code 101' })).toHaveAttribute('href', /^https:\/\/academy\.claude\.com\/verify\//);
+  await page.locator('.cert', { hasText: 'The actual exam' }).click();
+  await expect(page.locator('.cert-by')).toHaveText('CrowdStrike, in progress');
+  await expect(page.locator('.cert-window')).not.toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('certificates, on a phone: the first tap shows one, the second opens it', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await ctx.newPage();
+  const errors = await open(page);
+  await scrollTo(page, '.certs-groups', -340);
+  const c = page.locator('.cert', { hasText: 'AI Agent Security' });
+  await c.tap();
+  await expect(page.locator('.cert-card h3')).toContainText('Prompt Injection');
+  await expect(page.locator('.cert-window')).not.toBeVisible();
+  await c.tap();
+  await expect(page.locator('.cert-window img')).toBeVisible();
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
