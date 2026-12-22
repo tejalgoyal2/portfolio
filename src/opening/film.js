@@ -1,17 +1,22 @@
 import { token } from './colours';
-import { built, context, picture, program } from './gl';
+import { built, context, picture, program } from '../gl/webgl';
 
 /**
  * The opening, staged on the page itself, in one shot with no cuts. The name
  * stands on the page. He comes in from the right and skids to a stop beside it,
  * on the same line the letters stand on. A strip of the page opens for a look at
  * his face, one breath, and shuts to a hairline through the name. He draws back,
- * and then he goes: right to left, from one edge of the page to the other, and
- * skids to a stop well past the T with his back to it. Smoke comes in along the
+ * and then he goes: right to left, from one edge of the page to the other, on a beam
+ * of light that opens out behind him. That's the moment the rest is there for, so it's
+ * held: for a fifth of a second, with the blade halfway through the name, he all but
+ * stands still. Then he's through, and skids to a stop well past the T with his back to it. Smoke comes in along the
  * way he came. Lightning jumps from his sword and opens a panel, the way a comic
- * leans in on what matters: his hands, and the sword going home. It clicks, the
- * panel's edge goes off like a shout, it snaps back to where it came from, and
- * only now does the name know it's been cut.
+ * leans in on what matters: his hands, and the sword going home. It's as quick as it
+ * is in the shot itself, which has him landing with it all but there: a line of gold
+ * light runs out from the guard, it clicks, and three frames go by that aren't like
+ * the rest (a gold star on black, everything in red, everything in ink). The panel's
+ * edge goes off like a shout, it snaps back to where it came from, and only now does
+ * the name know it's been cut.
  *
  * There's no picture and no frame anywhere: he's been cut out of all of it.
  * clip.mp4 is his face, cropped to what's ever seen of it: his colours on the top
@@ -32,10 +37,12 @@ import { built, context, picture, program } from './gl';
  */
 export const FPS = 24000 / 1001;
 // the frame each part starts on
-export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 43, there: 60, hand: 65, slide: 70, click: 81, close: 86.5, split: 90, off: 95.5, last: 109.5 };
+export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 43, held: 49.5, there: 65, hand: 65, slide: 66.5, click: 70.5, close: 78, split: 81, off: 86.5, last: 100.5 };
 const FOV = 34;
 const SLICES = 18; // the blocks of type are this many outlines deep
 const GOLD = [1, 0.776, 0.11];
+const COLD = [0.27, 0.87, 0.96]; // the blue in his lightning
+const HOLD = 5; // frames he's held for, mid-cut
 const SLOPE = '0.035'; // the cut climbs this much, going right (letterpress.js has the same line)
 const FACE = [0, 52 / 1080, 1328 / 1920, 784 / 1080]; // the part of the shot that's in clip.mp4: left, bottom, width, height
 // where each piece is in the shot (it's 1600 by 900), and on the sheet: x, y, w, h, x, y
@@ -112,21 +119,25 @@ vec2 o=plates/size;gl_FragColor=vec4(shade(vec3(pic(u+o).r,pic(u).g,pic(u-o).b),
 // top (`edge`: the sides that hold it, each a line a·x+b·y<c), where it breaks out
 const HANDS_VS = `${VS}in vec2 position;uniform mat4 V;uniform vec4 box,on;uniform vec2 mid;uniform float k,turn;varying vec2 u,p;
 void main(){vec2 q=position+.5;u=on.xy+q*on.zw;p=box.xy+q*box.zw;float c=cos(turn),s=sin(turn);gl_Position=V*vec4(mid+k*vec2(c*p.x-s*p.y,s*p.x+c*p.y),0.,1.);}`;
-const HANDS_FS = `${FS}${DOTS}${TONE}uniform sampler2D t;uniform vec3 edge[6];uniform vec2 plates;uniform float k,lit;varying vec2 u,p;
+const HANDS_FS = `${FS}${DOTS}${TONE}uniform sampler2D t;uniform vec3 edge[6];uniform vec2 plates;uniform float k,lit;uniform vec3 duo;varying vec2 u,p;
 void main(){float d=1e4;for(int i=0;i<6;i++)d=min(d,edge[i].z-dot(edge[i].xy,p));float a=smoothstep(-.6,.6,d*k)*texture2D(t,u).a;if(a<.01)discard;
-vec3 c=vec3(texture2D(t,u+plates).r,texture2D(t,u).g,texture2D(t,u-plates).b);c=shade(c,p*k);gl_FragColor=vec4(mix(c,mix(ink,paper,step(.42,dot(c,vec3(.35,.5,.15)))),lit),a);}`;
+vec3 c=vec3(texture2D(t,u+plates).r,texture2D(t,u).g,texture2D(t,u-plates).b);c=shade(c,p*k);gl_FragColor=vec4(mix(c,mix(ink,duo,step(.42,dot(c,vec3(.35,.5,.15)))),min(lit,1.)),a);}`;
 
 // flat shapes in the page's own colours. `kind` 1 is the panel's ground: red, darker to the
-// edges, with everything in it rushing in on the sword; and for a blink, when it clicks, paper
+// edges, with everything in it rushing in on the sword. `lit`: for a blink, when it clicks, it's
+// black (3), then ink and red (2), then ink and paper (1)
 const SHAPE_VS = `${VS}in vec2 position;uniform mat4 V;varying vec2 p;void main(){p=position;gl_Position=V*vec4(position,0.,1.);}`;
-const SHAPE_FS = `${FS}${DOTS}${NOISE}uniform vec3 c,ink,paper,red;uniform vec4 look;uniform float kind,cell,seed,lit;varying vec2 p;
+const SHAPE_FS = `${FS}${DOTS}${NOISE}uniform vec3 c,ink,paper,red,duo;uniform vec4 look;uniform float kind,cell,seed,lit;varying vec2 p;
 void main(){if(kind<.5){gl_FragColor=vec4(c,1.);return;}
 if(kind>1.5){gl_FragColor=vec4(mix(c,ink,dots(p,cell,.16)),1.);return;}
 vec2 d=(p-look.xy)/look.zw;float r=length(d),a=atan(d.y,d.x)*20.,n=ns(vec2(a,seed))*.7+ns(vec2(a*3.1,seed+7.))*.3;
 vec3 k=mix(red,ink,dots(p,cell*1.35,clamp((r-.62)*.62,0.,.5))*.92);
 float w=smoothstep(.30,.95,r);k=mix(k,ink,smoothstep(.7,.72,n+.13*w-.05)*step(.34+.3*n,r));
 k=mix(k,paper,step(.86,ns(vec2(a*1.7+40.,seed+3.)))*step(.5,r)*.95);
-gl_FragColor=vec4(mix(k,mix(paper,ink,step(.60,n+.1*w)*step(.22,r)),lit),1.);}`;
+if(lit>2.5)k=ink;// the star's
+else if(lit>1.5)k=mix(ink,red,step(.62,n+.1*w)*step(.3,r)*.8);
+else if(lit>.5)k=mix(paper,ink,step(.60,n+.1*w)*step(.22,r));
+gl_FragColor=vec4(k,1.);}`;
 
 const TYPE_VS = `${VS}in vec2 position;uniform mat4 V;uniform vec4 home;uniform float wind,clock,hit,deep,first;uniform vec2 pass;uniform vec3 face,side;varying vec2 u,at;varying vec3 c;varying float top;
 void main(){float i=first+float(gl_InstanceID),n=float(${SLICES});u=position+.5;at=position*home.zw;vec3 p=vec3(at,-deep*(1.-i/n));
@@ -136,10 +147,12 @@ p.x-=wind*(.55+.45*sin(p.x*.012+clock*9.))*(p.y*.012+.6);p.y+=wind*.22*sin(p.x*.
 float d=p.x-pass.x;float w=pass.y;
 p.y+=hit*(exp(-d*d/(w*w))*.9+step(0.,d)*exp(-d/(w*3.2))*sin(d/w*2.6)*.5);p.x-=hit*exp(-d*d/(w*w))*.7;
 gl_Position=V*vec4(p.xy+home.xy,p.z,1.);}`;
+// `lamp`: how far back the light he's on goes, and how wide it is; a letter in it is ink again.
 // `cut`: a hair of red along the line, as far as it's got. Where the strip is open, the name's paper
-const TYPE_FS = `${FS}${SLIT}uniform sampler2D t;uniform vec3 paper,red,line;uniform float cut,tip;varying vec2 u,at;varying vec3 c;varying float top;
+const TYPE_FS = `${FS}${SLIT}uniform sampler2D t;uniform vec3 paper,red,line,ink,lamp;uniform float cut,tip;varying vec2 u,at;varying vec3 c;varying float top;
 void main(){float a=texture2D(t,u).a;if(a<.02)discard;vec3 k=c;
 if(top>.5)k=mix(k,paper,smoothstep(-.7,.7,within()));
+float g=(at.x-tip)/max(lamp.x,1.);if(top>.5&&lamp.y>0.&&g>0.)k=mix(k,ink,smoothstep(1.,-1.,abs(at.y-(line.x+line.y*(at.x-line.z)))-lamp.y*(.03+.97*pow(g,.72))));
 float d=abs(at.y-(line.x+line.y*(at.x-line.z)));k=mix(k,red,cut*step(tip,at.x)*smoothstep(1.9,.8,d));
 gl_FragColor=vec4(k,a);}`;
 
@@ -230,6 +243,10 @@ class Ink {
       }
       was = now;
     });
+  }
+  /** What's between two lines, point for point. */
+  band(a, b, c) {
+    for (let i = 1; i < a.length; i++) for (const p of [a[i - 1], b[i - 1], a[i], b[i - 1], b[i], a[i]]) this.point(p[0], p[1], c);
   }
   /** Whatever's been drawn since it was last asked, on the screen. */
   print() {
@@ -345,7 +362,7 @@ export async function develop({ stance, hands }) {
   const [w, h] = [window.innerWidth, window.innerHeight];
   const nobody = { canvas: Object.assign(document.createElement('canvas'), { width: 8, height: 8 }), x: w * 0.3, y: h * 0.45, w: w * 0.4, h: h * 0.1, cap: h * 0.08, base: h * 0.54, line: { x: w / 2, y: h / 2, slope: -0.035 } };
   const dry = shoot(kit, { video: { readyState: 0 }, name: nobody, scale: 0.05 });
-  for (const f of [AT.look + 5, AT.go + 4, AT.hand + 6, AT.click + 1]) {
+  for (const f of [AT.look + 5, AT.go + 4, AT.slide + 3, AT.click + 2.5]) {
     dry.render(f);
     await new Promise((r) => setTimeout(r));
   }
@@ -446,6 +463,7 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
     hit: 0,
     deep: 0,
     first: 0,
+    lamp: [0, 0, 0],
     pass: [0, name.cap * 0.8],
   };
 
@@ -473,7 +491,7 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
     }
   };
   /** Lightning, as it's inked: a black edge, gold, and paper down the middle. */
-  const bolt = (seed, a, b, w, jag, forks = 2) => {
+  const bolt = (seed, a, b, w, jag, forks = 2, c = GOLD) => {
     const pts = [a];
     const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
     const l = Math.hypot(dx, dy) || 1;
@@ -489,10 +507,10 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
       const s = pts[1 + Math.floor(chance(seed + 40 + i) * (pts.length - 2))];
       const a2 = Math.atan2(dy, dx) + (chance(seed + 50 + i) - 0.5) * 2.2;
       const len = l * (0.12 + chance(seed + 60 + i) * 0.16);
-      bolt(seed + 100 + i * 17, s, [s[0] + Math.cos(a2) * len, s[1] + Math.sin(a2) * len], w * 0.5, jag * 0.45, 0);
+      bolt(seed + 100 + i * 17, s, [s[0] + Math.cos(a2) * len, s[1] + Math.sin(a2) * len], w * 0.5, jag * 0.45, 0, c);
     }
     above.line(pts, (t) => w * thin(t) + 4.5, rgb.ink);
-    above.line(pts, (t) => w * thin(t), GOLD);
+    above.line(pts, (t) => w * thin(t), c);
     above.line(pts, (t) => w * thin(t) * 0.36, rgb.paper);
   };
   const lineY = (x) => H / 2 - name.line.y - name.line.slope * (x + W / 2 - name.line.x);
@@ -507,6 +525,32 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
       above.line(pts, (t) => w * lens(t) * 1.35 + 1.5, GOLD);
     }
     above.line(pts, (t) => w * lens(t) + 1, night ? rgb.paper : rgb.red);
+  };
+  /** The light he goes in on: a wedge from the point of the blade back to the edge of the page, its edges torn. */
+  const beam = (n, nose, wide) => {
+    const steps = 46;
+    const far = W * 0.75 - nose;
+    if (far < W * 0.02) return;
+    const edge = (side, k) => {
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        // teeth, swept back, that run along it
+        const tooth = ((t * 9 + chance(n + side) + chance(Math.floor(t * 9) + n * 3 + side * 7) * 0.6) % 1) * (0.25 + 0.75 * chance(Math.floor(t * 9) * 1.3 + n + side));
+        const h = wide * k * (0.03 + 0.97 * t ** 0.72) * (0.82 + 0.3 * tooth) + (k < 1 ? 0 : 2);
+        const x = nose + far * t;
+        pts.push(onGlass(x, lineY(x) + side * h));
+      }
+      return pts;
+    };
+    for (const [k, c] of [[1.07, rgb.red], [1, GOLD], [0.76, rgb.paper]]) under.band(edge(1, k), edge(-1, k), c);
+    // and streaks of the cold in it
+    for (let i = 0; i < 4; i++) {
+      const y = (chance(n * 1.9 + i) - 0.5) * wide * 1.05;
+      const [a, b] = [0.12 + 0.3 * chance(n + i * 3), 0.6 + 0.4 * chance(n * 2.3 + i)];
+      const at = (t) => onGlass(nose + far * t, lineY(nose + far * t) + y * t ** 0.72);
+      under.line([at(a), at((a + b) / 2), at(b)], (t) => wide * 0.1 * Math.sin(Math.PI * t), COLD);
+    }
   };
   const starAt = (x, y, r, c1, c2) => {
     for (const [k, c] of [[1.12, rgb.ink], [1, c1], [0.62, c2]]) {
@@ -540,6 +584,14 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
   const near = D / LEFT[2];
   const between = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   // the cut, start to finish: off the mark, through the name, and the skid
+  const HELD = AT.held - AT.go;
+  const PACE = AT.there - AT.go - HOLD;
+  const going = (e) => {
+    const [a, b] = [HELD / PACE, 0.045]; // where he's got to, and how far he creeps while he's held
+    if (e < HELD) return e / PACE;
+    if (e < HELD + HOLD) return a + b * out((e - HELD) / HOLD, 2);
+    return a + b + ((e - HELD - HOLD) / (AT.there - AT.go - HELD - HOLD)) * (1 - a - b);
+  };
   const run = (t) => (t <= 0 ? 0 : t < 0.62 ? 0.78 * (t / 0.62) ** 1.35 : 0.78 + 0.22 * out((t - 0.62) / 0.38, 2.2));
 
   // ---- him: whole, from the still
@@ -568,6 +620,9 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
     box.y = H * 0.47 - box.high * box.k;
     box.x = Math.min((home.x - LEFT[0]) * near, W * 0.47 - box.right * box.k);
   }
+  const snug = tall ? 0.93 : 0.88; // (it's there for him, not the other way round)
+  if (!tall) box.y -= box.low * box.k * (1 - snug) * -0.35;
+  box.k *= snug;
   // (his hands, if the way there's clear of the name; the sash he wears it in, if it isn't)
   const [sx, sy] = tall ? [0.2, 0.31] : [0.5, 0.33];
   const sword = [(F.left + F.w * sx - LEFT[0]) * near, (F.ground + F.w * sy - LEFT[1]) * near];
@@ -606,16 +661,19 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
     him.on = him.over = face.on = strip.on = close.on = dark = false;
     him.wave = 0;
     type.face = rgb.ink;
-    type.cut = type.wind = type.hit = 0;
+    type.cut = type.wind = type.hit = type.lamp[1] = 0;
     slit[1] = -9; // shut
     dust.dust[3] = dust.shade[3] = strip.breath[3] = fog.wake[3] = 0;
     let shake = 0;
     let plates = 1;
 
     // ---- the camera: over to him, and along with him, and there it stays
-    const along = both((f - AT.go - 2) / 14);
+    const along = both((f - AT.go - 2) / 19);
+    const strike = f < AT.held - 1 ? 0 : both((f - AT.held + 1) / 2) * (1 - both((f - AT.held - HOLD + 0.5) / 3)); // the hold: leaning in on the blade
     const c = between(between(SQUARE, RIGHT, both((f + 1) / 9)), LEFT, along);
     c[2] -= D * 0.035 * both((f - AT.still) / 20) * (1 - along); // leaning in while he waits
+    c[2] -= D * (tall ? 0.07 : 0.13) * strike;
+    c[1] += (lineY(0) - c[1]) * 0.35 * strike;
     aim(c[0], c[1], c[2], c[3], 0);
     type.deep = name.cap * 0.4 * both(f / 9) * (1 - both((f - AT.hand + 4) / 14));
 
@@ -678,7 +736,7 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
       }
     } else {
       // ---- and he goes. Right to left, from one edge of the page to the other
-      const q = (f - AT.go) / (AT.there - AT.go);
+      const q = going(f - AT.go);
       const [from, to] = [S.left + S.w * 0.06 + W * 0.075, F.left + F.w * 0.06];
       const nose = mix(from, to, run(q));
       const tail = mix(from, to, run(q - 0.32));
@@ -687,6 +745,21 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
       if (night) {
         type.face = rgb.paper;
         gust(f * 1.7, 0.7, rgb.paper);
+        // where he was: a blast
+        const e = f - AT.go;
+        if (e < 5) {
+          const [bx, by] = onGlass(S.left + S.w * 0.42 + W * 0.05, S.ground + S.w * 0.2);
+          for (let i = 0; i < 44; i++) {
+            const k = (j) => chance(i * 5.3 + j);
+            const a = ((i + k(1)) / 44) * Math.PI * 2;
+            const [from, to] = [U * (0.1 + 0.32 * out(e / 5)) * (0.7 + 0.5 * k(2)), U * (0.34 + 0.62 * k(3)) * (0.5 + 0.7 * out((e + 1) / 4))];
+            if (to > from) under.line([[bx + Math.cos(a) * from, by + Math.sin(a) * from], [bx + Math.cos(a) * to, by + Math.sin(a) * to]], (t) => mix(5, 20, k(4)) * (1 - t) * (1 - e / 5.5), i % 5 ? (i % 2 ? rgb.paper : GOLD) : COLD);
+          }
+        }
+        // and the light, widest while the blade's in the name
+        const wide = U * (tall ? 0.4 : 0.2) * (0.35 + 0.65 * out(e / 4)) * (1 + 0.35 * strike) * (1 - both((q - 0.62) / 0.2) * 0.8);
+        beam(n, nose - W * 0.02, wide);
+        type.lamp = [W * 0.77 - nose, wide * 0.68, 0];
       }
       // the point of it's just ahead of him, until he stops and it doesn't
       const point = night ? nose - W * 0.03 : mix(nose - W * 0.03, -W * 1.6, out((q - 0.82) / 0.22, 2));
@@ -713,10 +786,10 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
         plates = night ? 12 : 1 + 11 * clamp((1.2 - q) * 2.4) + 9 * clamp(off * 3);
       }
       if (night)
-        for (let i = 0; i < 3; i++) {
-          const back = W * (0.12 + 0.2 * chance(n + i * 5));
-          const y = (chance(n * 3 + i) - 0.5) * U * 0.16;
-          bolt(n * 17 + i * 7, [nose + W * 0.02, lineY(nose) + y * 0.3], [nose + back, lineY(nose + back) + y], 13 - i * 2, U * 0.05, 2);
+        for (let i = 0; i < 5; i++) {
+          const back = W * (0.14 + 0.34 * chance(n + i * 5));
+          const y = (chance(n * 3 + i) - 0.5) * U * (0.34 + 0.3 * strike);
+          bolt(n * 17 + i * 7, [nose + W * 0.02, lineY(nose) + y * 0.2], [nose + back, lineY(nose + back) + y], 14 - i * 1.5, U * 0.06, 2, i % 2 ? COLD : GOLD);
         }
       // the smoke comes in along the way he came, and goes after him when he leaves
       const [fx, fy] = onGlass(nose + F.w * 0.31, F.ground);
@@ -734,7 +807,7 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
 
       // ---- the panel opens out of his sword. It goes home. Click
       const gone = (f - AT.close) / (AT.split - AT.close);
-      const open = f < AT.hand || gone >= 1 ? 0 : gone > 0 ? 1 - both(gone) : over((f - AT.hand) / 5.5, 0.8);
+      const open = f < AT.hand || gone >= 1 ? 0 : gone > 0 ? 1 - both(gone) : over((f - AT.hand) / 3.2, 0.8);
       if (open > 0.01) {
         const c2 = f - AT.click;
         const h = clamp((f - AT.slide) / (AT.click - AT.slide));
@@ -747,19 +820,29 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
           turn: -0.1 * (1 - Math.min(1, open)) - 0.012,
           mid: [mix(sword[0], box.x, open), mix(sword[1], box.y, open)],
           seed: Math.floor(n / 2),
-          burst: c2 >= 0 ? (0.42 + 0.75 * jolt) * (1 - clamp(gone)) : 0,
-          lit: c2 >= 0 && c2 < 1.6 ? 1 : 0,
+          burst: c2 >= 0 ? (0.42 + (tall ? 0.4 : 0.62) * jolt * clamp(c2 + 0.3)) * (1 - clamp(gone)) : 0,
+          lit: c2 < 0 || c2 >= 3.4 ? 0 : c2 < 1.1 ? 3 : c2 < 2.1 ? 2 : 1,
           home: c2 >= 0,
-          // all but home, a breath, and in
-          slide: mix(-262, 100, 0.62 * both(h * 0.9) + 0.38 * h ** 6),
+          slide: mix(-262, 100, h ** 1.5),
           zoom: 1 + 0.05 * since + 0.05 * jolt,
           plates: 1 + 7 * (1 - Math.min(1, open)) + 9 * jolt,
         });
         shake = Math.max(shake, 10 * jolt);
-        if (c2 > -0.5 && c2 < 5) {
-          const [sx, sy] = onPage(close.mid[0] + 150 * k * close.zoom, close.mid[1] + 20 * k);
-          starAt(sx, sy, U * 0.15 * Math.sin((Math.PI * (c2 + 0.5)) / 5.5) ** 0.7, GOLD, rgb.paper);
+        // the light off the guard: a line of gold, right across; a star, for a frame; and it thins away
+        const [gx, gy] = onPage(close.mid[0] + 150 * k * close.zoom, close.mid[1] + 20 * k);
+        const shine = c2 < 0 ? out((f - AT.slide) / 3) : 1 - both((c2 - 1.5) / 5.5);
+        if (shine > 0.02) {
+          const far = Math.min(W * 0.62, 1100 * k) * (c2 < 0 ? shine : 1);
+          const w = U * 0.05 * shine;
+          // fat where it comes from, and a thread all the way out
+          const thin = (t) => ((t = 1 - Math.abs(t * 2 - 1)), 0.13 * Math.min(1, t * 4) + 0.87 * t ** 7);
+          const across = Array.from({ length: 49 }, (_, i) => [gx + far * (i / 24 - 1), gy]);
+          above.line(across, (t) => w * thin(t) + 5 * shine * Math.min(1, thin(t) * 9), rgb.ink);
+          above.line(across, (t) => w * thin(t), GOLD);
+          above.line(across, (t) => w * 0.46 * thin(t), rgb.paper);
         }
+        if (close.lit === 3) starAt(gx, gy, 330 * k, GOLD, rgb.paper);
+        else if (c2 > 1 && c2 < 6) starAt(gx, gy, U * 0.11 * (1 - both((c2 - 1) / 5)), GOLD, rgb.paper);
       }
       if (off > 0) gust(f, clamp(off) * clamp((AT.off + 12 - f) / 8) * 0.8);
     }
@@ -818,13 +901,14 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
     fan(wider(edge, rim), plate);
     flash(bolted[1], { kind: 0, c: rgb.red });
     fan(edge, { kind: 1, look: [...place([150, 10]), 760 * k, 420 * k], seed: close.seed, lit: close.lit });
+    if (close.lit === 3) return; // (nothing but the light)
 
     // and in it, his hands
     const [ox, oy] = [150 * (1 - zoom), 20 * (1 - zoom)]; // leaning in on the guard
     const held = new Float32Array(sides.flatMap(([a, b, c]) => [a * zoom, b * zoom, c - a * ox - b * oy]));
     gl.bindTexture(gl.TEXTURE_2D, sheet);
     const [SW, SH] = HANDS.sheet;
-    const p = load(P.hands, { mid: place([ox, oy]), k: k * zoom, turn, tone: 0.5, lit: close.lit, plates: [close.plates / SW, 0] });
+    const p = load(P.hands, { mid: place([ox, oy]), k: k * zoom, turn, tone: 0.5, lit: close.lit, duo: close.lit === 2 ? rgb.red : rgb.paper, plates: [close.plates / SW, 0] });
     gl.uniform3fv(p.u('edge'), held);
     const piece = ([x, y, w, h, sx, sy], mx = 0, my = 0, flip = false) => {
       gl.uniform4f(p.u('box'), x - MIDDLE[0] + mx, MIDDLE[1] - y - h + my, w, h);
@@ -917,13 +1001,13 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
      * Says how much of the sharpness it kept.
      */
     warm() {
-      for (const f of [AT.look + 5, AT.go + 4, AT.hand + 6, AT.click + 1]) render(f);
+      for (const f of [AT.look + 5, AT.go + 4, AT.slide + 3, AT.click + 2.5]) render(f);
       const one = new Uint8Array(4);
       const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); // (until it's really been drawn)
       wait();
       const cost = () =>
         Math.max(
-          ...[AT.go + 5, AT.slide + 3].map((f) => {
+          ...[AT.go + 5, AT.click + 2.5].map((f) => {
             const t = performance.now();
             render(f);
             wait();
