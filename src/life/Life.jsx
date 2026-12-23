@@ -13,8 +13,7 @@ import { afterPrint } from './idle';
 /**
  * The life layer's persistent pieces, mounted once beside the press layers:
  * the pencil icons drifting on the paper and the ripples a click sends, the
- * registration marks a click leaves on bare paper, and the ink roller that
- * fills along the top edge with page progress. The shared pointer / scroll /
+ * registration marks a click leaves on bare paper. The shared pointer / scroll /
  * ground trackers and the one paper-press listener start here too.
  */
 export default function Life() {
@@ -29,7 +28,6 @@ export default function Life() {
     <>
       <DriftCanvas />
       <RegistrationMarks />
-      <InkRoller />
     </>
   );
 }
@@ -104,35 +102,4 @@ function RegistrationMarks() {
     </div>,
     document.body
   );
-}
-
-
-
-/**
- * The ink roller — a 3 px rule along the top edge that inks across with page
- * progress (scaleX, nothing else). It runs press red, and turns paper-coloured
- * while it's over the red finale so it never disappears into it.
- */
-function InkRoller() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    let lastP = -1;
-    let lastOnRed = null;
-    const tick = () => {
-      const p = scroll.max > 0 ? Math.min(1, Math.max(0, scroll.y / scroll.max)) : 0;
-      if (Math.abs(p - lastP) > 0.0005) {
-        lastP = p;
-        el.style.transform = `scaleX(${p.toFixed(4)})`;
-      }
-      const onRed = groundAt(1) === 'red';
-      if (onRed !== lastOnRed) {
-        lastOnRed = onRed;
-        el.classList.toggle('is-on-red', onRed);
-      }
-    };
-    gsap.ticker.add(tick);
-    return () => gsap.ticker.remove(tick);
-  }, []);
-  return <div ref={ref} className="ink-roller" aria-hidden="true" />;
 }

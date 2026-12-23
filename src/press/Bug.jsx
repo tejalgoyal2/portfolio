@@ -11,9 +11,8 @@ import { found } from '../life/discover';
 /**
  * "Some broke." — so there's a bug loose in the empty paper beside the
  * Projects headline: one of the hand-drawn icons, wandering about on its own,
- * legs going, turning where it walks. It dares you ("catch me if you can"),
- * and when you come near it scurries off, speed lines trailing, and gloats
- * once the chase is on ("i'm fast af, baby"). Catch it with a click and it's
+ * legs going, turning where it walks. It says nothing until you go after it:
+ * then it scurries off, speed lines trailing, and gloats ("i'm fast af, baby"). Catch it with a click and it's
  * caught: it's gone, and a little headstone fades up where it was — R.I.P. — and its
  * soul floats up out of it, swaying, and fades. A while later another one wanders in
  * from the edge, because there's always another one.
@@ -25,7 +24,6 @@ import { found } from '../life/discover';
 const SPEED = 34; // px/s, ambling
 const FLEE = 170; // px/s, running away
 const NEAR = 120;
-const DARE = 'catch me if you can';
 const GLOAT = 'i’m fast af baby';
 const TAUNTS = ['too slow!', 'nope', 'zoom zoom', 'missed me!', 'nice try'];
 
@@ -101,7 +99,6 @@ export default function Bug() {
     };
 
     const b = { x: 0, y: 0, th: 0, v: SPEED, t: 0 };
-    let dareIn = 0;
     const spawn = () => {
       // in from an edge, heading inwards
       const edge = (Math.random() * 3) | 0;
@@ -112,7 +109,6 @@ export default function Bug() {
       saidGloat = false;
       fled = 0;
       nextTaunt = 3;
-      dareIn = 1.1; // once it's walked in a little way
       bug.classList.remove('is-squashed');
     };
     spawn();
@@ -155,7 +151,6 @@ export default function Bug() {
         b.y += Math.sin(b.th) * b.v * dt;
 
         // the dare once it's in; a gloat midway through the chase; the odd taunt after
-        if (dareIn > 0 && (dareIn -= dt) <= 0) speak(DARE, 3);
         if (fleeing) {
           fled += dt;
           if (!saidGloat && fled > 1.3) {

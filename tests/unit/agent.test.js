@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { PROFILE } from '../../src/data/profile.js';
+import { BIDE } from '../../src/data/lines.js';
 import { PROJECTS, LEADS } from '../../src/data/projects.js';
 import { EXPERIENCE } from '../../src/data/experience.js';
 import { SKILL_NODES } from '../../src/data/skills.js';
@@ -24,15 +25,16 @@ describe('profile.js still says what the page says', () => {
 
   it('hero title, headline and deck', () => {
     expect(hero).toContain(`<span className="mast-kicker">${PROFILE.role}</span>`);
-    expect(hero).toContain(PROFILE.headline);
-    expect(hero).toContain(flat(PROFILE.deck));
+    // the page renders the same strings (src/data/lines.js); so does the machine layer
+    expect(hero).toContain('{HEADLINE}');
+    expect(hero).toContain('{deck(days)}');
+    expect(PROFILE.headline).toBe('I build the version that just works');
+    expect(PROFILE.deck).toContain(`${BIDE.days} days in a row`);
   });
   it('the numbers in About', () => {
-    expect(about).toContain('8.82');
-    expect(about).toContain('167');
-    expect(about).toContain('value="24"');
-    expect(PROFILE.numbers.map(([n]) => n)).toEqual(['8.82/9.0', '167/170', '7 live', '24/24']);
-    expect(about).toContain('value="7"');
+    expect(about).toContain('NUMBERS.map');
+    expect(PROFILE.numbers.map(([n]) => n)).toEqual(['$9.6B', '200+', '1.4M', '100%']);
+    for (const { note } of PROFILE.education) expect(about.toLowerCase()).toContain(note.replace('GPA ', '').replace('class, all', 'class all').toLowerCase());
     expect(about).toContain(PROFILE.favouriteSubjects.replace('&', '&'));
   });
   it('every desk of the Weekend Edition', () => {
@@ -72,7 +74,8 @@ describe('the text files', () => {
     expect(llms.length).toBeLessThan(4500);
   });
   it('the work lists the lead projects first, in the page’s order', () => {
-    const at = LEADS.map((n) => llms.indexOf(n));
+    const work = llms.slice(llms.indexOf('## Work'));
+    const at = LEADS.map((n) => work.indexOf(n));
     expect(at.every((i) => i > 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
@@ -150,7 +153,7 @@ describe('what a crawler reads before any script runs', () => {
   const html = toStaticHtml(model);
   it('is the whole page as semantic HTML, hidden with inline style only', () => {
     expect(html).toMatch(/^<main data-agent-snapshot="" style="position:absolute/);
-    expect(html).toContain('<h1>Tejal Goyal: Building software that feels obvious</h1>');
+    expect(html).toContain('<h1>Tejal Goyal: I build the version that just works</h1>');
     for (const p of PROJECTS) expect(html).toContain(p.name);
     expect(html).not.toContain('mailto:');
     expect(html).toContain('Highlights');
@@ -182,8 +185,8 @@ describe('structured data', () => {
 describe('search', () => {
   const docs = toDocuments(model);
   it('finds a project by what it does, and ranks a title hit first', () => {
-    const hits = searchDocuments(docs, 'rust');
-    expect(hits[0].title).toBe('claubi');
+    const hits = searchDocuments(docs, 'raft');
+    expect(hits[0].title).toBe('chainlog');
     expect(searchDocuments(docs, 'formula')[0].title).toBe('pitwall');
     expect(searchDocuments(docs, 'federated')[0].kind).toBe('experience');
   });

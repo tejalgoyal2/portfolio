@@ -250,20 +250,6 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   letter-spacing: 0.005em;
   text-transform: uppercase;
 }
-.mast-byline-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.75rem;
-  margin-top: clamp(1.25rem, 2.5vw, 2rem);
-  opacity: 0;
-}
-.mast-byline {
-  font-family: var(--font-data);
-  font-size: clamp(0.74rem, 1vw, 0.86rem);
-  letter-spacing: 0.06em;
-  color: var(--red);
-}
 .mast-deck {
   margin-top: 0.9rem;
   max-width: 52ch;
@@ -320,7 +306,8 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   font-size: clamp(2rem, 5.2vw, 4.6rem);
   line-height: 0.98;
   letter-spacing: -0.015em;
-  max-width: 16ch;
+  max-width: 26ch;
+  text-wrap: balance;
 }
 
 .about-grid {
@@ -387,6 +374,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   line-height: 1.2;
   color: var(--ink);
 }
+.about-studied { flex: 1 1 20rem; font-family: var(--font-read); font-size: 1.05rem; line-height: 1.4; color: var(--ink-soft); }
 /* a link in running text: a quiet underline and a small arrow, nothing more */
 .about-link {
   color: var(--ink);
@@ -440,20 +428,12 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   font-variant-numeric: tabular-nums lining-nums;
   color: var(--ink);
 }
-.about-num-of {
-  font-family: var(--font-data);
-  font-weight: 500;
-  font-size: 0.86rem;
-  letter-spacing: 0.02em;
-  color: var(--ink-soft);
-}
 .about-num-label {
   margin-top: 0.3rem;
-  font-family: var(--font-data);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  text-wrap: balance;
+  font-family: var(--font-read);
+  font-size: 1.05rem;
+  line-height: 1.32;
   color: var(--ink-soft);
 }
 
@@ -594,11 +574,18 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 }
 .skills-instruct {
   margin-top: 0.9rem;
-  font-family: var(--font-data);
-  font-size: clamp(0.74rem, 1vw, 0.86rem);
-  letter-spacing: 0.08em;
+  min-height: 1.4em;
+  font-family: var(--font-read);
+  font-size: clamp(1.1rem, 1.45vw, 1.3rem);
+  line-height: 1.4;
   color: var(--ink-soft);
 }
+/* what the skill you're pointing at was used for: it changes in place, no pop-up */
+.skills-said { display: inline-block; color: var(--ink); animation: skills-said 0.25s var(--ease-set); }
+.skills-said b { font-weight: 700; color: var(--red); margin-right: 0.3em; }
+.skills-said b::after { content: ':'; }
+@keyframes skills-said { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .skills-said { animation: none; } }
 
 .skill-index {
   display: grid;
@@ -711,7 +698,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .cf-stage { position: relative; }
 
 .cf-head {
-  max-width: 60ch;
+  max-width: max(58%, 20rem);
   margin-bottom: clamp(2.5rem, 6vh, 4rem);
 }
 /* the bug loose in the paper beside the headline (Bug.jsx) */
@@ -904,7 +891,6 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 /* while it turns, what's left of the old face sits over the new one */
 .tile-face.is-leaving { z-index: 2; transition: none; }
 .tile:hover .tile-face { border-color: var(--red); }
-.tile[data-peek="1"]:not(.is-morphing) { --ear: 22px; }
 .tile:hover:not(.is-morphing) { --ear: 38px; }
 /* the desk lamp: a soft pool of warm red under the pointer, soaked into the stock */
 .tile-glow {
@@ -926,8 +912,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 
 /* the dog-ear: the top-right corner, folded down over the tile in real 3D so
    you see the other side's stock — the hint that it turns over. It folds down
-   now and then (data-peek, from Story.jsx) and right down when you point at
-   the tile; the rest of the time the corner lies flat. */
+   when you point at the tile; the rest of the time the corner lies flat. */
 .tile-ear {
   position: absolute;
   top: 0;
@@ -946,7 +931,6 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
-.tile[data-peek="1"]:not(.is-morphing) .tile-ear { transform: scale(calc(22 / 38)); transition-timing-function: cubic-bezier(0.34, 1.3, 0.5, 1); }
 .tile:hover:not(.is-morphing) .tile-ear { transform: scale(1); transition-timing-function: cubic-bezier(0.34, 1.3, 0.5, 1); }
 .tile.is-back .tile-ear {
   background:
@@ -1071,12 +1055,9 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .tile-fact-label {
   display: block;
   margin-top: 0.35rem;
-  font-family: var(--font-data);
-  font-size: 0.6rem;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-read);
+  font-size: 0.98rem;
+  line-height: 1.3;
   color: var(--ink-soft);
 }
 /* the lead runs its facts down the right of the story */
@@ -1104,7 +1085,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   padding: 0.6rem 0;
   border-bottom: 1px solid oklch(20% 0.02 60 / 0.14);
 }
-.tile--lead .tile-fact-fig { min-width: 1.6ch; font-size: clamp(2rem, 3vw, 2.6rem); }
+.tile--lead .tile-fact-fig { flex: none; min-width: 5.6rem; font-size: clamp(2rem, 3vw, 2.6rem); }
 .tile--lead .tile-foot { grid-column: 1 / -1; grid-row: 2; }
 .tile-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.7rem; margin-top: auto; }
 .tile-facts + .tile-foot { margin-top: 0; }
@@ -1379,7 +1360,7 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
   padding-top: 0.9rem;
   border-top: 1px dashed oklch(58% 0.01 60 / 0.4);
 }
-.led-fig { display: flex; flex-direction: column-reverse; margin: 0; }
+.led-fig { display: flex; flex-direction: column-reverse; justify-content: flex-end; margin: 0; }
 .led-fig-num {
   margin: 0;
   font-family: var(--font-impact);
@@ -1392,12 +1373,9 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
 }
 .led-fig-label {
   margin-top: 0.35rem;
-  font-family: var(--font-data);
-  font-size: 0.64rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  line-height: 1.45;
-  text-transform: uppercase;
+  font-family: var(--font-read);
+  font-size: 0.98rem;
+  line-height: 1.35;
   color: oklch(78% 0.02 60);
 }
 /* the margin rule — Experience.jsx scrubs its scaleY down the ledger */

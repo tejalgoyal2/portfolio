@@ -255,23 +255,12 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
      while it moves, so a page of set headlines isn't hundreds of layers */
 }
 .kh-char { position: relative; }
-/* a letter with a loop painted over it (src/life/squiggle.js): its text stays, unseen,
-   so it still reads, selects and keeps its place; the paint sits on a canvas of its own */
-.kh-char[data-squig] { color: transparent; -webkit-text-stroke-color: transparent; transition: color 0.125s ease-out; }
-.kh-squig {
-  position: absolute;
-  /* reaches 22% past the letter on each side (SPILL in squiggle.js) */
-  left: -22%;
-  top: 0;
-  width: 144%;
-  height: 100%;
-  pointer-events: none;
-}
 .kh-space {
   display: inline-block;
   width: 0.26em;
 }
 .kh-ghost {
+  white-space: pre-line;
   position: absolute;
   inset: 0;
   margin: 0;
@@ -298,6 +287,42 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 @media (prefers-reduced-motion: reduce) {
   .kh-char { opacity: 1; }
 }
+
+/* ── The loupe over the front page's headline (src/press/Loupe.jsx) ───────── */
+.loupe-wrap { position: relative; width: fit-content; max-width: 100%; margin-bottom: clamp(1.1rem, 2vw, 1.8rem); }
+.loupe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: clamp(9rem, 22vw, 22.5rem);
+  height: clamp(3.3rem, 8.2vw, 8.4rem);
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--red);
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+/* the rim again, over the type */
+.loupe::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper); }
+.loupe-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  font-family: var(--font-impact);
+  font-size: clamp(2.6rem, 6.4vw, 6.6rem);
+  line-height: 0.92;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: oklch(from var(--paper) l c h / 0.45);
+}
+.loupe-line { display: block; }
+.loupe-sheet b { font-weight: 400; color: var(--paper); }
+html.loupe-on .press-pen { opacity: 0; }
 
 /* ── Interactive stamp ────────────────────────────────────────────────────── */
 button.press-stamp {
@@ -669,24 +694,6 @@ button.press-stamp {
 /* the cells at the end */
 .rh-cells { display: flex; align-items: stretch; margin-left: 0.6rem; }
 .rh-cells > * { position: relative; display: flex; align-items: center; border-left: 1px solid var(--rh-rule); }
-.rh-pen-wrap { padding: 0 0.35rem; }
-.rh-pen {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 3px;
-  color: inherit;
-  cursor: pointer;
-  transition: background-color 0.25s var(--ease-set), scale 0.25s var(--ease-stamp);
-}
-.rh-pen:hover { background: color-mix(in oklch, currentColor 10%, transparent); }
-.rh-pen:active { scale: 0.9; }
-.rh-pen:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
-.rh-pen-icon { width: 20px; height: 20px; }
-.rh-pen-icon svg { width: 100%; height: 100%; }
-@media (pointer: coarse) { .rh-pen-wrap { display: none !important; } }
-
 .rh-settings-btn {
   display: inline-flex;
   align-items: center;
@@ -716,76 +723,6 @@ button.press-stamp {
 .rh-settings-btn:hover .rh-settings-glyph circle:first-of-type { transform: translateX(-5px); }
 .rh-settings-btn:hover .rh-settings-glyph circle:last-of-type { transform: translateX(5px); }
 @media (max-width: 1180px) { .rh-settings-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
-
-/* comic bubbles: the credit on hover, the hint now and then */
-.rh-bubble {
-  position: absolute;
-  top: calc(100% + 14px);
-  right: -6px;
-  width: max-content;
-  max-width: 17.5rem;
-  margin: 0;
-  padding: 0.6rem 0.85rem 0.65rem;
-  font-family: var(--font-pen);
-  font-size: 1.2rem;
-  font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--ink);
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 16px 16px 4px 16px;
-  box-shadow: 3px 3px 0 var(--ink);
-  rotate: -2deg;
-  transform-origin: calc(100% - 22px) -12px;
-}
-/* the tail, up to the pen */
-.rh-bubble::before,
-.rh-bubble::after {
-  content: "";
-  position: absolute;
-  right: 18px;
-  border-style: solid;
-}
-.rh-bubble::before { top: -15px; border-width: 0 0 15px 13px; border-color: transparent transparent var(--ink) transparent; }
-.rh-bubble::after { top: -10px; right: 20.5px; border-width: 0 0 11px 9px; border-color: transparent transparent var(--paper) transparent; }
-.rh-bubble a { color: var(--red); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
-.rh-bubble--credit {
-  max-width: 15.5rem;
-  font-size: 1.08rem;
-  opacity: 0;
-  visibility: hidden;
-  scale: 0.9;
-  transition: opacity 0.18s var(--ease-set), scale 0.3s var(--ease-stamp), visibility 0s 0.2s;
-}
-.rh-pen-wrap:hover .rh-bubble--credit,
-.rh-pen-wrap:focus-within .rh-bubble--credit {
-  opacity: 1;
-  visibility: visible;
-  scale: 1;
-  transition: opacity 0.18s var(--ease-set) 0.3s, scale 0.35s var(--ease-stamp) 0.3s, visibility 0s 0.3s;
-}
-.rh-bubble--hint {
-  color: var(--paper);
-  background: var(--red);
-  border-color: var(--ink);
-  animation: rh-pop 0.6s var(--ease-stamp) both, rh-nudge 2.4s ease-in-out 0.8s 2;
-  pointer-events: none;
-}
-.rh-bubble--hint::after { border-color: transparent transparent var(--red) transparent; }
-@keyframes rh-pop {
-  0% { opacity: 0; scale: 0.3; rotate: -14deg; }
-  60% { opacity: 1; scale: 1.08; rotate: 1deg; }
-  100% { opacity: 1; scale: 1; rotate: -2deg; }
-}
-@keyframes rh-nudge {
-  0%, 100% { translate: 0 0; }
-  12% { translate: 0 -5px; }
-  24% { translate: 0 0; }
-  32% { translate: 0 -3px; }
-  40% { translate: 0 0; }
-}
 
 /* the settings card */
 .rh-panel {
@@ -862,6 +799,8 @@ button.press-stamp {
 .rh-opt { margin: 0 0 0.9rem; padding: 0; border: 0; }
 .rh-opt legend { margin-bottom: 0.5rem; padding: 0; font-size: 0.6rem; opacity: 0.7; }
 .rh-pens { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; margin-bottom: 0.55rem; }
+.rh-credit { margin: 0.5rem 0 0; font-size: 0.8em; opacity: 0.75; }
+.rh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .rh-pen-pick {
   display: grid;
   place-items: center;
@@ -997,7 +936,6 @@ button.press-stamp {
   .rh-settings-btn { padding: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rh-bubble--hint { animation: none; }
 }
 
 /* ── Arrivals and exits (src/life/arrive.js) ──────────────────────────────────

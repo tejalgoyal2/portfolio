@@ -15,14 +15,13 @@ import { gsap } from 'gsap';
  * Pauses on hover (read it); holds dead still under reduced motion.
  */
 const WIRE = [
-  { t: 'DEVELOPING — ENGINEER SHIPS SIDE PROJECT, STARTS ANOTHER BY LUNCH' },
+  { t: 'CRIME — SERVER KILLED 592 TIMES, REMEMBERS EVERYTHING' },
   { t: 'correction: the bug was mine', pen: true },
+  { t: 'TRANSIT — MAN OUT-GUESSES BUS COMPANY, MISSES BUS ANYWAY' },
   { t: 'SCIENCE — HEART FOUND INSIDE TIMES TABLE' },
   { t: 'SPORTS — CUBE SOLVED, CROWD GOES MILD' },
-  { t: 'the banana bread is ready, the code isn’t', pen: true },
   { t: 'F1 — WEEKENDS ARE SPOKEN FOR' },
   { t: 'COURTS — SUDOKU AD STILL NOT FORGIVEN' },
-  { t: 'CLASSIFIEDS — INTERESTING PROBLEMS WANTED' },
   { t: '1,000+ trees planted, none of them binary', pen: true },
 ];
 

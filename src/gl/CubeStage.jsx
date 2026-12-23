@@ -45,7 +45,7 @@ export default function CubeStage() {
   return (
     <>
       <canvas ref={canvasRef} className="stage-canvas" aria-hidden="true" />
-      <div ref={notesRef} className="cube-notes" aria-live="polite" />
+      <div ref={notesRef} className="cube-notes" aria-hidden="true" />
       <button
         ref={hitRef}
         type="button"

@@ -1,5 +1,5 @@
 /**
- * The icon each skill pops out when you click it (src/sections/Skills.jsx).
+ * The icon each skill shows when you point at it (src/sections/Skills.jsx).
  *
  *   { brand: '<slug>' } → a tool's own mark, src/life/brands/<slug>.svg
  *                          (from thesvg, @thesvg/icons 3.3.9 — see that
@@ -12,32 +12,36 @@
  * missing simply has no pop-out.
  */
 export const SKILL_ICONS = {
-  // AI & agents
+  // AI & machine learning
+  'Multi-agent systems': { icon: 'git-branch' },
   'MCP servers': { brand: 'model-context-protocol' },
-  LangChain: { brand: 'langchain' },
+  'LLM evaluation': { icon: 'chart-bar' },
   RAG: { icon: 'search' },
   PyTorch: { brand: 'pytorch' },
-  'Gemini API': { brand: 'google-gemini' },
-  Ollama: { brand: 'ollama' },
-  // Data
+  LightGBM: { icon: 'zap' },
+  // Languages
   Python: { brand: 'python' },
-  SQL: { icon: 'database' },
-  Pandas: { brand: 'pandas' },
-  'Scikit-learn': { brand: 'scikit-learn' },
-  'Azure Data Factory': { brand: 'azure-data-factories' },
-  PostgreSQL: { brand: 'postgresql' },
-  // Product & web
+  Go: { brand: 'go' },
   TypeScript: { brand: 'typescript' },
-  React: { brand: 'react' },
-  'Next.js': { brand: 'nextjs' },
-  'Tailwind CSS': { brand: 'tailwindcss' },
-  'Cloudflare Workers': { brand: 'cloudflare-workers' },
-  Supabase: { brand: 'supabase' },
-  // Systems & tools
-  Azure: { brand: 'azure' },
-  'Power Platform': { brand: 'azure-power-platform' },
+  SQL: { icon: 'database' },
+  'C# / .NET': { brand: 'csharp' },
+  Java: { brand: 'java' },
   Rust: { brand: 'rust' },
-  PowerShell: { brand: 'powershell' },
+  // Apps & data
+  React: { brand: 'react' },
+  FastAPI: { brand: 'fastapi' },
+  'Spring Boot': { icon: 'coffee' },
+  PostgreSQL: { brand: 'postgresql' },
+  'SQL Server': { icon: 'server' },
+  Databricks: { icon: 'layers' },
+  'Azure Data Factory': { brand: 'azure-data-factories' },
+  // Cloud & shipping
+  AWS: { brand: 'aws' },
+  Azure: { brand: 'azure' },
+  Kubernetes: { brand: 'kubernetes' },
   Docker: { brand: 'docker' },
-  'IAM / Okta': { brand: 'okta' },
+  Terraform: { brand: 'terraform' },
+  'GitHub Actions': { brand: 'github-actions' },
+  Playwright: { brand: 'playwright' },
+  'Cloudflare Workers': { brand: 'cloudflare-workers' },
 };

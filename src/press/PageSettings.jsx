@@ -102,6 +102,12 @@ export default function PageSettings() {
               />
               <span>Use my own cursor</span>
             </label>
+            <p className="rh-credit">
+              Drawings by{' '}
+              <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
+                matita-dev/icons
+              </a>
+            </p>
           </fieldset>
         )}
 

@@ -89,7 +89,7 @@ function startOf(dir, slot, W, top, vh) {
 /** A slug's icon, made once and kept inside it. */
 function faceOf(slug) {
   let img = slug.querySelector(':scope > .skill-face');
-  const url = urls?.[slug.textContent.trim()];
+  const url = urls?.[slug.dataset.skill];
   if (!img && url) {
     img = document.createElement('img');
     img.className = 'skill-face';
@@ -190,7 +190,7 @@ export function startSkillArrive(section) {
     later(() => mine.forEach((sl) => landed(sl)), mine.length * 60 + 3500);
     mine.forEach((slug, i) => {
       if (slug.classList.contains('is-landed')) return;
-      const url = urls?.[slug.textContent.trim()];
+      const url = urls?.[slug.dataset.skill];
       const r = slug.getBoundingClientRect();
       const slot = { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 };
       const delay = i * 60 + rnd(0, 80);

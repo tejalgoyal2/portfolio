@@ -9,8 +9,8 @@ const KEY = 'press-settings';
 export const DRIFT_LEVELS = [
   { v: 0, label: 'None' },
   { v: 1, label: 'A few' },
-  { v: 2, label: 'Plenty' },
-  { v: 3.4, label: 'A flood' },
+  { v: 3, label: 'Plenty' },
+  { v: 6, label: 'A flood' },
 ];
 const DEFAULTS = { drift: 1, ripples: true, cube: true, sound: true };
 

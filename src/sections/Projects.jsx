@@ -2,6 +2,7 @@ import { PROJECTS, LEADS } from '../data/projects';
 import KineticHeadline from '../press/KineticHeadline';
 import Bug from '../press/Bug';
 import Story from '../press/Story';
+import { useBideDays } from '../life/bide';
 import { primaryLink } from '../../lib/agent-content';
 
 /**
@@ -48,6 +49,7 @@ function Entry({ project }) {
 }
 
 export default function Projects() {
+  const days = useBideDays();
   return (
     <section className="projects" id="projects" aria-label="Projects" data-ground="paper" data-section="projects">
       <div className="press-container cf-stage">
@@ -57,20 +59,20 @@ export default function Projects() {
           <header className="cf-head" data-depart="lift">
             <span className="kicker">Projects</span>
             <KineticHeadline as="h2" font="impact" className="cf-headline">
-              Things I&rsquo;ve built. Some broke.
+              {'Things I’ve built.\nSome broke.'}
             </KineticHeadline>
           </header>
         </div>
 
         <div className="cf-front">
           {STORIES.map((p, i) => (
-            <Story key={p.name} project={p} index={i + 1} lead={i === 0} />
+            <Story key={p.name} project={p.name === 'bide' ? { ...p, facts: [[String(days), p.facts[0][1]], ...p.facts.slice(1)] } : p} index={i + 1} lead={i === 0} />
           ))}
         </div>
 
         <div className="cf-also">
           <p className="cf-also-title">Also in this edition</p>
-          <p className="cf-eli5">smaller things, older things</p>
+          <p className="cf-eli5">smaller ones, odder ones</p>
         </div>
         <ul className="edition" data-arrive-items="paste">
           {REST.map((p) => (

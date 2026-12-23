@@ -10,7 +10,7 @@ import { WebGLRenderer } from 'three';
 import { gsap } from 'gsap';
 import { Director } from '../cube/director';
 import { targetAt } from '../cube/schedule';
-import { SCRAMBLE, SOLVE, STAGES, SECTION_MOVES, SECTION_ORDER } from '../cube/solve';
+import { SCRAMBLE, SOLVE, SECTION_MOVES, SECTION_ORDER } from '../cube/solve';
 import { FACES, FACE_AXIS } from '../cube/model';
 import { bus } from '../life/bus';
 import { prefs, onPrefsChange } from '../life/prefs';
@@ -18,9 +18,8 @@ import { settings } from '../life/settings';
 import { onLayout } from '../life/layout';
 import { createCubeView, CUBE_REACH } from './cube-view';
 import { createPresence } from './presence';
-import { createNotes } from './notes';
+import { throwStickers } from './stickers';
 import { clack } from '../life/sound';
-import { setSetting } from '../life/settings';
 import { scroll } from '../life/scroll';
 import { found } from '../life/discover';
 
@@ -133,7 +132,6 @@ export async function startStage(canvas, hitBtn, noteHost) {
     director.click(face, turns);
     found('twist');
     presence.kick(1);
-    twisted = true;
     return turns;
   };
   bus.orbit = (dx, dy) => {
@@ -141,7 +139,6 @@ export async function startStage(canvas, hitBtn, noteHost) {
     presence.orbit(dx, dy);
   };
   bus.release = (vx, vy) => presence.release(vx, vy);
-  const notes = createNotes(noteHost);
 
   // keyboard: focus the cube's handle, then U D F B R L twist that face
   const onKey = (e) => {
@@ -161,42 +158,14 @@ export async function startStage(canvas, hitBtn, noteHost) {
   director.arrive(targetAt(window.scrollY, spans));
 
   let shownOn = true;
-  let twisted = false;
-  // each turn, as it starts: lines round the cube the way it's going, a jelly
-  // squash along its axis, and — for one you made — the click of the plastic
+  // each turn, as it starts: a jelly squash along its axis, and — for one you made — the click of the plastic
   let lastActive = null;
-  let lastLines = 0;
-  const onTurn = (a, now) => {
+  const onTurn = (a) => {
     const axis = FACE_AXIS[a.move.face].axis;
     const mine = a.kind === 'visitor';
     const quick = a.duration < 0.16;
     presence.wobble(axis, mine ? 0.085 : quick ? 0.045 : 0.03);
     if (mine) clack(a.duration);
-    // lines: every twist of yours; the solve's own turns lighter, and not every one while it rushes
-    if (mine || now - lastLines > (quick ? 150 : 0)) {
-      lastLines = now;
-      notes.swoosh(presence.state, view.rim(a.move, mine ? 3 : 2), mine);
-    }
-  };
-  // a page that's struggling: the cube offers to get out of the way (once a visit)
-  let slowAvg = 16.7;
-  let slowFor = 0;
-  let askedSlow = false;
-  // the first time you come near it (and haven't played yet): "play with me?" (once a visit)
-  let nearFor = 0;
-  let askedPlay = false;
-  try {
-    askedPlay = sessionStorage.getItem('press-cube-play') === '1';
-    askedSlow = sessionStorage.getItem('press-cube-slow') === '1';
-  } catch {
-    /* fine */
-  }
-  const once = (k) => {
-    try {
-      sessionStorage.setItem(k, '1');
-    } catch {
-      /* fine */
-    }
   };
   // what the last drawn frame showed: the cube's transform and its edge light
   const drawn = { x: NaN, y: 0, s: [0, 0, 0], q: view.group.quaternion.clone(), edge: -1 };
@@ -242,13 +211,11 @@ export async function startStage(canvas, hitBtn, noteHost) {
     draws++;
   };
 
-  const bornAt = performance.now();
   const frame = (time, deltaMs) => {
     if (document.hidden) return;
     const dt = Math.min(deltaMs / 1000, 0.1);
     // (once it's really been solved the director rests and ignores this: scrolling back up doesn't scramble it again)
     director.setTarget(targetAt(scroll.y, spans));
-    const before = director.k;
     const done = director.tick(dt);
     if (done.length) laidOut = false;
     // switched off in Page settings: the solve keeps time, nothing is drawn
@@ -263,36 +230,12 @@ export async function startStage(canvas, hitBtn, noteHost) {
     }
     if (!shownOn) return;
     presence.update(dt);
-    notes.follow(presence.state);
-    const now = performance.now();
-    if (director.active && director.active !== lastActive && !director.instant) onTurn(director.active, now);
+    if (director.active && director.active !== lastActive && !director.instant) onTurn(director.active);
     lastActive = director.active;
-    // slow frames, sustained (a few seconds well under 40 fps, page in view)
-    // (a single long stall — a screenshot, a tab coming back — isn't slowness: skip it)
-    if (deltaMs < 200) slowAvg += (deltaMs - slowAvg) * 0.05;
-    slowFor = slowAvg > 26 ? slowFor + dt : Math.max(0, slowFor - dt * 2);
-    if (!askedSlow && slowFor > 5 && now - bornAt > 8000 && presence.state.seen) {
-      if (notes.say('slow', presence.state, () => setSetting('cube', false))) {
-        askedSlow = true;
-        once('press-cube-slow');
-      }
-    }
-    if (!askedPlay && !twisted && presence.state.near && presence.state.seen && now - bornAt > 8000) {
-      nearFor += dt;
-      if (nearFor > 0.7 && notes.say('play', presence.state)) {
-        askedPlay = true;
-        once('press-cube-play');
-      }
-    } else nearFor = 0;
-    if (twisted && askedPlay) notes.hushIf('play');
-    // milestones: two layers done (on the way forward, and only if they really are — your
-    // twists may have left them otherwise), and the solve, whenever the cube really is solved
-    if (done.some((c) => c.kind === 'solve') && before < STAGES[4].end && director.k >= STAGES[4].end && director.k < director.total && director.state.firstTwoLayers())
-      notes.show('layers', presence.state);
     if (done.some((c) => c.solved)) {
       found('solved');
       presence.celebrate();
-      notes.show('solved', presence.state, twisted ? 'you solved it!' : 'solved!');
+      if (!prefs.reduced) throwStickers(noteHost, presence.state);
     }
     // the cubies only move while a turn is in flight, or the moment one lands
     if (director.active || !laidOut) {
@@ -354,7 +297,6 @@ export async function startStage(canvas, hitBtn, noteHost) {
       bus.twist = null;
       bus.orbit = null;
       bus.release = null;
-      notes.dispose();
       document.documentElement.classList.remove('cube-off');
       delete window.__cube;
       canvas.classList.remove('is-ready');

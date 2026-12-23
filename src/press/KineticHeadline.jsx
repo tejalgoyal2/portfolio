@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { looseType, sweep } from '../life/looseType';
-import { squiggle } from '../life/squiggle';
 
 /**
  * A headline that sets like movable type — each glyph drops, rotates a touch,
@@ -13,8 +12,8 @@ import { squiggle } from '../life/squiggle';
  *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)   misregister: bool
  *   showLoose: once set, the letters lift once as if a cursor had passed (so people find they're loose);
  *     'zigzag' waits for the nameplate to finish inking, then runs it line by line, back and forth
- *   squiggle: instead of coming loose, a letter you touch turns into a loop of red pen and
- *     springs back when you leave it (src/life/squiggle). Nothing plays by itself.
+ *   still: once set it stays set (the front page's, which has a loupe over it: src/press/Loupe)
+ *   a line break in the text is a line break in the headline
  *   inview: play on an IntersectionObserver instead of a ScrollTrigger — use it
  *   on terminal/edge sections where ScrollTrigger's computed start can fail to
  *   fire under Lenis, which would otherwise strand the glyphs at opacity 0.
@@ -32,18 +31,17 @@ export default function KineticHeadline({
   intro = false,
   inview = false,
   showLoose = false,
-  squiggle: scribbles = false,
+  still = false,
 }) {
   const rootRef = useRef(null);
   const text = String(children);
-  const words = text.split(' ');
+  const lines = text.split('\n').map((l) => l.split(' '));
 
   useEffect(() => {
     const root = rootRef.current;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let detach;
     let loosen;
-    let unscribble;
 
     const ctx = gsap.context(() => {
       const chars = gsap.utils.toArray('.kh-char');
@@ -74,11 +72,7 @@ export default function KineticHeadline({
       // the type has set — now it can come loose
       tl.eventCallback('onComplete', () => {
         loosen?.();
-        unscribble?.();
-        if (scribbles) {
-          unscribble = squiggle(root);
-          return;
-        }
+        if (still) return;
         loosen = looseType(root);
         // and, where asked, show it once: the letters lift as if a cursor had passed
         if (showLoose === 'zigzag') {
@@ -139,13 +133,12 @@ export default function KineticHeadline({
     return () => {
       detach?.();
       loosen?.();
-      unscribble?.();
       ctx.revert();
     };
-  }, [text, misregister, spread, intro, inview, scribbles]);
+  }, [text, misregister, spread, intro, inview, showLoose, still]);
 
   return (
-    <Tag ref={rootRef} className={`kinetic kinetic--${font} ${className}`} aria-label={text}>
+    <Tag ref={rootRef} className={`kinetic kinetic--${font} ${className}`} aria-label={text.replace('\n', ' ')}>
       {spread && <span className="kh-spread" aria-hidden="true" />}
       {misregister && (
         <span className="kh-ghost" aria-hidden="true">
@@ -153,15 +146,20 @@ export default function KineticHeadline({
         </span>
       )}
       <span className="kh-set" aria-hidden="true">
-        {words.map((word, wi) => (
-          <span className="kh-word" key={wi}>
-            {[...word].map((ch, ci) => (
-              <span className="kh-char" key={ci}>
-                {ch}
+        {lines.map((words, li) => (
+          <Fragment key={li}>
+            {li > 0 && <br />}
+            {words.map((word, wi) => (
+              <span className="kh-word" key={wi}>
+                {[...word].map((ch, ci) => (
+                  <span className="kh-char" key={ci}>
+                    {ch}
+                  </span>
+                ))}
+                {wi < words.length - 1 && <span className="kh-space">{' '}</span>}
               </span>
             ))}
-            {wi < words.length - 1 && <span className="kh-space">{' '}</span>}
-          </span>
+          </Fragment>
         ))}
       </span>
     </Tag>

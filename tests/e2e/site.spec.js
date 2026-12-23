@@ -157,14 +157,14 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
   await scrollTo(page, '.about-grid');
   await page.waitForTimeout(1600); // the figures count up once
   const about = page.locator('.about');
-  await expect(about.locator('.about-standfirst')).toContainText('that’s the part I like');
+  await expect(about.locator('.about-standfirst')).toContainText('The part I like is what comes next');
   await expect(about.locator('.about-body')).toHaveCount(0);
   await expect(about.locator('a.about-link')).toHaveCount(5);
   const sudoku = about.locator('a.about-link').last();
   await expect(sudoku).toHaveAttribute('href', 'https://sudoku.tgoyal.me');
   await expect(sudoku).toHaveAttribute('target', '_blank');
   await expect(sudoku).toHaveCSS('text-decoration-line', 'underline');
-  await expect(about.locator('.about-num-fig')).toContainText(['8.82', '167', '7', '24']);
+  await expect(about.locator('.about-num-fig')).toContainText(['$9.6B', '200+', '1.4M', '100%']);
   await expect(about.locator('.about-pq, .about-dial, .about-margin')).toHaveCount(0);
   await expect(about.locator('.weekend-desk')).toHaveCount(4);
   await expect(about).not.toContainText(/2002|published paper|Victoria|winter on a security desk/);
@@ -172,8 +172,8 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
 
 test('projects: a tile turns over from anywhere on it, in a wave of scales, and back', async ({ page }) => {
   await open(page);
-  await scrollTo(page, '.cf-front .tile:nth-child(3)');
-  const tile = page.locator('.tile').nth(2);
+  await scrollTo(page, '.cf-front .tile:nth-child(4)');
+  const tile = page.locator('.tile').nth(3);
   await expect(tile.locator('.tile-why')).toContainText('$16 sandwich');
   await expect(tile).toHaveCSS('user-select', 'none');
   // somewhere on the story itself, not the button
@@ -198,8 +198,8 @@ test('projects: a tile turns over from anywhere on it, in a wave of scales, and 
 
 test('projects: a link on a tile opens the project and leaves the tile as it is', async ({ page }) => {
   await open(page);
-  await scrollTo(page, '.cf-front .tile:nth-child(3)');
-  const tile = page.locator('.tile').nth(2);
+  await scrollTo(page, '.cf-front .tile:nth-child(4)');
+  const tile = page.locator('.tile').nth(3);
   const [popup] = await Promise.all([page.waitForEvent('popup'), tile.locator('.tile-front .story-link').first().click()]);
   expect(popup.url()).toContain('dime.tgoyal.me');
   await popup.close();
@@ -382,23 +382,51 @@ test('also in this edition: the rest are one quiet line each, in two columns, ea
   await expect(page.locator('.ed-entry[data-name="claubi"] a.ed-row')).toHaveAttribute('href', 'https://github.com/tejalgoyal2/claubi');
 });
 
-test('the hero headline: a letter gets one painted loop, which holds still, and comes back when left', async ({ page }) => {
+test('the hero headline: a glass follows the cursor with the draft in it, passes by itself only once, and leaves the words alone', async ({ page }) => {
   await open(page);
-  const letter = page.locator('.mast-headline .kh-char').nth(3);
-  await page.waitForTimeout(2500);
-  await letter.hover();
-  await expect(letter).toHaveAttribute('data-squig', '');
-  const canvas = letter.locator('canvas.kh-squig');
-  await expect(canvas).toHaveCount(1);
-  await page.waitForTimeout(800);
-  // painted, and then still: two looks a moment apart are the same picture
-  const look = () => canvas.evaluate((c) => c.toDataURL());
-  const a = await look();
-  await page.waitForTimeout(300);
-  expect(await look()).toBe(a);
-  await page.mouse.move(5, 5);
-  await expect(letter).not.toHaveAttribute('data-squig', '');
-  await expect(page.locator('.mast-headline canvas.kh-squig')).toHaveCount(0);
+  const glass = page.locator('.loupe');
+  await expect(glass).toHaveCSS('visibility', 'visible', { timeout: 6000 }); // the pass by itself
+  await page.mouse.move(700, 860);
+  await expect(glass).toHaveCSS('visibility', 'hidden', { timeout: 9000 });
+  const h = await page.locator('.mast-headline').boundingBox();
+  await page.mouse.move(h.x + h.width * 0.25, h.y + h.height * 0.25, { steps: 6 });
+  await expect(glass).toHaveCSS('visibility', 'visible');
+  await page.waitForTimeout(700);
+  // the changed word is inside it, whole
+  const [g, w] = await page.evaluate(() => [...[document.querySelector('.loupe'), document.querySelector('.loupe-sheet b')].map((e) => e.getBoundingClientRect().toJSON())]);
+  expect(w.left).toBeGreaterThan(g.left);
+  expect(w.right).toBeLessThan(g.right);
+  await expect(page.locator('.mast-headline')).toHaveAttribute('aria-label', 'I build the version that just works');
+  await page.mouse.move(700, 860, { steps: 4 });
+  await expect(glass).toHaveCSS('visibility', 'hidden');
+  await page.reload();
+  await page.waitForTimeout(4500);
+  await expect(glass).toHaveCSS('visibility', 'hidden');
+});
+
+test('nothing pops up on its own: no notes, no hints, no bubbles, all the way down', async ({ page }) => {
+  await open(page, { fresh: true });
+  await page.evaluate(() => {
+    window.__pop = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => /bubble|cube-note|cube-say|hint/.test(n.className || '') && window.__pop.push(n.className)))).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.waitForTimeout(5000);
+  for (let i = 0; i < 14; i++) {
+    await page.mouse.wheel(0, 700);
+    await page.waitForTimeout(180);
+  }
+  expect(await page.evaluate(() => window.__pop)).toEqual([]);
+});
+
+test('skills: pointing at one says what it was used for, in the line that was already there', async ({ page }) => {
+  await open(page);
+  await scrollTo(page, '.skills', -60);
+  await expect(page.locator('.skills.skills-await')).toHaveCount(0, { timeout: 9000 });
+  const before = await page.locator('.skill-index').boundingBox();
+  await page.locator('[data-skill="Kubernetes"]').hover();
+  await expect(page.locator('.skills-instruct')).toContainText('16 workers');
+  const after = await page.locator('.skill-index').boundingBox();
+  expect(Math.abs(after.y - before.y)).toBeLessThan(1);
 });
 
 test('phone: things to find only lists what a phone can do', async ({ browser }) => {

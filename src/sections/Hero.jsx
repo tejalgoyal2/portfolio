@@ -1,19 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import KineticHeadline from '../press/KineticHeadline';
+import Loupe from '../press/Loupe';
 import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
+import { deck, DRAFT, HEADLINE } from '../data/lines';
+import { useBideDays } from '../life/bide';
+
 
 /**
  * The opening — a clean editorial nameplate over a two-column lead: the story
  * on the left, and on the right an empty slot the cube lives in (the WebGL
  * stage reads its box via data-cube-home). The name sets on mount (behind the
- * loader sheet, so it's seated when the sheet feeds up); the lead line, deck
- * and byline wait for `press:loaded` so the page sets itself the instant the
+ * loader sheet, so it's seated when the sheet feeds up); the lead line and
+ * deck wait for `press:loaded` so the page sets itself the instant the
  * press finishes printing.
  */
 export default function Hero() {
   const rootRef = useRef(null);
+  const days = useBideDays();
 
   useEffect(() => {
     const root = rootRef.current;
@@ -42,13 +47,13 @@ export default function Hero() {
           // page's first real paint); it only settles into place as the sheet lifts
           .fromTo('.mast-deck', { y: 14 }, { y: 0, duration: 0.6, ease: 'power2.out' }, 0.1)
           .fromTo(
-            '.mast-byline-row, .mast-cue',
+            '.mast-cue',
             { opacity: 0, y: 14 },
             { opacity: 1, y: 0, duration: 0.6, stagger: 0.12, ease: 'power2.out' },
             0.22
           );
       } else {
-        intro.set('.mast-meta, .mast-deck, .mast-byline-row, .mast-cue', { opacity: 1, y: 0 });
+        intro.set('.mast-meta, .mast-deck, .mast-cue', { opacity: 1, y: 0 });
       }
 
       if (sessionStorage.getItem('press-loaded')) intro.play(0);
@@ -89,18 +94,12 @@ export default function Hero() {
         {/* lead */}
         <div className="mast-lead">
           <div className="mast-copy">
-            <KineticHeadline as="h2" font="impact" misregister intro squiggle className="mast-headline">
-              BUILDING SOFTWARE THAT FEELS OBVIOUS
-            </KineticHeadline>
-
-            <p className="mast-deck">
-              I&rsquo;m Tejal. I build AI agents that use real systems, data
-              pipelines that hold up, and small apps for the fun of it. Right now
-              I&rsquo;m teaching agents to look things up in a database instead of guessing.
-            </p>
-            <div className="mast-byline-row">
-              <p className="mast-byline">Poke at things. The page answers back.</p>
-            </div>
+            <Loupe draft={DRAFT}>
+              <KineticHeadline as="h2" font="impact" misregister intro still className="mast-headline">
+                {HEADLINE}
+              </KineticHeadline>
+            </Loupe>
+            <p className="mast-deck">{deck(days)}</p>
           </div>
 
           {/* the cube's home on the front page — the stage draws into this box */}

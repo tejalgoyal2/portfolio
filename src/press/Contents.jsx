@@ -4,10 +4,8 @@ import { groundAt } from '../life/ground';
 import { onLayout } from '../life/layout';
 import { prefs } from '../life/prefs';
 import { SECTIONS } from '../data/sections';
-import { nib, nextNib, onNib } from '../life/nib';
 import PageSettings from './PageSettings';
 import { scroll } from '../life/scroll';
-import { afterPrint } from '../life/idle';
 
 /**
  * The running head — a band of glass across the top of the page, ruled off
@@ -23,9 +21,8 @@ import { afterPrint } from '../life/idle';
  * trailing edge catching up, so it stretches on the way and gathers itself
  * as it lands.
  *
- * One click (or Enter) flies you to any section with Lenis. At its end sit two
- * cells: your pen (click to swap it; hover for who drew it) and Page settings.
- * A comic bubble points the pen out once early on, and once more later.
+ * One click (or Enter) flies you to any section with Lenis. At its end sits
+ * Page settings, which has the pens too. It never speaks up on its own.
  *
  * The glass re-inks for what's under it, but only for a real change of stock
  * (it checks well below itself too, so a thin band sliding under it doesn't
@@ -34,29 +31,9 @@ import { afterPrint } from '../life/idle';
  * Narrow screens: where you are, the rule, Contents (a small list), settings.
  */
 const BAND = 64; // px of page under the bar, which a jump clears
-const HINTS = {
-  first: { key: 'press-hint-pen-1', text: 'psst! your cursor is a pencil. click up here to swap it' },
-  later: { key: 'press-hint-pen-2', text: 'still on the pencil? there’s a rocket in here. just saying.' },
-};
-const seenHint = (k) => {
-  try {
-    return sessionStorage.getItem(k) === '1';
-  } catch {
-    return false;
-  }
-};
-const markHint = (k) => {
-  try {
-    sessionStorage.setItem(k, '1');
-  } catch {
-    /* fine */
-  }
-};
-
 export default function Contents() {
   const [current, setCurrent] = useState(0);
   const [open, setOpen] = useState(false);
-  const [hint, setHint] = useState(null);
   const barRef = useRef(null);
   const toggleRef = useRef(null);
   const listRef = useRef(null);
@@ -66,27 +43,6 @@ export default function Contents() {
   const tipRef = useRef(null);
   const itemRefs = useRef([]);
   const geo = useRef({ starts: [], w: 1, narrow: false });
-  const changedPen = useRef(false);
-  const [pen, setPen] = useState(nib());
-  const [icons, setIcons] = useState(null);
-
-  // the pen chip (and the little pen drawing the rule) shows your cursor's icon
-  useEffect(() => {
-    // the icon set is a big file: fetched once the page has printed, not with it
-    const stopIcons = afterPrint(() => {
-      import('../life/icons').then(({ ICON }) => setIcons(ICON));
-    });
-    const offNib = onNib((n) => {
-      setPen(n);
-      changedPen.current = true;
-      setHint(null);
-    });
-    return () => {
-      stopIcons();
-      offNib();
-    };
-  }, []);
-  const penSvg = icons?.[pen.tip ? pen.name : 'pencil'] || '';
 
   // where each label sits along the rule
   const place = useCallback(() => {
@@ -262,44 +218,6 @@ export default function Contents() {
     };
   }, [open]);
 
-  // the comic bubble: once a few seconds in (when you've had a look round),
-  // once more later on — never if you've already changed pens
-  useEffect(() => {
-    if (!prefs.fine) return;
-    let timer = 0;
-    let hideTimer = 0;
-    const show = (h) => {
-      if (changedPen.current || seenHint(h.key) || nib().name !== 'pencil') return false;
-      markHint(h.key);
-      setHint(h.text);
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => setHint(null), 6500);
-      return true;
-    };
-    let moved = false;
-    const onMove = () => (moved = true);
-    window.addEventListener('pointermove', onMove, { passive: true });
-    const firstAt = performance.now() + 6500;
-    timer = setInterval(() => {
-      if (!moved || performance.now() < firstAt) return;
-      if (!seenHint(HINTS.first.key)) show(HINTS.first);
-      clearInterval(timer);
-    }, 500);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(hideTimer);
-      window.removeEventListener('pointermove', onMove);
-    };
-  }, []);
-  useEffect(() => {
-    if (current < 4 || !prefs.fine || changedPen.current || seenHint(HINTS.later.key) || !seenHint(HINTS.first.key)) return;
-    if (nib().name !== 'pencil') return;
-    markHint(HINTS.later.key);
-    setHint(HINTS.later.text);
-    const t = setTimeout(() => setHint(null), 6500);
-    return () => clearTimeout(t);
-  }, [current]);
-
   return (
     <nav ref={barRef} className={`running-head${open ? ' is-open' : ''}`} data-ground="paper" aria-label="Sections">
       <div className="rh-bar">
@@ -343,29 +261,6 @@ export default function Contents() {
           </span>
         </div>
         <div className="rh-cells">
-          <div className="rh-pen-wrap" onPointerEnter={() => setHint(null)}>
-            <button
-              type="button"
-              className="rh-pen"
-              onClick={() => nextNib()}
-              aria-label={`Change your pen — now: ${pen.label}`}
-              aria-describedby="rh-credit"
-            >
-              <span className="rh-pen-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
-            </button>
-            <p id="rh-credit" className="rh-bubble rh-bubble--credit" role="tooltip">
-              full disclosure: I didn&rsquo;t draw these. they&rsquo;re from{' '}
-              <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
-                matita-dev/icons
-              </a>
-              . go give them a&nbsp;★
-            </p>
-            {hint && (
-              <p className="rh-bubble rh-bubble--hint" role="status" key={hint}>
-                {hint}
-              </p>
-            )}
-          </div>
           <PageSettings />
         </div>
       </div>

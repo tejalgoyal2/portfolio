@@ -9,7 +9,7 @@ import { scroll } from './scroll';
 
 /**
  * A few of the pencil icons (matita.dev, MIT) drift across the bare paper —
- * about one per 110,000 px² of screen, so 8 to 14 at a time: faint, slow,
+ * about one per 220,000 px² of screen, so 4 to 7 at a time: faint, slow,
  * wandering, turning gently. They're printed on the page (document
  * coordinates, so they scroll with it) and they steer around text: every icon
  * keeps out of the page's text boxes, padded, and turns away before it
@@ -103,7 +103,7 @@ export function startIconDrift(canvas) {
     return true;
   }
 
-  const target = () => Math.round(Math.max(8, Math.min(14, (W * H) / 110000)) * settings.drift);
+  const target = () => Math.round(Math.max(4, Math.min(7, (W * H) / 220000)) * settings.drift);
   const sparks = [];
 
   function spawn(fadeIn = true) {

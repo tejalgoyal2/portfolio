@@ -167,7 +167,7 @@ export default function Experience() {
         <header className="led-head" data-depart="lift">
           <span className="kicker">Experience</span>
           <KineticHeadline as="h2" font="name" className="led-headline">
-            Where I&rsquo;ve worked
+            Where it had to work
           </KineticHeadline>
         </header>
 

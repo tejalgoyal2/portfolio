@@ -9,9 +9,8 @@
 //   cube and look at it from any side (it keeps the view, with a little glide);
 // - at the end it comes back out of the margin into its own spot in Let's talk,
 //   big again, so the last moves of the solve play where you can see them;
-// - it's fidgety: it leans a little towards the cursor when you're near, gives
-//   a small twitch every few seconds when left alone, and jolts when a face
-//   snaps round — all on a quick spring, so it wobbles and settles;
+// - it leans a little towards the cursor when you're near, and jolts when a
+//   face you turned snaps round, on a quick spring; left alone, it only turns;
 // - and a bit jelly: every turn squashes it a touch along the turning axis
 //   (bulging round the middle) and it springs back, so a run of quick turns
 //   while it speed-solves wobbles through like a jelly instead of rattling;
@@ -146,9 +145,8 @@ export function createPresence(view, hitBtn) {
     for (let i = 0; i < 3; i++) sqV[i] += i === axis ? -amt * 9 : amt * 4.5;
   };
 
-  // the fidget: a small wobble on a quick spring (x and y tilt), kicked by twitches and twists
+  // a small wobble on a quick spring (x and y tilt), kicked by twists
   const jig = { x: 0, y: 0, vx: 0, vy: 0 };
-  let twitchIn = 3;
   const kick = (amt = 1) => {
     jig.vx += (Math.random() - 0.5) * 3.2 * amt;
     jig.vy += (Math.random() - 0.5) * 3.2 * amt;
@@ -259,7 +257,7 @@ export function createPresence(view, hitBtn) {
     g.scale.set(base * (1 + sq[0]), base * (1 + sq[1]), base * (1 + sq[2]));
     turnQ.setFromAxisAngle(turnAxis, reduced ? TURN_REST : turn);
     qSpin.setFromAxisAngle(upAxis, spin.v);
-    // fidget: lean towards a nearby cursor, twitch now and then, wobble back
+    // lean towards a nearby cursor, wobble back
     if (!reduced) {
       const lean = near && !dragging ? 0.13 : 0;
       const tx = lean * clamp((pointer.y - cy) / Math.max(40, rad * 2), -1, 1);
@@ -268,10 +266,6 @@ export function createPresence(view, hitBtn) {
       jig.vy += (60 * (ty - jig.y) - 7 * jig.vy) * dt;
       jig.x += jig.vx * dt;
       jig.y += jig.vy * dt;
-      if (!dragging && (twitchIn -= dt) <= 0) {
-        twitchIn = 2.5 + Math.random() * 3.5;
-        kick(0.6);
-      }
     }
     jigQ.setFromEuler(jigE.set(jig.x, jig.y, 0));
     q.copy(orbitQ).multiply(jigQ).multiply(qSpin).multiply(baseQ).multiply(turnQ);

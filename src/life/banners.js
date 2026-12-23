@@ -13,7 +13,7 @@ gsap.registerPlugin(ScrollTrigger);
  * to dry behind it — every letter pegged to a sagging string, swinging from
  * its peg.
  *
- * - The wind blows by on its own: every few seconds a gust runs along the
+ * - The wind blows by on its own: now and then a gust runs along the
  *   line, one way then the other, pushing each letter as it passes the way a
  *   hand swept across them would.
  * - Your cursor passing near is a breeze too: its movement is smoothed over a
@@ -35,7 +35,7 @@ const INK_IN = 2.6; // per second while the pen is on it
 const INK_OUT = 0.09; // drying, per second
 const GUST = 1.7; // seconds for a gust to cross the line
 const GUST_V = 950; // px/s: about a hand swept across
-const LULL = [2.6, 5.2]; // seconds between gusts
+const LULL = [9, 16]; // seconds between gusts
 
 export function startBanners(root = document) {
   const made = [];

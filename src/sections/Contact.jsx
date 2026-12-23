@@ -57,7 +57,7 @@ export default function Contact() {
       <div className="contact-lead">
         <div className="contact-inner">
           <header className="contact-hd">
-            <p className="contact-kicker">Your turn</p>
+            <p className="contact-kicker">Got a version that doesn&rsquo;t work yet?</p>
             <KineticHeadline
               as="h2"
               font="impact"

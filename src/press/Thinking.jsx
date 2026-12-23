@@ -207,7 +207,7 @@ export default function Thinking() {
     const words = setInterval(() => {
       if (!seen || document.hidden) return;
       setWord((w) => (w + 1 + Math.floor(Math.random() * (WORDS.length - 2))) % WORDS.length);
-    }, 3200);
+    }, 7000);
     const twinkle = setInterval(() => {
       if (!seen || document.hidden || prefs.reduced || !glyphRef.current) return;
       g = (g + 1) % GLYPHS.length;

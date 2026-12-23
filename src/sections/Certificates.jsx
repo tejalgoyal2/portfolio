@@ -102,12 +102,12 @@ export default function Certificates() {
     <section className="certs" aria-label="Certificates and awards" data-ground="paper" data-section="certificates">
       <div className="press-container">
         <header className="certs-head" data-depart="lift">
-          <span className="kicker">Courses I’ve finished, and an award</span>
+          <span className="kicker">Certificates, and one award</span>
           <KineticHeadline as="h2" font="impact" className="skills-headline">
-            Certificates, drawn by math
+            Proof I did the homework
           </KineticHeadline>
           <p className="certs-deck">
-            Every certificate gets an equation of its own, and the equation draws the pattern. Rest on a pattern or click it to see it big. Click its name to see the certificate.
+            Each one gets its own equation, and the equation draws its picture. Rest on a picture to see it big. Click a name to see the real thing.
           </p>
         </header>
 
