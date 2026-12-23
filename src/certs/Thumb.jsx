@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { equationOf } from './equations';
-import { fit, paint, shades } from './paint';
+import { fit, paint, washOf } from './paint';
 import { onLayout } from '../life/layout';
 import { afterPrint } from '../life/idle';
 import { prefs } from '../life/prefs';
@@ -14,28 +14,28 @@ export default function Thumb({ cert, nth }) {
     const cv = ref.current;
     const g = cv.getContext('2d');
     const e = equationOf(cert);
-    const colours = shades(cert.hue);
+    const wash = washOf(cert.hue, e.wash);
     let pts = null;
     let done = prefs.reduced ? 1 : 0;
     let clock = -nth * 0.09;
     const opts = () => ({ k: cv.width / cv.clientWidth, width: 0.55 });
     const size = () => {
       if (!fit(cv) || !pts) return;
-      paint(g, pts, colours, { ...opts(), to: done });
+      paint(g, pts, wash, { ...opts(), to: done });
     };
     const tick = (_, ms) => {
       clock += Math.min(0.05, ms / 1000);
       const was = done;
       const u = clamp(clock / 1.3);
       done = u * u * (3 - 2 * u);
-      paint(g, pts, colours, { ...opts(), from: was, to: done });
+      paint(g, pts, wash, { ...opts(), from: was, to: done });
       if (u === 1) gsap.ticker.remove(tick);
     };
     const start = () => {
       pts = e.make(e.p);
       pts.dots = pts.brk[1] === 1 && pts.n > 200;
       fit(cv);
-      if (prefs.reduced) paint(g, pts, colours, opts());
+      if (prefs.reduced) paint(g, pts, wash, opts());
       else gsap.ticker.add(tick);
     };
     const io = new IntersectionObserver(

@@ -8,8 +8,9 @@ import * as C from './curves.js';
  *
  *   p, lo, hi, step   the red number: its own value, how far it goes, whole steps or not
  *   show              how to write it
+ *   slide             each stroke moves to its new place when the number changes
  *   life              what moves on the big drawing while you look at it (src/certs/Board.jsx)
- *   open              not finished: the pen's still on the paper
+ *   wash              where its colours spread from: [x, y, how far], the middle if left out
  */
 
 /* a little shorthand for MathML */
@@ -42,20 +43,22 @@ export const EQUATIONS = {
   elliptic: {
     title: 'The padlock curve',
     fact: 'The padlock in your browser relies on a curve like these. Moving along one is easy. Working out how far somebody moved isn’t.',
+    wash: [-0.9, 0, 1.9],
     p: -3, lo: -7, hi: 3, show: signed(1), life: 'trace',
     make: C.elliptic,
     tex: row(sup(i('y'), n(2)), eq, sup(i('x'), n(3)), plus, i('a'), i('x'), plus, i('b'), gap, i('a'), eq, P),
   },
   powers: {
     title: 'Easy one way',
-    fact: 'Put 211 numbers round a clock and join n to 2 times itself n times. On a much bigger clock nobody knows a quick way to run it backwards, and secrets online depend on that.',
-    p: 2, lo: 2, hi: 30, step: 1, life: 'trace', slow: 0.35,
+    fact: 'Two strangers can use this to agree on a secret out loud, with everyone listening. A British spy agency worked that out in 1974 and kept it quiet until 1997.',
+    p: 2, lo: 2, hi: 30, step: 1, slide: true, life: 'trace', slow: 0.35,
     make: (g) => C.powers(g),
     tex: row(i('n'), to, sup(P, i('n')), mod(211)),
   },
   times: {
     title: 'The heart in the times table',
-    fact: 'Put 240 numbers round a clock and join each one to its double. Nobody drew the heart. Times three gives it two lobes, times four gives it three.',
+    fact: 'Join every number on a clock to its double and a heart turns up. Push it to 3 and you get the bright curve that sunlight draws inside a mug of coffee.',
+    wash: [0, 0.7, 1.7],
     p: 2, lo: 2, hi: 9, show: (v) => String(+v.toFixed(1)), life: 'trace', slow: 0.35,
     make: C.times,
     tex: row(i('n'), to, P, i('n'), mod(240)),
@@ -72,21 +75,22 @@ export const EQUATIONS = {
   seeds: {
     title: 'The golden angle',
     fact: 'Turn this far between one seed and the next, and no two ever line up. Sunflowers do it. Move the angle by a tenth of a degree and gaps open.',
-    p: 137.508, lo: 136.6, hi: 138.4, show: (v) => `${v.toFixed(2)}°`, life: 'hop',
+    p: 137.508, lo: 137.1, hi: 137.9, show: (v) => `${v.toFixed(2)}°`, life: 'hop',
     make: C.seeds,
     tex: row(i('θ'), eq, i('n'), o('×'), P, gap, i('r'), eq, root(i('n'))),
   },
   ramp: {
     title: 'The on-ramp',
-    fact: 'It bends a little more with every metre, at a steady rate. Motorway ramps are laid out like this so you can turn the wheel smoothly.',
+    fact: 'The first looping roller coasters were perfect circles, and they hurt people’s necks. Loops today borrow this curve, which tightens bit by bit. So do motorway ramps.',
     p: 2, lo: 1, hi: 3, show: signed(2), life: 'trace',
     make: C.ramp,
     tex: row(i('z'), o('('), i('t'), o(')'), eq, `<msubsup><mo largeop="true">∫</mo>${n(0)}${i('t')}</msubsup>`, sup(i('e'), row(i('i'), sup(i('s'), P))), '<mspace width="0.2em"></mspace>', i('d'), i('s')),
   },
   roots: {
     title: 'The spiral of Theodorus',
-    fact: 'Each triangle is built on the long side of the last one, so there’s always room for one more. This one’s still going up.',
-    p: 11, lo: 1, hi: 60, step: 1, open: true,
+    fact: 'Each triangle is built on the long side of the last one. Plato wrote about the man who tried this. He stopped at 17, which is where the next triangle would land on the first.',
+    wash: [0, 0, 1.1],
+    p: 11, lo: 1, hi: 60, step: 1,
     make: C.roots,
     tex: row(sub(i('h'), i('n')), eq, root(row(i('n'), plus, n(1))), gap, i('n'), eq, n(1), o('…'), P),
   },
@@ -94,7 +98,8 @@ export const EQUATIONS = {
   /* chaos */
   lorenz: {
     title: 'The butterfly effect',
-    fact: 'Three lines meant as a toy model of the weather. Start a hair to one side and you end up somewhere else entirely.',
+    fact: 'In 1961 Edward Lorenz typed 0.506 into a weather simulation instead of 0.506127, and got completely different weather. These three lines came out of working out why.',
+    wash: [-0.9, -0.2, 1.8],
     p: 28, lo: 14, hi: 60, show: signed(1), life: 'trace',
     make: C.lorenz,
     tex: lines(
@@ -105,9 +110,10 @@ export const EQUATIONS = {
   },
   clifford: {
     title: 'Two lines of arithmetic',
-    fact: 'Take a point, work out the next one, and do it 14,000 times. That’s all this is.',
+    fact: 'There’s no known shortcut here. To find out where dot 14,000 lands you have to work out the 13,999 before it. Your browser just did.',
+    wash: [-0.6, -0.7, 1.8],
     p: -1.4, lo: -1.9, hi: -1.05, show: signed(2), life: 'hop',
-    make: (a) => C.clifford(a),
+    make: C.clifford,
     tex: lines(
       row(i('x'), to, fn('sin', row(P, i('y'))), plus, fn('cos', row(P, i('x')))),
       row(i('y'), to, fn('sin', row(n(1.6), i('x'))), plus, n(0.7), fn('cos', row(n(1.6), i('y'))))
@@ -115,8 +121,8 @@ export const EQUATIONS = {
   },
   thomas: {
     title: 'Three, chasing each other',
-    fact: 'x follows y, y follows z, and z follows x. The same line three times over, and none of them is in charge.',
-    p: 0.19, lo: 0.11, hi: 0.28, show: signed(3), life: 'trace',
+    fact: 'A biologist who studied how genes switch each other on and off came up with this. x follows y, y follows z, z follows x, and none of them is in charge.',
+    p: 0.19, lo: 0.145, hi: 0.23, show: signed(3), life: 'trace',
     make: C.thomas,
     tex: lines(
       row(d('x'), eq, fn('sin', i('y')), minus, P, i('x')),
@@ -126,9 +132,10 @@ export const EQUATIONS = {
   },
   mira: {
     title: 'Found at CERN',
-    fact: 'Two physicists there were working out how particles behave going round a ring, and this kind of thing kept turning up.',
+    fact: 'Two people at CERN were working out why particles in a ring wander off course. This kept turning up in the sums.',
+    wash: [-1, 0, 2],
     p: -0.496, lo: -0.8, hi: -0.2, show: signed(3), life: 'hop',
-    make: (a) => C.mira(a),
+    make: C.mira,
     tex: lines(
       row(i('x'), to, i('y'), plus, i('g'), o('('), i('x'), o(')'), gap, i('y'), to, i('g'), o('('), sub(i('x'), '<mtext>new</mtext>'), o(')'), minus, i('x')),
       row(i('g'), o('('), i('x'), o(')'), eq, i('a'), i('x'), plus, frac(row(n(2), o('('), n(1), minus, i('a'), o(')'), sup(i('x'), n(2))), row(n(1), plus, sup(i('x'), n(2)))), gap, i('a'), eq, P)
@@ -137,15 +144,15 @@ export const EQUATIONS = {
   icon: {
     title: 'Chaos with manners',
     fact: 'You can’t guess where the next dot lands. A few thousand dots later it has six matching sides anyway.',
-    p: -2.7, lo: -2.75, hi: -2.3, show: signed(2), life: 'hop',
-    make: (l) => C.icon(l, 6, 5, 1.5, 1, 0),
+    p: -2.7, lo: -2.75, hi: -2.45, show: signed(2), life: 'hop',
+    make: C.icon,
     tex: row(i('z'), to, o('('), P, plus, n(5), sup(row(o('|'), i('z'), o('|')), n(2)), plus, n(1.5), '<mi>Re</mi>', '<mspace width="0.17em"></mspace>', sup(i('z'), n(6)), o(')'), i('z'), plus, sup(`<mover accent="true">${i('z')}<mo>¯</mo></mover>`, n(5))),
   },
   hopalong: {
     title: 'Hopalong',
-    fact: 'It hops from spot to spot, and each spot only knows about the one before. The ring looks planned. It isn’t.',
+    fact: 'Found by accident, by somebody looking for something else. Scientific American printed it in 1986, for people with home computers, and called it wallpaper for the mind.',
     p: -11, lo: -20, hi: -4, show: signed(1), life: 'hop',
-    make: (a) => C.hopalong(a, 0.05, 0.5),
+    make: C.hopalong,
     tex: lines(
       row(i('x'), to, i('y'), minus, fn('sgn', i('x')), root(row(o('|'), n(0.05), i('x'), minus, n(0.5), o('|')))),
       row(i('y'), to, P, minus, i('x'))
@@ -153,9 +160,10 @@ export const EQUATIONS = {
   },
   dejong: {
     title: 'Folded over and over',
-    fact: 'Sines and cosines never go past 1, so the dots can’t escape. They fold back over themselves instead.',
+    fact: 'Sines and cosines never go past 1, so no dot ever gets out of a box four wide. They fold back over themselves instead.',
+    wash: [0.7, -0.7, 1.8],
     p: 1.4, lo: 0.9, hi: 1.9, show: signed(2), life: 'hop',
-    make: (a) => C.dejong(a),
+    make: C.dejong,
     tex: lines(
       row(i('x'), to, fn('sin', row(P, i('y'))), minus, fn('cos', row(n(2.3), i('x')))),
       row(i('y'), to, fn('sin', row(n(2.4), i('x'))), minus, fn('cos', row(n(2.1), i('y'))))
@@ -165,21 +173,21 @@ export const EQUATIONS = {
   /* circles on circles */
   mystery: {
     title: 'The mystery curve',
-    fact: 'Three circles riding on each other. Divide 1, 6 or −14 by five and you’re left with 1 every time, which is why it comes out five-sided.',
+    fact: 'For about 1,400 years, this is how people predicted the planets: circles riding on circles. The picture of the sky was wrong, and it worked anyway.',
     p: 0.33, lo: 0, hi: 0.9, show: signed(2), life: 'arms',
     arms: (a) => [[1, 1], [0.5, 6], [a, -14, 0.25]],
     tex: row(i('z'), eq, turn(''), plus, n(0.5), turn(n(6)), plus, P, i('i'), turn(row(minus, n(14)))),
   },
   eight: {
     title: 'Eights apart',
-    fact: 'Same idea with different numbers: 1, −7 and 17 are all eights apart, so this one gets eight points.',
+    fact: 'Brass machines used to add up turning circles like these to predict the tides. One of them worked out the tides for D-Day.',
     p: 0.6, lo: 0, hi: 1.2, show: signed(2), life: 'arms',
     arms: (a) => [[1, 1], [a, -7], [0.3, 17]],
     tex: row(i('z'), eq, turn(''), plus, P, turn(row(minus, n(7))), plus, n(0.3), turn(n(17))),
   },
   banknote: {
     title: 'The banknote line',
-    fact: 'Two circles and one unbroken line, with 37 petals because 11 and −26 are 37 apart. The fine pattern on banknotes is made this way.',
+    fact: 'Two circles and one unbroken line. Banknotes have patterns like this because they’re so hard to copy by hand, and Fabergé eggs have them under the enamel.',
     p: 0.42, lo: 0.05, hi: 0.9, show: signed(2), life: 'arms',
     arms: (a) => [[0.6, 11], [a, -26]], n: 5000,
     tex: row(i('z'), eq, n(0.6), turn(n(11)), plus, P, turn(row(minus, n(26)))),
@@ -195,31 +203,35 @@ export const EQUATIONS = {
   /* sand */
   sandLow: {
     title: 'Sand on a plate',
-    fact: 'Scatter sand on a metal plate and play it a note. The sand runs away from everything that shakes and stops where the plate is still.',
-    p: 5, lo: 1, hi: 12, step: 1, skip: 3, glide: true,
+    fact: 'Scatter sand on a metal plate, play it a note, and this appears. Napoleon saw it done and backed a prize for whoever could explain it. Sophie Germain won it.',
+    wash: [-0.9, -0.9, 2.5],
+    p: 5, lo: 1, hi: 12, step: 1, skip: 3,
     make: (m) => C.sand(3, m),
     tex: row(fn('cos', row(n(3), PI, i('x'))), fn('cos', row(P, PI, i('y'))), eq, fn('cos', row(P, PI, i('x'))), fn('cos', row(n(3), PI, i('y')))),
   },
   sandHigh: {
     title: 'A higher note',
-    fact: 'The same plate with a higher note. The higher it goes, the finer the pattern the sand settles into.',
-    p: 8, lo: 1, hi: 14, step: 1, skip: 5, glide: true,
+    fact: 'A higher note on the same plate. Violin makers still do this to a loose violin back, to see whether the wood is right.',
+    wash: [0, 0, 1.25],
+    p: 8, lo: 1, hi: 14, step: 1, skip: 5,
     make: (m) => C.sand(5, m),
     tex: row(fn('cos', row(n(5), PI, i('x'))), fn('cos', row(P, PI, i('y'))), eq, fn('cos', row(P, PI, i('x'))), fn('cos', row(n(5), PI, i('y')))),
   },
 
-  /* the same step, again */
+  /* the same step, again (fold and roots are spare: nothing uses them yet) */
   tree: {
     title: 'Keep branching',
-    fact: 'One rule: split in two, a bit shorter each time. Do it ten times and you have a tree, or a commit history.',
+    fact: 'One rule: split in two, a bit shorter each time. Leonardo da Vinci noticed that a real tree’s branches, added together at any height, are about as thick as its trunk.',
+    wash: [0, 1, 2],
     p: 26, lo: 4, hi: 90, show: (v) => `${v.toFixed(0)}°`,
     make: C.tree,
     tex: row(i('θ'), to, i('θ'), o('±'), P, gap, i('ℓ'), to, n(0.74), i('ℓ')),
   },
   fold: {
     title: 'Folded paper',
-    fact: 'Fold a strip of paper in half, always the same way, then open every crease to 90°. This is eight folds in. I haven’t stopped folding.',
-    p: 90, lo: 20, hi: 125, show: (v) => `${v.toFixed(0)}°`, open: true,
+    fact: 'Fold a strip of paper in half eight times, always the same way, then open every crease to 90°. It’s drawn between the chapters of Jurassic Park.',
+    wash: [-0.8, 0, 1.8],
+    p: 90, lo: 20, hi: 125, show: (v) => `${v.toFixed(0)}°`,
     make: (d) => C.fold(d, 8),
     tex: row(sub('<mtext>turn</mtext>', i('k')), eq, o('±'), P, gap, i('k'), eq, sup(n(2), i('j')), o('('), n(4), i('m'), o('±'), n(1), o(')')),
   },
@@ -243,9 +255,10 @@ for (const e of Object.values(EQUATIONS)) if (e.arms) e.make = (p) => C.circles(
 
 export const equationOf = (c) => EQUATIONS[c.curve] || fromDate(c.date);
 export const write = (e, v) => (e.step ? String(Math.round(v)) : e.show(v));
-/** The nearest value the number is allowed to take. */
-export const settle = (e, v) => {
+/** The nearest value the number is allowed to take. Whole steps hold on to `was` a little, so they don't flicker. */
+export const settle = (e, v, was = NaN) => {
   if (!e.step) return v;
+  if (Math.abs(v - was) < 0.65) return was;
   const r = Math.round(v);
   return r === e.skip ? r + 1 : r; // (two equal notes cancel out: no pattern at all)
 };

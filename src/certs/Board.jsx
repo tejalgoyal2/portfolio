@@ -1,22 +1,31 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { equationOf, settle, write } from './equations';
-import { between, fit, paint, shades } from './paint';
+import { dotSize, fit, mixWash, paint, paintDust, pair, sprinkle, washOf } from './paint';
 import { onLayout } from '../life/layout';
 import { afterPrint } from '../life/idle';
 import { prefs } from '../life/prefs';
-import { clamp, damp, smoothstep } from '../life/spring';
+import { Spring, clamp, damp, lerp, smoothstep } from '../life/spring';
 
 /**
- * The big drawing. It turns into whichever certificate is picked, one curve
- * becoming the other point by point, and its equation has one red number:
- * move across the drawing and the number changes and the curve is worked out
- * again, live. Leave and it settles back to the certificate's own value.
+ * The big drawing. It turns into whichever certificate is picked: the old
+ * drawing goes to dust, the dust drifts into the shape of the new one, and the
+ * new line is drawn through it. Its equation has one red number. Move across
+ * the drawing and the number changes and the curve is worked out again, live;
+ * leave and it settles back to the certificate's own value. Left alone, the
+ * number swings out and back once by itself, so you can see that it can.
+ *
  * While you look, a second canvas on top shows how it's made: the circles that
  * carry the pen, or the hop from each dot to the next.
+ *
+ * Nothing here ever jumps. The number is on a spring and so is every speck of
+ * dust, so a change of mind halfway just bends the way they're already going.
  */
-const DRAW = 2.4;
-const TURN = 0.85;
+const DRAW = 2.4; // the first drawing, start to finish
+const TURN = 1.35; // one drawing into another
+const DUST = 9000; // specks to a line
+const EDGE = 0.86; // the number's gone as far as it goes a little before the edge
+const STILL = 0.06; // and doesn't move for the very middle
 
 export default function Board({ cert, eqRef }) {
   const base = useRef(null);
@@ -31,17 +40,20 @@ export default function Board({ cert, eqRef }) {
     const ink = getComputedStyle(cv).getPropertyValue('--ink') || '#222';
     const ghost = getComputedStyle(cv).getPropertyValue('--ink-soft') || '#555';
     let e = null; // the equation up now
-    let colours = null;
-    let now = null; // the points on the canvas
-    let goal = null; // where they're going
-    let old = null; // what they were
-    let t = 1; // how far the change has got
+    let now = null; // the curve on the canvas
+    let dust = null; // or what's on the canvas on the way to it
+    let wash = null; // its colours: now, where they came from, where they're going
+    let washWas = null;
+    let washTo = null;
+    let hueT = 1;
     let drawn = 0; // how much of the first drawing is done
+    const num = new Spring(0, 0.85, 1); // the red number, 0 to 1 of the way from lo to hi
     let p = 0;
-    let aim = 0;
-    let made = NaN; // the value `goal` was worked out for
+    let made = NaN; // the value the drawing was worked out for
     let touching = false;
+    let touched = false;
     let clock = 0;
+    let shown = 0; // how much of the overlay is showing
     let seen = false;
     let k = 1;
 
@@ -53,46 +65,103 @@ export default function Board({ cert, eqRef }) {
     const label = (v) => eqRef.current?.querySelectorAll('.live').forEach((el) => (el.textContent = write(e, v)));
     const clear = (x) => x.clearRect(0, 0, x.canvas.width, x.canvas.height);
     const width = () => (cv.clientWidth < 260 ? 0.7 : 0.95);
-    const full = (c, line, dot) => {
+    const full = () => {
       clear(g);
-      paint(g, c, colours, { k, width: width(), line, dot });
+      paint(g, now, wash, { k, width: width() });
+    };
+    const ease = (x) => x * x * (3 - 2 * x);
+    const home = () => (e.p - e.lo) / (e.hi - e.lo);
+
+    // the same strokes, sliding over
+    const slide = (next) => {
+      dust = { n: next.n, x: Float32Array.from(now.xy), v: new Float32Array(2 * next.n), to: next.xy, brk: next.brk, t: 0, long: 0.8, quick: true, goal: next, z: width() * k };
+    };
+    // let go of what's there and drift to `next`; quick for a nudge of the number, not a new drawing
+    const drift = (next, quick) => {
+      const from = dust?.brk ? sprinkle({ xy: dust.x, brk: dust.brk, n: dust.n }, DUST) : dust ? dust.x : now.dots ? now.xy : sprinkle(now, DUST);
+      const z = (c) => (c.dots ? dotSize(c.n, k, cv.width) : 1.5 * width() * k);
+      const d = pair(from, dust?.brk ? null : dust?.v, next.dots ? next.xy : sprinkle(next, DUST), !quick);
+      d.t = 0;
+      d.long = quick ? 0.8 : TURN;
+      d.quick = quick;
+      d.z0 = d.z = dust ? dust.z : z(now);
+      d.z1 = z(next);
+      // whichever line is showing is the one that fades
+      const line = dust?.brk ? [{ xy: dust.x, brk: dust.brk, n: dust.n }, 1] : dust ? (dust.nextA > dust.wasA ? [dust.next, dust.nextA] : [dust.was, dust.wasA]) : now.dots ? [null, 0] : [now, 1];
+      [d.was, d.wasA] = line;
+      d.next = next.dots ? null : next;
+      d.nextA = 0;
+      d.dotA = dust && !dust.brk ? dust.dotA : now.dots ? 0.8 : 0;
+      d.goal = next;
+      dust = d;
+    };
+    const float = (dt) => {
+      const d = dust;
+      d.t += dt;
+      const u = d.t / d.long;
+      const steps = Math.max(1, Math.ceil(dt / 0.012));
+      const s = dt / steps;
+      const soft = d.quick ? 1 : smoothstep(0, 0.3, u); // sets off gently
+      for (let i = 0; i < d.n; i++) {
+        // they don't all go at once
+        const w = d.quick ? 9 : (6 + 3.5 * ((i * 0.618034) % 1)) * lerp(0.35, 1, soft);
+        for (let q = 2 * i; q < 2 * i + 2; q++) {
+          for (let j = 0; j < steps; j++) {
+            d.v[q] += (w * w * (d.to[q] - d.x[q]) - 2 * w * d.v[q]) * s;
+            d.x[q] += d.v[q] * s;
+          }
+        }
+      }
+      d.z = lerp(d.z0, d.z1, smoothstep(0.1, 0.9, u));
+      d.wasA = Math.max(0, d.wasA - dt / 0.22);
+      d.nextA = d.next ? smoothstep(0.62, 0.95, u) : 0;
+      d.dotA = d.next && u > 0.75 ? Math.min(d.dotA, 0.8 * (1 - smoothstep(0.75, 1, u))) : Math.min(0.8, d.dotA + dt / 0.12);
+      if (u >= 1) {
+        now = d.goal;
+        dust = null;
+        full();
+      } else paintDust(g, d, wash, { k, width: width() });
     };
 
     const show = (cert) => {
+      const first = !e;
+      if (!first && drawn < 1) {
+        // still on the very first drawing: carry on from as much of it as there is
+        const n = Math.max(2, Math.floor(ease(drawn) * now.n));
+        now = { ...now, xy: now.xy.subarray(0, 2 * n), brk: now.brk.subarray(0, n), n };
+        if (clock > 0.15) drawn = 1;
+      }
       e = equationOf(cert);
-      colours = shades(cert.hue);
-      p = aim = made = e.p;
+      made = e.p;
+      p = e.p;
+      num.snap(home());
+      touched = touching = false;
       label(p);
-      const next = make(p);
-      clear(h);
       clock = 0;
-      if (prefs.reduced || !now) {
-        now = goal = next;
-        t = 1;
+      const next = make(p);
+      washWas = wash;
+      washTo = washOf(cert.hue, e.wash);
+      hueT = first || drawn < 1 || prefs.reduced ? 1 : 0;
+      if (hueT) wash = washTo;
+      if (first || drawn < 1 || prefs.reduced) {
+        now = next;
+        dust = null;
         if (prefs.reduced) {
           drawn = 1;
-          full(now);
-        }
+          full();
+        } else clear(g);
         return;
       }
-      if (drawn < 1) {
-        // still on the very first drawing: start this one instead
-        now = goal = next;
-        drawn = 0;
-        clear(g);
-        return;
-      }
-      old = now;
-      goal = next;
-      t = 0;
+      drift(next, false);
     };
 
     const size = () => {
       const changed = fit(cv);
       fit(top);
       k = cv.width / cv.clientWidth || 1;
-      if (changed && now && drawn >= 1) full(now);
-      else if (changed) drawn = prefs.reduced ? 1 : 0;
+      if (!changed || !now) return;
+      if (drawn >= 1) full();
+      else drawn = clock = 0;
     };
 
     // how it's made, over the top of it
@@ -108,16 +177,11 @@ export default function Board({ cert, eqRef }) {
     };
     const life = () => {
       clear(h);
+      if (shown < 0.02) return;
       h.strokeStyle = h.fillStyle = ink;
       h.lineWidth = 1.8 * k;
       h.lineJoin = h.lineCap = 'round';
-      if (e.open) {
-        const [x, y] = at(now, now.n - 1);
-        h.globalAlpha = 0.18;
-        blob(x, y, 6 + 6 * (0.5 + 0.5 * Math.sin(clock * 3)));
-        h.globalAlpha = 1;
-        blob(x, y, 3.6);
-      } else if (e.life === 'arms') {
+      if (e.life === 'arms') {
         const arms = e.arms(p);
         const S = top.width / 2;
         const u = (S - 4 * k) / peak(arms);
@@ -129,11 +193,11 @@ export default function Board({ cert, eqRef }) {
           const nx = x + r * u * Math.cos(f * a + ph * Math.PI * 2);
           const ny = y - r * u * Math.sin(f * a + ph * Math.PI * 2);
           h.strokeStyle = ghost;
-          h.globalAlpha = 0.35;
+          h.globalAlpha = 0.35 * shown;
           h.beginPath();
           h.arc(x, y, Math.abs(r * u), 0, 7);
           h.stroke();
-          h.globalAlpha = 0.9;
+          h.globalAlpha = 0.9 * shown;
           h.beginPath();
           h.moveTo(x, y);
           h.lineTo(nx, ny);
@@ -141,7 +205,7 @@ export default function Board({ cert, eqRef }) {
           x = nx;
           y = ny;
         }
-        h.globalAlpha = 1;
+        h.globalAlpha = shown;
         blob(x, y, 4.5);
       } else if (e.life === 'hop') {
         const f = clock * 2.2;
@@ -153,23 +217,25 @@ export default function Board({ cert, eqRef }) {
           const [ax, ay] = at(now, q % now.n);
           const [bx, by] = at(now, (q + 1) % now.n);
           const w = j ? 1 : u;
-          h.globalAlpha = (1 - j / 6) * 0.9;
+          h.globalAlpha = (1 - j / 6) * 0.9 * shown;
           h.beginPath();
           h.moveTo(ax, ay);
           h.lineTo(ax + (bx - ax) * w, ay + (by - ay) * w);
           h.stroke();
           if (!j) blob(ax + (bx - ax) * w, ay + (by - ay) * w, 4.5);
         }
-        h.globalAlpha = 1;
       } else if (e.life === 'trace') {
-        const i = Math.floor(clock * 110 * (e.slow || 1)) % now.n;
+        const c = now.path || now;
+        const i = Math.floor(clock * 110 * (e.slow || 1)) % c.n;
         let from = i;
-        while (from > 0 && i - from < 90 && !now.brk[from]) from--;
+        while (from > 0 && i - from < 90 && !c.brk[from]) from--;
+        h.globalAlpha = shown;
         h.beginPath();
-        for (let j = from; j <= i; j++) h[j === from ? 'moveTo' : 'lineTo'](...at(now, j));
+        for (let j = from; j <= i; j++) h[j === from ? 'moveTo' : 'lineTo'](...at(c, j));
         h.stroke();
-        blob(...at(now, i), 4.5);
+        blob(...at(c, i), 4.5);
       }
+      h.globalAlpha = 1;
     };
     // the furthest the pen gets from the middle, which is what the drawing is scaled by
     let peakFor = null;
@@ -199,62 +265,66 @@ export default function Board({ cert, eqRef }) {
         const was = drawn;
         clock += dt;
         drawn = clamp(clock / DRAW);
-        const ease = (x) => x * x * (3 - 2 * x);
-        paint(g, now, colours, { from: ease(was), to: ease(drawn), k, width: width() });
+        paint(g, now, wash, { from: ease(was), to: ease(drawn), k, width: width() });
         if (drawn === 1) clock = 0;
         return;
       }
-      if (t < 1) {
-        t = Math.min(1, t + dt / TURN);
-        now = t < 1 ? between(old, goal, t) : goal;
-        now.dots = goal.dots;
-        // between a line and dots, it's the dots that travel
-        let solid = 1;
-        if (old.dots && goal.dots) solid = 0;
-        else if (goal.dots) solid = 1 - smoothstep(0, 0.14, t);
-        else if (old.dots) solid = smoothstep(0.82, 1, t);
-        full(now, solid, 1 - solid);
-        return;
+      if (hueT < 1) {
+        hueT = Math.min(1, hueT + dt / TURN);
+        wash = hueT < 1 ? mixWash(washWas, washTo, ease(hueT)) : washTo;
       }
-      if (!prefs.reduced) clock += dt;
-      p = prefs.reduced ? aim : damp(p, aim, touching ? 9 : 5, dt);
-      if (Math.abs(p - aim) < 1e-4 * (e.hi - e.lo)) p = aim;
-      const v = settle(e, p);
+      const turning = dust && !dust.quick;
+      if (!prefs.reduced && !turning) clock += dt;
+
+      // one swing out and back, a moment after it's drawn
+      const u = clamp((clock - 1.6) / 7);
+      const swing = touched || e.step || prefs.reduced ? 0 : Math.sin(u * Math.PI * 2) * Math.sin(u * Math.PI) * 0.42;
+      if (!touched) num.target = home() + swing * (swing > 0 ? 1 - home() : home());
+      if (prefs.reduced) num.snap(num.target);
+      else num.step(dt);
+      if (num.settled) num.snap(num.target);
+      p = num.value === home() ? e.p : lerp(e.lo, e.hi, clamp(num.value));
+
+      // whole steps wait for the last one to land; anything else is worked out every frame
+      const v = dust ? made : settle(e, p, made);
+      let moved = false;
       if (v !== made) {
         made = v;
+        moved = true;
         label(v);
-        goal = make(v);
-        if (!e.glide || prefs.reduced) {
-          now = goal;
-          full(now);
+        const next = make(v);
+        if (e.step && !prefs.reduced) (e.slide ? slide : drift)(next, true);
+        else {
+          now = next;
+          full();
         }
       }
-      if (e.glide && now !== goal) {
-        // the same grains, walking over
-        let far = 0;
-        const c = { ...goal, xy: new Float32Array(now.xy) };
-        for (let i = 0; i < c.xy.length; i++) {
-          const d = goal.xy[i] - c.xy[i];
-          far = Math.max(far, Math.abs(d));
-          c.xy[i] += d * (1 - Math.exp(-7 * dt));
-        }
-        now = far < 0.002 ? goal : c;
-        full(now);
+      if (dust) float(dt);
+      if (prefs.reduced) return;
+      const quiet = !dust && (!moved || !now.dots);
+      shown = damp(shown, quiet ? 1 : 0, quiet ? 4 : 12, dt);
+      if (!dust) life();
+      else if (shown > 0.02) {
+        // the drawing under it is on the move: just let it go
+        top.style.opacity = shown;
       }
-      if (!prefs.reduced) life();
+      if (!dust) top.style.opacity = 1;
     };
 
     const move = (ev) => {
-      if (drawn < 1 || t < 1) return;
+      if (drawn < 1 || (dust && !dust.quick)) return;
       const r = top.getBoundingClientRect();
-      const x = clamp((ev.clientX - r.left) / r.width) * 2 - 1;
-      touching = true;
-      // the middle is the certificate's own number, the edges are as far as it goes
-      aim = x < 0 ? e.p + (e.p - e.lo) * x : e.p + (e.hi - e.p) * x;
+      const raw = clamp((ev.clientX - r.left) / r.width) * 2 - 1;
+      const far = clamp((Math.abs(raw) - STILL) / (EDGE - STILL));
+      touching = touched = true;
+      // the middle is the certificate's own number; it goes gently at first, then further
+      const go = 0.45 * far + 0.55 * far * far;
+      num.target = raw < 0 ? home() * (1 - go) : home() + (1 - home()) * go;
     };
     const leave = () => {
+      if (!touching) return;
       touching = false;
-      aim = e.p;
+      num.target = home();
     };
     top.addEventListener('pointermove', move);
     top.addEventListener('pointerdown', move);

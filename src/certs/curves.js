@@ -7,8 +7,6 @@
  *            { xy: [x0, y0, x1, y1, …], brk: 1 where a new stroke starts }
  *   p        the certificate's own value; lo and hi are how far a visitor can push it
  *   step     round the number to this (some only make sense in whole steps)
- *   dots     drawn as points rather than a line
- *   glide    the same points travel to their new places when the number changes
  */
 const TAU = Math.PI * 2;
 const { sin, cos, exp, sqrt, abs, sign, hypot, floor } = Math;
@@ -198,58 +196,92 @@ export function elliptic(a) {
 }
 
 /* ── strange attractors ───────────────────────────────────────────────── */
-function flow(f, start, dt, n, skip, shadow) {
-  const s = sheet();
-  let v = start;
+// Many short runs, not one long one: the picture's the same, but a long run forgets where it
+// began, so nudging the number would redraw it all somewhere else. They set off from points
+// along one long run at the equation's own number, `home`. `path` is one longer run, to follow.
+function flow(f, home, start, dt, skip, shadow) {
+  const RUNS = 36;
+  const LONG = 150;
   const add = (a, b, h) => [a[0] + b[0] * h, a[1] + b[1] * h, a[2] + b[2] * h];
-  for (let i = 0; i < n + skip; i++) {
-    const a = f(v);
-    const b = f(add(v, a, dt / 2));
-    const c = f(add(v, b, dt / 2));
-    const d = f(add(v, c, dt));
-    v = [0, 1, 2].map((j) => v[j] + (dt / 6) * (a[j] + 2 * b[j] + 2 * c[j] + d[j]));
-    if (i >= skip) s[i > skip ? 'to' : 'move'](...shadow(v));
-  }
-  return s.done('box');
+  const step = (p, v) => {
+    const a = f(p, v);
+    const b = f(p, add(v, a, dt / 2));
+    const c = f(p, add(v, b, dt / 2));
+    const d = f(p, add(v, c, dt));
+    return [0, 1, 2].map((j) => v[j] + (dt / 6) * (a[j] + 2 * b[j] + 2 * c[j] + d[j]));
+  };
+  let from = null;
+  return (p) => {
+    if (!from) {
+      from = [];
+      let v = start;
+      for (let i = 0; i < 400 + RUNS * LONG; i++) {
+        if (i >= 400 && (i - 400) % LONG === 0) from.push(v);
+        v = step(home, v);
+      }
+    }
+    const s = sheet();
+    const run = (v, long) => {
+      for (let i = 0; i < skip + long; i++) {
+        v = step(p, v);
+        if (i >= skip) s[i > skip ? 'to' : 'move'](...shadow(v));
+      }
+    };
+    for (const v of from) run(v, LONG + 1);
+    run(from[0], 2600);
+    const { xy, brk, n } = s.done('box');
+    const m = RUNS * (LONG + 1);
+    return { xy: xy.subarray(0, 2 * m), brk: brk.subarray(0, m), n: m, path: { xy: xy.subarray(2 * m), brk: brk.subarray(m), n: n - m } };
+  };
 }
 
-export const lorenz = (rho) =>
-  flow(([x, y, z]) => [10 * (y - x), x * (rho - z) - y, x * y - (8 / 3) * z], [1, 1, rho - 1], 0.009, 5200, 300, ([x, y, z]) => [x * 0.9 + y * 0.25, -z]);
+export const lorenz = flow((rho, [x, y, z]) => [10 * (y - x), x * (rho - z) - y, x * y - (8 / 3) * z], 28, [1, 1, 27], 0.009, 60, ([x, y, z]) => [x * 0.9 + y * 0.25, -z]);
+export const thomas = flow((b, [x, y, z]) => [sin(y) - b * x, sin(z) - b * y, sin(x) - b * z], 0.19, [1.1, 0, -0.4], 0.09, 60, ([x, y, z]) => [(x - y) / sqrt(2), (x + y - 2 * z) / sqrt(6)]);
 
-export const thomas = (b) =>
-  flow(([x, y, z]) => [sin(y) - b * x, sin(z) - b * y, sin(x) - b * z], [1.1, 0, -0.4], 0.09, 5200, 600, ([x, y, z]) => [(x - y) / sqrt(2), (x + y - 2 * z) / sqrt(6)]);
-
-function orbit(f, start, n, skip = 60, how = 'box') {
-  const s = sheet(true);
-  let [x, y] = start;
-  for (let i = 0; i < n + skip; i++) {
-    [x, y] = f(x, y);
-    if (!(abs(x) < 1e4 && abs(y) < 1e4)) break;
-    if (i >= skip) s.to(x, y);
-  }
-  return s.done(how);
-}
+/**
+ * A cloud of dots from one map, f(p). The dots are one long walk at the map's own
+ * number, `home`. At any other number, that same cloud is taken `hops` more steps
+ * by the new map. At home that changes nothing (the cloud maps onto itself), and
+ * away from it the cloud folds smoothly into its next shape, every dot keeping its
+ * place. Walking it afresh each time would scatter all of them on every nudge.
+ */
 const DOTS = 14000;
-export const clifford = (a, b = 1.6, c = 1, d = 0.7) => orbit((x, y) => [sin(a * y) + c * cos(a * x), sin(b * x) + d * cos(b * y)], [0.1, 0.1], DOTS);
-export const dejong = (a, b = -2.3, c = 2.4, d = -2.1) => orbit((x, y) => [sin(a * y) - cos(b * x), sin(c * x) - cos(d * y)], [0.1, 0.1], DOTS);
-export const mira = (a, b = 1) => {
-  const g = (x) => a * x + (2 * (1 - a) * x * x) / (1 + x * x);
-  return orbit((x, y) => {
-    const nx = b * y + g(x);
-    return [nx, -x + g(nx)];
-  }, [0.1, 0.1], DOTS);
-};
-export const hopalong = (a, b = 1, c = 0) => orbit((x, y) => [y - sign(x) * sqrt(abs(b * x - c)), a - x], [0, 0], DOTS);
-export const icon = (l, n = 5, al = 5, be = -1.9, ga = 1, om = 0.188) =>
-  orbit((x, y) => {
-    // conj(z)^(n-1) and Re(z^n)
-    let zr = 1;
-    let zi = 0;
-    for (let i = 0; i < n - 1; i++) [zr, zi] = [zr * x - zi * y, zr * y + zi * x];
-    const re = zr * x - zi * y;
-    const p = l + al * (x * x + y * y) + be * re;
-    return [p * x - om * y + ga * zr, p * y + om * x - ga * zi];
-  }, [0.01, 0.003], DOTS, 200, 'origin');
+function cloud(f, home, start, { hops = 7, skip = 60, how = 'box' } = {}) {
+  let walk = null;
+  return (p) => {
+    if (!walk) {
+      walk = [];
+      let at = start;
+      for (let i = 0; i < DOTS + skip; i++) {
+        at = f(home, at[0], at[1]);
+        if (i >= skip) walk.push(at);
+      }
+    }
+    const s = sheet(true);
+    for (const dot of walk) {
+      let at = dot;
+      if (p !== home) for (let i = 0; i < hops; i++) at = f(p, at[0], at[1]);
+      s.to(at[0], at[1]);
+    }
+    return s.done(how);
+  };
+}
+export const clifford = cloud((a, x, y) => [sin(a * y) + cos(a * x), sin(1.6 * x) + 0.7 * cos(1.6 * y)], -1.4, [0.1, 0.1]);
+export const dejong = cloud((a, x, y) => [sin(a * y) - cos(2.3 * x), sin(2.4 * x) - cos(2.1 * y)], 1.4, [0.1, 0.1]);
+export const mira = cloud((a, x, y) => {
+  const g = (v) => a * v + (2 * (1 - a) * v * v) / (1 + v * v);
+  const nx = y + g(x);
+  return [nx, g(nx) - x];
+}, -0.496, [0.1, 0.1]);
+export const hopalong = cloud((a, x, y) => [y - sign(x) * sqrt(abs(0.05 * x - 0.5)), a - x], -11, [0, 0]);
+export const icon = cloud((l, x, y) => {
+  // conj(z)^5 and Re(z^6)
+  let zr = 1;
+  let zi = 0;
+  for (let i = 0; i < 5; i++) [zr, zi] = [zr * x - zi * y, zr * y + zi * x];
+  const m = l + 5 * (x * x + y * y) + 1.5 * (zr * x - zi * y);
+  return [m * x + zr, m * y - zi];
+}, -2.7, [0.01, 0.003], { skip: 200, how: 'origin' });
 
 /* ── circles on circles ───────────────────────────────────────────────── */
 // arms: [how big, how many turns, where it starts (in turns)]

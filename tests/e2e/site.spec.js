@@ -479,14 +479,26 @@ test('reduced motion: everything readable, nothing hidden, tiles swap at once', 
   await ctx.close();
 });
 
-test('certificates: pointing at one brings up its equation, and the red number follows the cursor', async ({ page }) => {
+const cert = (page, name) => page.locator('.cert', { hasText: name });
+const upNow = (page) => page.locator('.cert-card:not(.is-going)');
+
+test('certificates: resting on a pattern brings up its equation, passing over it doesn’t, and the red number follows the cursor', async ({ page }) => {
   const errors = await open(page);
-  await scrollTo(page, '.certs-body', -70);
+  await scrollTo(page, '.certs-body', -60);
   await expect(page.locator('.cert')).toHaveCount(CERTIFICATES.length);
-  const seeds = page.locator('.cert', { hasText: 'Falcon 101' });
-  await seeds.hover();
-  await expect(page.locator('.cert-card h3')).toHaveText('Falcon 101: Platform Essentials');
-  const live = page.locator('.cert-eq .live');
+  const title = upNow(page).locator('h3');
+  // straight across the row, without stopping
+  const a = await cert(page, 'Incident Response').locator('.cert-pattern').boundingBox();
+  const b = await cert(page, 'Falcon 100').locator('.cert-pattern').boundingBox();
+  await page.mouse.move(b.x + b.width, b.y + 40);
+  await page.mouse.move(a.x, a.y + 40, { steps: 12 });
+  await page.mouse.move(a.x - 200, a.y - 60);
+  await page.waitForTimeout(700);
+  await expect(title).toHaveText('Best Secure Build, BCI Invent hackathon');
+  // resting on one does it
+  await cert(page, 'Falcon 101').locator('.cert-pattern').hover();
+  await expect(title).toHaveText('Falcon 101: Platform Essentials');
+  const live = upNow(page).locator('.live');
   await expect(live).toHaveText('137.51°');
   // the first drawing, then the change into this one, have to finish before it answers
   const box = await page.locator('.board-top').boundingBox();
@@ -500,34 +512,69 @@ test('certificates: pointing at one brings up its equation, and the red number f
   expect(errors).toEqual([]);
 });
 
-test('certificates: a picture opens over the page, a public one links out, an unfinished one does neither', async ({ page }) => {
+test('certificates: clicking a pattern shows it at once; its name opens the certificate', async ({ page }) => {
   const errors = await open(page);
-  await scrollTo(page, '.certs-body', -70);
-  const award = page.locator('.cert', { hasText: 'Best Secure Build' });
+  await scrollTo(page, '.certs-body', -60);
+  await cert(page, 'Claude Code 101').locator('.cert-pattern').click();
+  await expect(upNow(page).locator('h3')).toHaveText('Claude Code 101', { timeout: 300 });
+  await expect(page.locator('.cert-window')).not.toBeVisible();
+  await expect(cert(page, 'Claude Code 101').locator('a.cert-name')).toHaveAttribute('href', /^https:\/\/academy\.claude\.com\/verify\//);
+  const award = cert(page, 'Best Secure Build');
   await expect(award).toContainText('Award');
-  await award.click();
+  await award.locator('.cert-name').click();
   const img = page.locator('.cert-window img');
   await expect(img).toBeVisible();
   await expect.poll(() => img.evaluate((el) => el.naturalWidth)).toBeGreaterThan(1000);
   await page.keyboard.press('Escape');
   await expect(page.locator('.cert-window')).not.toBeVisible();
-  await expect(page.locator('.cert', { hasText: 'Claude Code 101' })).toHaveAttribute('href', /^https:\/\/academy\.claude\.com\/verify\//);
-  await page.locator('.cert', { hasText: 'The actual exam' }).click();
-  await expect(page.locator('.cert-by')).toHaveText('CrowdStrike, in progress');
-  await expect(page.locator('.cert-window')).not.toBeVisible();
+  // one with nothing to open isn't dressed up as a link
+  await expect(cert(page, 'Power Platform').locator('.cert-name')).toHaveJSProperty('tagName', 'SPAN');
   expect(errors).toEqual([]);
 });
 
-test('certificates, on a phone: the first tap shows one, the second opens it', async ({ browser }) => {
+test('certificates: a row scrolls sideways by its arrows, a trackpad or a drag, and the page stays put', async ({ page }) => {
+  const errors = await open(page);
+  await scrollTo(page, '.certs-body', -60);
+  const row = page.locator('.cert-row', { hasText: 'Security' });
+  const list = row.locator('ul');
+  const x = () => list.evaluate((el) => el.scrollLeft);
+  const y = await page.evaluate(() => scrollY);
+  await expect(row.locator('.cert-row-nav')).toContainText('more');
+  await expect(row.getByLabel('Security: back')).toBeDisabled();
+  await row.getByLabel('Security: more').click();
+  await expect(row.locator('.cert-row-nav')).toContainText('that’s all');
+  await expect(row.getByLabel('Security: more')).toBeDisabled();
+  await row.getByLabel('Security: back').click();
+  await expect.poll(x).toBe(0);
+  const box = await list.boundingBox();
+  await page.mouse.move(box.x + 300, box.y + 40);
+  await page.mouse.wheel(60, 4);
+  await expect.poll(x).toBeGreaterThan(20);
+  await page.mouse.wheel(-200, 0);
+  await expect.poll(x).toBe(0);
+  // a drag moves it, and doesn't count as a click on whatever's under it
+  const before = await upNow(page).locator('h3').textContent();
+  await page.mouse.move(box.x + 400, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 340, box.y + 40, { steps: 5 });
+  await page.mouse.up();
+  expect(await x()).toBeGreaterThan(30);
+  await page.mouse.move(box.x + 300, box.y - 120);
+  await expect(upNow(page).locator('h3')).toHaveText(before);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - y)).toBeLessThan(8);
+  expect(errors).toEqual([]);
+});
+
+test('certificates, on a phone: a tap on the pattern shows it, a tap on the name opens it', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
   const errors = await open(page);
-  await scrollTo(page, '.certs-groups', -340);
-  const c = page.locator('.cert', { hasText: 'AI Agent Security' });
-  await c.tap();
-  await expect(page.locator('.cert-card h3')).toContainText('Prompt Injection');
+  await scrollTo(page, '.certs-rows', -120);
+  const c = cert(page, 'AI Agent Security');
+  await c.locator('.cert-pattern').tap();
+  await expect(upNow(page).locator('h3')).toContainText('Prompt Injection');
   await expect(page.locator('.cert-window')).not.toBeVisible();
-  await c.tap();
+  await c.locator('.cert-name').tap();
   await expect(page.locator('.cert-window img')).toBeVisible();
   expect(errors).toEqual([]);
   await ctx.close();

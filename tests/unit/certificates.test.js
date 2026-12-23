@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CERTIFICATES, when } from '../../src/data/certificates.js';
+import { pair, sprinkle } from '../../src/certs/paint.js';
 import { EQUATIONS, equationOf, settle, write } from '../../src/certs/equations.js';
 
 const furthest = (c) => {
@@ -13,7 +14,7 @@ describe('certificates', () => {
   it('each has a name, an issuer and a date that reads properly', () => {
     for (const c of CERTIFICATES) {
       expect(c.name && c.short && c.issuer, c.name).toBeTruthy();
-      expect(when(c), c.name).toMatch(/^([A-Z][a-z]{2} 20\d\d|in progress)$/);
+      expect(when(c), c.name).toMatch(/^[A-Z][a-z]{2} 20\d\d$/);
     }
   });
 
@@ -40,7 +41,8 @@ describe('certificates', () => {
   });
 
   it('every equation shows its number, and draws something on the canvas wherever you push it', () => {
-    for (const c of CERTIFICATES) {
+    const spare = Object.keys(EQUATIONS).map((curve) => ({ name: curve, curve }));
+    for (const c of [...CERTIFICATES, ...spare]) {
       const e = equationOf(c);
       expect(e.tex, c.name).toContain('class="live"');
       expect(e.p >= e.lo && e.p <= e.hi, c.name).toBe(true);
@@ -53,5 +55,35 @@ describe('certificates', () => {
         expect(r > 0.3 && r < 1.25, `${c.name} at ${v}: reaches ${r}`).toBe(true);
       }
     }
+  });
+
+  it('nudging the number nudges the drawing: nothing leaps about', () => {
+    for (const c of CERTIFICATES) {
+      const e = equationOf(c);
+      if (e.step) continue; // whole steps slide or drift from one to the next instead
+      const nudge = (e.hi - e.lo) / 1000;
+      for (const at of [0.2, 0.45, 0.7]) {
+        const v = e.lo + (e.hi - e.lo) * at;
+        const [a, b] = [e.make(v), e.make(v + nudge)];
+        if (a.n !== b.n) continue; // (a curve that's cut at the edge can gain or lose a point there)
+        let sum = 0;
+        for (let i = 0; i < a.n; i++) sum += Math.hypot(a.xy[2 * i] - b.xy[2 * i], a.xy[2 * i + 1] - b.xy[2 * i + 1]);
+        expect(sum / a.n, `${c.name} at ${v}`).toBeLessThan(0.04);
+      }
+    }
+  });
+
+  it('every dot has somewhere to go, near where it was', () => {
+    const [a, b] = ['dive', 'lorenz'].map((k) => sprinkle(EQUATIONS[k].make(EQUATIONS[k].p), 3000));
+    const d = pair(a, null, b, true);
+    expect(d.n).toBe(3000);
+    let far = 0;
+    let far2 = 0;
+    for (let i = 0; i < d.n; i++) {
+      far += Math.hypot(d.x[2 * i] - d.to[2 * i], d.x[2 * i + 1] - d.to[2 * i + 1]);
+      far2 += Math.hypot(a[2 * i] - b[2 * i], a[2 * i + 1] - b[2 * i + 1]);
+    }
+    expect(far).toBeLessThan(far2 * 0.5);
+    expect(Array.from(d.to).sort().join()).toBe(Array.from(b).sort().join());
   });
 });

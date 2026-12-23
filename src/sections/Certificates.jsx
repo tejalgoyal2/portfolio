@@ -1,41 +1,78 @@
 import { useEffect, useRef, useState } from 'react';
 import KineticHeadline from '../press/KineticHeadline';
 import Board from '../certs/Board';
+import Row from '../certs/Row';
 import Thumb from '../certs/Thumb';
 import { equationOf, write } from '../certs/equations';
 import { CERTIFICATES, GROUPS, when } from '../data/certificates';
 import { prefs } from '../life/prefs';
 
 /**
- * Certificates and awards, each drawn by an equation of its own. Subjects sit
- * together, and a subject gets one kind of maths. Point at one (or tab to it,
- * or tap it) and the big drawing turns into it, with its equation; click it and
- * the certificate itself opens: the issuer's own page if there is one, a
- * picture of it over the page if not.
+ * Certificates and awards, each drawn by an equation of its own. Each subject
+ * is a row that scrolls sideways, so the section stays about a screen tall
+ * however many there are. Rest on a pattern (or click it, or tab to it) and the
+ * big drawing turns into it, with its equation. Its name opens the certificate:
+ * the issuer's own page if there is one, a picture of it over the page if not.
  */
+const HOLD = 420; // how long to rest on one before it counts (certificates.css fills a line for as long)
 const src = (c) => `/certificates/${c.image}.webp`;
 
-function Equation({ cert, holder }) {
+function Card({ cert, holder, going, onOpen }) {
   const e = equationOf(cert);
   // the red number is written by the board as it changes; this is where it starts
   const html = e.tex.replaceAll('<mn class="live"></mn>', `<mn class="live">${write(e, e.p)}</mn>`);
   return (
-    <div
-      ref={holder}
-      className="cert-eq"
-      dangerouslySetInnerHTML={{ __html: `<math display="block" xmlns="http://www.w3.org/1998/Math/MathML">${html}</math>` }}
-    />
+    <div className={`cert-card${going ? ' is-going' : ''}`} aria-hidden={going || undefined} inert={going}>
+      <h3>{cert.name}</h3>
+      <p className="cert-by">
+        {cert.award && <b>Award</b>}
+        {cert.issuer}, {when(cert)}
+        {cert.url && (
+          <a href={cert.url} target="_blank" rel="noopener noreferrer">
+            See the certificate <span aria-hidden="true">↗</span>
+          </a>
+        )}
+        {cert.image && (
+          <button type="button" onClick={() => onOpen(cert)} aria-haspopup="dialog">
+            See the certificate
+          </button>
+        )}
+      </p>
+      <div
+        ref={holder}
+        className="cert-eq"
+        dangerouslySetInnerHTML={{ __html: `<math display="block" xmlns="http://www.w3.org/1998/Math/MathML">${html}</math>` }}
+      />
+      <p className="cert-fact">
+        <strong>{e.title}.</strong> {e.fact}
+      </p>
+    </div>
   );
 }
 
+function Name({ cert, onOpen }) {
+  if (cert.url)
+    return (
+      <a className="cert-name" href={cert.url} target="_blank" rel="noopener noreferrer">
+        {cert.short}
+      </a>
+    );
+  if (cert.image)
+    return (
+      <button type="button" className="cert-name" onClick={() => onOpen(cert)} aria-haspopup="dialog">
+        {cert.short}
+      </button>
+    );
+  return <span className="cert-name">{cert.short}</span>;
+}
+
 export default function Certificates() {
-  const [on, setOn] = useState(CERTIFICATES[0]);
+  const [[on, was], setBoth] = useState([CERTIFICATES[0], null]); // the one up, and the one fading out
+  const [held, setHeld] = useState(null); // the one the cursor's resting on
   const [open, setOpen] = useState(null); // the one whose picture is up
   const eqRef = useRef(null);
   const dialog = useRef(null);
   const wait = useRef(0);
-  const finger = useRef(false);
-  const e = equationOf(on);
 
   useEffect(() => () => clearTimeout(wait.current), []);
   useEffect(() => {
@@ -45,96 +82,67 @@ export default function Certificates() {
     return () => window.__lenis?.start();
   }, [open]);
 
-  // passing over one on the way to somewhere else doesn't count as pointing at it
-  const point = (c) => {
+  const drop = () => {
     clearTimeout(wait.current);
-    wait.current = setTimeout(() => setOn(c), 90);
+    setHeld(null);
   };
-  const pick = (ev, c) => {
-    clearTimeout(wait.current);
-    // the first tap shows it, the second opens it
-    if (finger.current && c !== on) {
-      ev.preventDefault();
-      setOn(c);
-      return;
-    }
-    setOn(c);
-    if (c.image) {
-      ev.preventDefault();
-      setOpen(c);
-    }
+  const pick = (c) => {
+    drop();
+    setBoth(([now, before]) => (c === now ? [now, before] : [c, now]));
+  };
+  // passing over one on the way to another doesn't count: rest on it
+  const rest = (c) => {
+    drop();
+    if (c === on) return;
+    setHeld(c);
+    wait.current = setTimeout(() => pick(c), HOLD);
   };
 
   return (
     <section className="certs" aria-label="Certificates and awards" data-ground="paper" data-section="certificates">
       <div className="press-container">
         <header className="certs-head" data-depart="lift">
-          <span className="kicker">Certificates and awards</span>
+          <span className="kicker">Courses I’ve finished, and an award</span>
           <KineticHeadline as="h2" font="impact" className="skills-headline">
-            Each one has an equation
+            Certificates, drawn by maths
           </KineticHeadline>
           <p className="certs-deck">
-            Every pattern here is drawn live from the maths beside it. Same subject, same kind of maths. Point at one to see how it works, click it to see the certificate.
+            Every certificate gets an equation of its own, and the equation draws the pattern. Rest on a pattern or click it to see it big. Click its name to see the certificate.
           </p>
         </header>
 
         <div className="certs-body" data-content data-mask>
           <div className="certs-stage">
             <Board cert={on} eqRef={eqRef} />
-            <div className="cert-card" key={on.name}>
-              <h3>{on.name}</h3>
-              <p className="cert-by">
-                {on.award && <b>Award</b>}
-                {on.issuer}, {when(on)}
-                {on.url && (
-                  <a href={on.url} target="_blank" rel="noopener noreferrer">
-                    See the certificate <span aria-hidden="true">↗</span>
-                  </a>
-                )}
-                {on.image && (
-                  <button type="button" onClick={() => setOpen(on)} aria-haspopup="dialog">
-                    See the certificate
-                  </button>
-                )}
-              </p>
-              <Equation cert={on} holder={eqRef} />
-              <p className="cert-fact">
-                <strong>{e.title}.</strong> {e.fact}
-              </p>
+            <div className="cert-cards">
+              {was && <Card key={was.name} cert={was} going />}
+              <Card key={on.name} cert={on} holder={eqRef} onOpen={setOpen} />
             </div>
           </div>
 
-          <div className="certs-groups">
+          <div className="certs-rows">
             {GROUPS.map((group) => (
-              <section key={group.key} className="cert-group">
-                <h3>
-                  {group.name} <span>{group.maths}</span>
-                </h3>
-                <ul>
-                  {CERTIFICATES.filter((c) => c.group === group.key).map((c, i) => {
-                    const Tag = c.url ? 'a' : 'button';
-                    const to = c.url ? { href: c.url, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button', 'aria-haspopup': c.image ? 'dialog' : undefined };
-                    return (
-                      <li key={c.name}>
-                        <Tag
-                          {...to}
-                          className={`cert${c === on ? ' is-on' : ''}`}
-                          onPointerDown={(ev) => (finger.current = ev.pointerType === 'touch')}
-                          onPointerEnter={(ev) => ev.pointerType === 'mouse' && point(c)}
-                          onPointerLeave={() => clearTimeout(wait.current)}
-                          onFocus={(ev) => ev.target.matches(':focus-visible') && setOn(c)}
-                          onClick={(ev) => pick(ev, c)}
-                        >
-                          <Thumb cert={c} nth={i} />
-                          <span className="cert-name">{c.short}</span>
-                          {c.award && <span className="cert-mark">Award</span>}
-                          {!c.date && <span className="cert-mark is-doing">In progress</span>}
-                        </Tag>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
+              <Row key={group.key} name={group.name} maths={group.maths}>
+                {CERTIFICATES.filter((c) => c.group === group.key).map((c, i) => (
+                  <li key={c.name} className={`cert${c === on ? ' is-on' : ''}${c === held ? ' is-held' : ''}`}>
+                    <button
+                      type="button"
+                      className="cert-pattern"
+                      aria-label={`Show the equation for ${c.short}`}
+                      aria-pressed={c === on}
+                      onPointerEnter={(ev) => ev.pointerType === 'mouse' && !ev.buttons && rest(c)}
+                      onPointerLeave={drop}
+                      onPointerDown={drop}
+                      onFocus={(ev) => ev.target.matches(':focus-visible') && pick(c)}
+                      onClick={() => pick(c)}
+                    >
+                      <Thumb cert={c} nth={i} />
+                    </button>
+                    <Name cert={c} onOpen={setOpen} />
+                    {c.award && <span className="cert-mark">Award</span>}
+                  </li>
+                ))}
+              </Row>
             ))}
           </div>
         </div>
