@@ -391,7 +391,7 @@ export default function Blog() {
       <header className="opdesk-header" data-depart="lift">
         <p className="opdesk-kicker">Writing</p>
         <KineticHeadline as="h2" font="impact" className="opdesk-title">
-          THE LONG VERSION
+          THE STORIES BEHIND THE WORK
         </KineticHeadline>
         {/* the dateline: how much there is, and how fresh */}
         <p className="opdesk-hint">

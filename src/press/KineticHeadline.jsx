@@ -12,7 +12,6 @@ import { looseType, sweep } from '../life/looseType';
  *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)   misregister: bool
  *   showLoose: once set, the letters lift once as if a cursor had passed (so people find they're loose);
  *     'zigzag' waits for the nameplate to finish inking, then runs it line by line, back and forth
- *   still: once set it stays set (the front page's, which has a loupe over it: src/press/Loupe)
  *   a line break in the text is a line break in the headline
  *   inview: play on an IntersectionObserver instead of a ScrollTrigger — use it
  *   on terminal/edge sections where ScrollTrigger's computed start can fail to
@@ -31,7 +30,6 @@ export default function KineticHeadline({
   intro = false,
   inview = false,
   showLoose = false,
-  still = false,
 }) {
   const rootRef = useRef(null);
   const text = String(children);
@@ -72,7 +70,6 @@ export default function KineticHeadline({
       // the type has set — now it can come loose
       tl.eventCallback('onComplete', () => {
         loosen?.();
-        if (still) return;
         loosen = looseType(root);
         // and, where asked, show it once: the letters lift as if a cursor had passed
         if (showLoose === 'zigzag') {
@@ -135,7 +132,7 @@ export default function KineticHeadline({
       loosen?.();
       ctx.revert();
     };
-  }, [text, misregister, spread, intro, inview, showLoose, still]);
+  }, [text, misregister, spread, intro, inview, showLoose]);
 
   return (
     <Tag ref={rootRef} className={`kinetic kinetic--${font} ${className}`} aria-label={text.replace('\n', ' ')}>

@@ -245,13 +245,13 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 }
 .mast-copy { min-width: 0; }
 .mast-headline {
-  font-size: clamp(2.6rem, 6.4vw, 6.6rem);
-  line-height: 0.92;
+  font-size: clamp(3.3rem, 7.3vw, 7rem);
+  line-height: 0.95;
   letter-spacing: 0.005em;
   text-transform: uppercase;
 }
 .mast-deck {
-  margin-top: 0.9rem;
+  margin-top: clamp(1.1rem, 2vw, 1.7rem);
   max-width: 52ch;
   font-family: var(--font-read);
   font-size: clamp(1.05rem, 1.5vw, 1.3rem);
@@ -374,7 +374,13 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   line-height: 1.2;
   color: var(--ink);
 }
-.about-studied { flex: 1 1 20rem; font-family: var(--font-read); font-size: 1.05rem; line-height: 1.4; color: var(--ink-soft); }
+.about-num-of {
+  font-family: var(--font-data);
+  font-weight: 500;
+  font-size: 0.86rem;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+}
 /* a link in running text: a quiet underline and a small arrow, nothing more */
 .about-link {
   color: var(--ink);
@@ -1182,13 +1188,6 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   color: var(--ink);
 }
 /* who it's for, said once over the list, in red pen */
-.cf-eli5 {
-  margin: 0;
-  font-family: var(--font-pen);
-  font-size: 1.15rem;
-  line-height: 1;
-  color: var(--red);
-}
 .edition {
   --ed-rule: color-mix(in oklch, var(--ink) 18%, transparent);
   list-style: none;
@@ -1235,7 +1234,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .ed-where--none { color: var(--ink-soft); font-weight: 400; }
 .ed-line {
   margin: 0.3rem 0 0;
-  max-width: 46ch;
+  max-width: 54ch;
   font-family: var(--font-read);
   font-size: 0.98rem;
   line-height: 1.45;

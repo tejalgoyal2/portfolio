@@ -33,7 +33,7 @@ export default function Skills() {
         <header className="skills-head" data-depart="lift">
           <span className="kicker">Skills</span>
           <KineticHeadline as="h2" font="impact" className="skills-headline">
-            What I fix it with
+            What I build with
           </KineticHeadline>
           <p className="skills-instruct" aria-hidden={said ? true : undefined}>
             {said ? (
@@ -41,7 +41,7 @@ export default function Skills() {
                 <b>{said}</b> {SKILL_USED[said]}
               </span>
             ) : (
-              'Everything here has done real work. Point at one and it’ll say what.'
+              'Point at any of them to see where I’ve used it.'
             )}
           </p>
         </header>

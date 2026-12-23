@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
+import { BLOG_POSTS } from '../data/blog';
 
 /**
  * The wire — a newsroom crawl under the nameplate. Mostly monospace dispatch
@@ -15,14 +16,14 @@ import { gsap } from 'gsap';
  * Pauses on hover (read it); holds dead still under reduced motion.
  */
 const WIRE = [
-  { t: 'CRIME — SERVER KILLED 592 TIMES, REMEMBERS EVERYTHING' },
-  { t: 'correction: the bug was mine', pen: true },
-  { t: 'TRANSIT — MAN OUT-GUESSES BUS COMPANY, MISSES BUS ANYWAY' },
-  { t: 'SCIENCE — HEART FOUND INSIDE TIMES TABLE' },
-  { t: 'SPORTS — CUBE SOLVED, CROWD GOES MILD' },
-  { t: 'F1 — WEEKENDS ARE SPOKEN FOR' },
-  { t: 'COURTS — SUDOKU AD STILL NOT FORGIVEN' },
-  { t: '1,000+ trees planted, none of them binary', pen: true },
+  { t: `NEW ON THE BLOG: ${BLOG_POSTS[0].title}` },
+  { t: 'scroll, and the cube solves itself', pen: true },
+  { t: 'DIME CAN READ YOUR RECEIPTS NOW' },
+  { t: 'VOID IS OUT FOR MAC, FREE AND OPEN SOURCE' },
+  { t: 'CHAINLOG: 592 CRASHES, NOTHING LOST' },
+  { t: 'click the paper', pen: true },
+  { t: 'WIKI: ONE NEW LESSON, EVERY DAY' },
+  { t: 'AI AGENTS WELCOME: THIS SITE ANSWERS AT /MCP' },
 ];
 
 function Run() {

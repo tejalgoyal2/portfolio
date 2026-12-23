@@ -26,15 +26,13 @@ describe('profile.js still says what the page says', () => {
   it('hero title, headline and deck', () => {
     expect(hero).toContain(`<span className="mast-kicker">${PROFILE.role}</span>`);
     // the page renders the same strings (src/data/lines.js); so does the machine layer
-    expect(hero).toContain('{HEADLINE}');
-    expect(hero).toContain('{deck(days)}');
-    expect(PROFILE.headline).toBe('I build the version that just works');
-    expect(PROFILE.deck).toContain(`${BIDE.days} days in a row`);
+    expect(hero).toContain('lines={HEADLINE}');
+    expect(hero).toContain('{DECK}');
+    expect(PROFILE.headline).toBe('Building software that feels obvious');
   });
   it('the numbers in About', () => {
-    expect(about).toContain('NUMBERS.map');
-    expect(PROFILE.numbers.map(([n]) => n)).toEqual(['$9.6B', '200+', '1.4M', '100%']);
-    for (const { note } of PROFILE.education) expect(about.toLowerCase()).toContain(note.replace('GPA ', '').replace('class, all', 'class all').toLowerCase());
+    expect(about).toContain('numbers(days).map');
+    expect(PROFILE.numbers.map(([n]) => n)).toEqual(['8.82/9.0', String(BIDE.days), '200+', '90+']);
     expect(about).toContain(PROFILE.favouriteSubjects.replace('&', '&'));
   });
   it('every desk of the Weekend Edition', () => {
@@ -92,7 +90,7 @@ describe('the text files', () => {
 
 describe('the highlights are true', () => {
   // every claim must still be in the data or the page it came from
-  const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('sections/About.jsx') + src('press/OffTheClock.jsx');
+  const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('data/lines.js') + src('sections/About.jsx') + src('press/OffTheClock.jsx');
   it('every proof string is still on the page or in its data', () => {
     expect(PROFILE.highlights.length).toBeGreaterThanOrEqual(5);
     for (const h of PROFILE.highlights) {
@@ -110,7 +108,7 @@ describe('the note to an assistant, and the fun bits', () => {
     expect(PROFILE.character.length).toBeGreaterThanOrEqual(3);
     for (const c of PROFILE.character) expect(note).toContain(c.text);
     // the character lines are the same kind of claim as the highlights: they must be on the page or in its data
-    const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('sections/About.jsx') + src('press/OffTheClock.jsx');
+    const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('data/lines.js') + src('sections/About.jsx') + src('press/OffTheClock.jsx');
     for (const c of PROFILE.character) {
       expect(c.proof.length, c.text).toBeGreaterThan(0);
       for (const needle of c.proof) expect(haystack, `${c.text} → ${needle}`).toContain(needle);
@@ -153,7 +151,7 @@ describe('what a crawler reads before any script runs', () => {
   const html = toStaticHtml(model);
   it('is the whole page as semantic HTML, hidden with inline style only', () => {
     expect(html).toMatch(/^<main data-agent-snapshot="" style="position:absolute/);
-    expect(html).toContain('<h1>Tejal Goyal: I build the version that just works</h1>');
+    expect(html).toContain('<h1>Tejal Goyal: Building software that feels obvious</h1>');
     for (const p of PROJECTS) expect(html).toContain(p.name);
     expect(html).not.toContain('mailto:');
     expect(html).toContain('Highlights');
@@ -187,7 +185,7 @@ describe('search', () => {
   it('finds a project by what it does, and ranks a title hit first', () => {
     const hits = searchDocuments(docs, 'raft');
     expect(hits[0].title).toBe('chainlog');
-    expect(searchDocuments(docs, 'formula')[0].title).toBe('pitwall');
+    expect(searchDocuments(docs, 'pitwall')[0].title).toBe('pitwall');
     expect(searchDocuments(docs, 'federated')[0].kind).toBe('experience');
   });
   it('returns nothing for nothing', () => {

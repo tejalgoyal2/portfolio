@@ -57,7 +57,7 @@ export default function Contact() {
       <div className="contact-lead">
         <div className="contact-inner">
           <header className="contact-hd">
-            <p className="contact-kicker">Got a version that doesn&rsquo;t work yet?</p>
+            <p className="contact-kicker">What are you working on?</p>
             <KineticHeadline
               as="h2"
               font="impact"
@@ -69,7 +69,7 @@ export default function Contact() {
               LET&rsquo;S TALK
             </KineticHeadline>
             <p className="contact-sub" data-ink>
-              Hiring, building something, or just want to talk F1? All three work.
+              Whether it&rsquo;s a role, a project or half an idea, I&rsquo;d love to hear about it.
             </p>
           </header>
 

@@ -1,12 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
-import KineticHeadline from '../press/KineticHeadline';
-import Loupe from '../press/Loupe';
+import EngravedHeadline from '../press/EngravedHeadline';
 import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
-import { deck, DRAFT, HEADLINE } from '../data/lines';
-import { useBideDays } from '../life/bide';
-
+import { DECK, HEADLINE } from '../data/lines';
 
 /**
  * The opening — a clean editorial nameplate over a two-column lead: the story
@@ -18,7 +15,6 @@ import { useBideDays } from '../life/bide';
  */
 export default function Hero() {
   const rootRef = useRef(null);
-  const days = useBideDays();
 
   useEffect(() => {
     const root = rootRef.current;
@@ -94,12 +90,8 @@ export default function Hero() {
         {/* lead */}
         <div className="mast-lead">
           <div className="mast-copy">
-            <Loupe draft={DRAFT}>
-              <KineticHeadline as="h2" font="impact" misregister intro still className="mast-headline">
-                {HEADLINE}
-              </KineticHeadline>
-            </Loupe>
-            <p className="mast-deck">{deck(days)}</p>
+            <EngravedHeadline lines={HEADLINE} className="mast-headline" />
+            <p className="mast-deck">{DECK}</p>
           </div>
 
           {/* the cube's home on the front page — the stage draws into this box */}

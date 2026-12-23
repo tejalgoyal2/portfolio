@@ -288,41 +288,14 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
   .kh-char { opacity: 1; }
 }
 
-/* ── The loupe over the front page's headline (src/press/Loupe.jsx) ───────── */
-.loupe-wrap { position: relative; width: fit-content; max-width: 100%; margin-bottom: clamp(1.1rem, 2vw, 1.8rem); }
-.loupe {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 4;
-  width: clamp(9rem, 22vw, 22.5rem);
-  height: clamp(3.3rem, 8.2vw, 8.4rem);
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--red);
-  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper);
-  visibility: hidden;
-  pointer-events: none;
-  will-change: transform;
-}
-/* the rim again, over the type */
-.loupe::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px var(--paper); }
-.loupe-sheet {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  font-family: var(--font-impact);
-  font-size: clamp(2.6rem, 6.4vw, 6.6rem);
-  line-height: 0.92;
-  letter-spacing: 0.005em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: oklch(from var(--paper) l c h / 0.45);
-}
-.loupe-line { display: block; }
-.loupe-sheet b { font-weight: 400; color: var(--paper); }
-html.loupe-on .press-pen { opacity: 0; }
+/* ── The front page's engraved headline (src/life/engrave.js) ─────────────── */
+.engraved { position: relative; width: fit-content; max-width: 100%; font-family: var(--font-impact); font-weight: 400; color: var(--ink); cursor: default; }
+.eng-line { display: block; white-space: nowrap; }
+.eng-ink { position: absolute; pointer-events: none; visibility: hidden; max-width: none; }
+.engraved.is-waiting .eng-set { opacity: 0; }
+/* while the ink moves, the canvas is the headline */
+.engraved.is-engraving .eng-ink { visibility: visible; }
+.engraved.is-engraving .eng-set { color: transparent; }
 
 /* ── Interactive stamp ────────────────────────────────────────────────────── */
 button.press-stamp {
@@ -694,6 +667,29 @@ button.press-stamp {
 /* the cells at the end */
 .rh-cells { display: flex; align-items: stretch; margin-left: 0.6rem; }
 .rh-cells > * { position: relative; display: flex; align-items: center; border-left: 1px solid var(--rh-rule); }
+/* your cursor: a click changes it */
+.rh-pen-wrap { padding: 0 0.4rem; }
+.rh-pen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 32px;
+  padding: 0 0.5rem;
+  border-radius: 3px;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.25s var(--ease-set);
+}
+.rh-pen:hover { background: color-mix(in oklch, currentColor 10%, transparent); }
+.rh-pen:focus-visible { outline: 2px solid var(--red); outline-offset: 1px; }
+.rh-pen-icon { width: 19px; height: 19px; }
+.rh-pen-icon svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 1180px) { .rh-pen-word { display: none; } }
+@media (pointer: coarse) { .rh-pen-wrap { display: none !important; } }
+
 .rh-settings-btn {
   display: inline-flex;
   align-items: center;

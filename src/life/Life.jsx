@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gsap } from 'gsap';
 import { startPointer } from './pointer';
-import { startScroll, scroll } from './scroll';
-import { startGround, groundAt } from './ground';
+import { startScroll } from './scroll';
+import { startGround } from './ground';
 import { startPaperPress } from './paper';
 import { startIconDrift } from './iconDrift';
 import { prefs } from './prefs';

@@ -3,7 +3,7 @@ import { found } from './discover';
  * The visitor's pen: which pencil icon is their cursor. Only pointy ones, so
  * the point is where you click: each records where its tip is (in the icon's
  * 24-unit box) and how far to turn it so the tip points up and to the left,
- * like an arrow. Chosen in Page settings;
+ * like an arrow. Chosen from the running head or Page settings;
  * remembered on this device (a per-viewer convenience, so plain localStorage).
  * 'system' hands the job back to the OS cursor.
  */
@@ -50,6 +50,12 @@ export function setNib(name) {
   }
   subs.forEach((fn) => fn(current));
   return current;
+}
+
+/** The next pen along (the system cursor is only chosen from settings). */
+export function nextNib() {
+  const i = NIBS.indexOf(current);
+  return setNib(NIBS[(i + 1) % NIBS.length].name);
 }
 
 export function onNib(fn) {

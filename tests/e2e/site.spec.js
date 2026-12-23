@@ -157,14 +157,14 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
   await scrollTo(page, '.about-grid');
   await page.waitForTimeout(1600); // the figures count up once
   const about = page.locator('.about');
-  await expect(about.locator('.about-standfirst')).toContainText('The part I like is what comes next');
+  await expect(about.locator('.about-standfirst')).toContainText('The best way I’ve found to find out');
   await expect(about.locator('.about-body')).toHaveCount(0);
   await expect(about.locator('a.about-link')).toHaveCount(5);
   const sudoku = about.locator('a.about-link').last();
   await expect(sudoku).toHaveAttribute('href', 'https://sudoku.tgoyal.me');
   await expect(sudoku).toHaveAttribute('target', '_blank');
   await expect(sudoku).toHaveCSS('text-decoration-line', 'underline');
-  await expect(about.locator('.about-num-fig')).toContainText(['$9.6B', '200+', '1.4M', '100%']);
+  await expect(about.locator('.about-num-fig')).toContainText(['8.82', '49', '200+', '90+']);
   await expect(about.locator('.about-pq, .about-dial, .about-margin')).toHaveCount(0);
   await expect(about.locator('.weekend-desk')).toHaveCount(4);
   await expect(about).not.toContainText(/2002|published paper|Victoria|winter on a security desk/);
@@ -382,26 +382,48 @@ test('also in this edition: the rest are one quiet line each, in two columns, ea
   await expect(page.locator('.ed-entry[data-name="claubi"] a.ed-row')).toHaveAttribute('href', 'https://github.com/tejalgoyal2/claubi');
 });
 
-test('the hero headline: a glass follows the cursor with the draft in it, passes by itself only once, and leaves the words alone', async ({ page }) => {
+test('the hero headline: opens into engraved lines under the cursor, then closes into the page’s own text', async ({ page }) => {
+  const errors = await open(page);
+  const h = page.locator('.mast-headline');
+  await expect(h).toHaveAttribute('aria-label', 'Building software that feels obvious');
+  await expect(h).not.toHaveClass(/is-engraving/, { timeout: 9000 }); // it has drawn itself in
+  // the share of the headline's box that's inked, as drawn on screen
+  const box = await h.boundingBox();
+  const inked = async () => {
+    const png = (await page.screenshot({ clip: box })).toString('base64');
+    return page.evaluate(async (b) => {
+      const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob());
+      const g = new OffscreenCanvas(im.width, im.height).getContext('2d');
+      g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, 0, im.width, im.height).data;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) n += d[i + 1] < 90;
+      return n / (d.length / 4);
+    }, png);
+  };
+  const solid = await inked();
+  for (let i = 0; i <= 24; i++) {
+    await page.mouse.move(box.x + (box.width * i) / 24, box.y + box.height * (0.5 + 0.3 * Math.sin(i / 3)));
+    await page.waitForTimeout(16);
+  }
+  await expect(h).toHaveClass(/is-engraving/);
+  const open_ = await inked();
+  expect(open_).toBeLessThan(solid * 0.85);
+  expect(open_).toBeGreaterThan(solid * 0.3); // still words
+  await page.mouse.move(700, 880);
+  await expect(h).not.toHaveClass(/is-engraving/, { timeout: 9000 });
+  expect(Math.abs((await inked()) - solid)).toBeLessThan(solid * 0.02);
+  expect(errors).toEqual([]);
+});
+
+test('the cursor button in the menu changes the cursor, and says nothing until it’s clicked', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'no cursor to change');
   await open(page);
-  const glass = page.locator('.loupe');
-  await expect(glass).toHaveCSS('visibility', 'visible', { timeout: 6000 }); // the pass by itself
-  await page.mouse.move(700, 860);
-  await expect(glass).toHaveCSS('visibility', 'hidden', { timeout: 9000 });
-  const h = await page.locator('.mast-headline').boundingBox();
-  await page.mouse.move(h.x + h.width * 0.25, h.y + h.height * 0.25, { steps: 6 });
-  await expect(glass).toHaveCSS('visibility', 'visible');
-  await page.waitForTimeout(700);
-  // the changed word is inside it, whole
-  const [g, w] = await page.evaluate(() => [...[document.querySelector('.loupe'), document.querySelector('.loupe-sheet b')].map((e) => e.getBoundingClientRect().toJSON())]);
-  expect(w.left).toBeGreaterThan(g.left);
-  expect(w.right).toBeLessThan(g.right);
-  await expect(page.locator('.mast-headline')).toHaveAttribute('aria-label', 'I build the version that just works');
-  await page.mouse.move(700, 860, { steps: 4 });
-  await expect(glass).toHaveCSS('visibility', 'hidden');
-  await page.reload();
-  await page.waitForTimeout(4500);
-  await expect(glass).toHaveCSS('visibility', 'hidden');
+  const b = page.locator('.rh-pen');
+  await expect(b).toHaveAccessibleName('Change the cursor (now: Pencil)');
+  await b.click();
+  await expect(b).toHaveAccessibleName('Change the cursor (now: Fountain pen)');
+  await expect(page.locator('[class*=bubble]')).toHaveCount(0);
 });
 
 test('nothing pops up on its own: no notes, no hints, no bubbles, all the way down', async ({ page }) => {
@@ -422,11 +444,12 @@ test('skills: pointing at one says what it was used for, in the line that was al
   await open(page);
   await scrollTo(page, '.skills', -60);
   await expect(page.locator('.skills.skills-await')).toHaveCount(0, { timeout: 9000 });
-  const before = await page.locator('.skill-index').boundingBox();
+  // where the grid sits on the page, wherever the page is scrolled to
+  const top = () => page.evaluate(() => document.querySelector('.skill-index').getBoundingClientRect().top - document.querySelector('.skills').getBoundingClientRect().top);
+  const before = await top();
   await page.locator('[data-skill="Kubernetes"]').hover();
   await expect(page.locator('.skills-instruct')).toContainText('16 workers');
-  const after = await page.locator('.skill-index').boundingBox();
-  expect(Math.abs(after.y - before.y)).toBeLessThan(1);
+  expect(Math.abs((await top()) - before)).toBeLessThan(1);
 });
 
 test('phone: things to find only lists what a phone can do', async ({ browser }) => {
@@ -459,7 +482,7 @@ test('contact: the resume sits where the stamp was and opens over the page', asy
 
 test('contact: the closing line is mine, and the colophon has no ©', async ({ page }) => {
   await open(page);
-  await expect(page.locator('.contact-sub')).toContainText('talk F1');
+  await expect(page.locator('.contact-sub')).toContainText('love to hear about it');
   await expect(page.locator('.contact-colophon')).toContainText('broken by me (and Claude)');
   await expect(page.locator('.contact-colophon')).not.toContainText('©');
 });

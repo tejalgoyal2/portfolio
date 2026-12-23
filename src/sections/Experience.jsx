@@ -167,7 +167,7 @@ export default function Experience() {
         <header className="led-head" data-depart="lift">
           <span className="kicker">Experience</span>
           <KineticHeadline as="h2" font="name" className="led-headline">
-            Where it had to work
+            Where it counted
           </KineticHeadline>
         </header>
 

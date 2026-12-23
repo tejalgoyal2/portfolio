@@ -59,7 +59,7 @@ export default function Projects() {
           <header className="cf-head" data-depart="lift">
             <span className="kicker">Projects</span>
             <KineticHeadline as="h2" font="impact" className="cf-headline">
-              {'Things I’ve built.\nSome broke.'}
+              {'What I’ve built,\nand why'}
             </KineticHeadline>
           </header>
         </div>
@@ -71,8 +71,7 @@ export default function Projects() {
         </div>
 
         <div className="cf-also">
-          <p className="cf-also-title">Also in this edition</p>
-          <p className="cf-eli5">smaller ones, odder ones</p>
+          <p className="cf-also-title">More projects</p>
         </div>
         <ul className="edition" data-arrive-items="paste">
           {REST.map((p) => (

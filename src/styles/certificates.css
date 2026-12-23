@@ -9,7 +9,7 @@
 }
 .certs-head { margin-bottom: clamp(1.75rem, 3vw, 2.75rem); }
 .certs-head .kicker { display: block; margin-bottom: 0.8rem; }
-.certs-deck { margin-top: 0.9rem; max-width: 54ch; font-family: var(--font-read); font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink-soft); }
+.certs-deck { margin-top: 0.9rem; font-family: var(--font-read); font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink-soft); }
 
 .certs-body { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
 
