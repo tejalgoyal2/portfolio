@@ -68,7 +68,7 @@ export default function Row({ name, maths, children }) {
     <section className="cert-row">
       <header>
         <h3>
-          {name} <span>{maths}</span>
+          {name} <span>({maths})</span>
         </h3>
         {more && (
           <div className="cert-row-nav">

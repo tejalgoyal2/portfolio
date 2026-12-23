@@ -159,6 +159,11 @@ html.np-handoff .mast-plate { visibility: hidden; }
   text-transform: uppercase;
   color: var(--ink);
 }
+/* on a phone the title stays on one line whatever word is up beside it, so the page never hops */
+@media (max-width: 600px) {
+  .mast-kicker:first-child { flex: none; letter-spacing: 0.12em; white-space: nowrap; }
+  .mast-kicker.mast-meta { min-width: 0; overflow-x: clip; }
+}
 /* the status line: a terminal thinking out loud */
 .thinking {
   display: inline-flex;

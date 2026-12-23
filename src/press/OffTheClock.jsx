@@ -5,7 +5,7 @@
  * them. Plain type, set with care; nothing to click.
  */
 const DESKS = [
-  { desk: 'Sports', lead: 'F1, every race weekend.', more: 'State-level badminton, once. Finished the TC10K, slowly.' },
+  { desk: 'Sports', lead: 'State-level badminton, once.', more: 'Finished the TC10K, slowly. The rest is F1.' },
   { desk: 'Puzzles', lead: 'Speedcubes. Hence the cube.', more: 'Card tricks, on request.' },
   { desk: 'Kitchen', lead: 'Bakes a serious banana bread.', more: 'Brownies if you ask nicely.' },
   { desk: 'Community', lead: '1,000+ trees in the ground.', more: 'From the NGO I co-founded with my brother.' },

@@ -22,10 +22,10 @@ describe('profile.js still says what the page says', () => {
   const off = flat(src('press/OffTheClock.jsx'));
   const contact = src('sections/Contact.jsx');
 
-  it('hero headline, deck and byline', () => {
+  it('hero title, headline and deck', () => {
+    expect(hero).toContain(`<span className="mast-kicker">${PROFILE.role}</span>`);
     expect(hero).toContain(PROFILE.headline);
-    expect(hero).toContain(flat(PROFILE.deck).replace('I’m Tejal — ', 'I’m Tejal — '));
-    expect(hero).toContain(PROFILE.byline);
+    expect(hero).toContain(flat(PROFILE.deck));
   });
   it('the numbers in About', () => {
     expect(about).toContain('8.82');

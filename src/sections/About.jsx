@@ -68,19 +68,18 @@ export default function About() {
         <header className="about-head">
           <span className="kicker">Profile</span>
           <KineticHeadline as="h2" font="name" className="about-headline">
-            I build the version that just works
+            I like the hard part
           </KineticHeadline>
         </header>
 
         <div className="about-grid">
           <div className="about-col about-col--story">
             <p className="about-standfirst">
-              I&rsquo;m Tejal. I build <strong>software that feels obvious</strong>:{' '}
-              <strong>AI agents that talk to real systems</strong>, data pipelines that
-              hold up, and small things that are fun to use. Making something feel that
-              simple is usually the hard part, and <strong>the hard part is what I like</strong>: the problem that takes
-              three attempts and a walk around the block before it gives in. So my
-              weekends go to it too, on things nobody asked for (well, I did):{' '}
+              Making software feel simple is usually <strong>the hard part</strong>, and that&rsquo;s
+              the part I like: the problem that takes three attempts and a walk around the
+              block before it gives in. At work, that means <strong>apps and AI agents</strong> for
+              finance and operations teams. On weekends, it&rsquo;s{' '}
+              <strong>things nobody asked for</strong> (well, I did):{' '}
               <a className="about-link" href="https://pitwall.tgoyal.me" target="_blank" rel="noopener noreferrer">
                 pitwall<span className="about-link-arrow" aria-hidden="true">↗</span>
               </a>,{' '}

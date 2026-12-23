@@ -34,7 +34,7 @@ export default function Skills() {
             What I build with
           </KineticHeadline>
           <p className="skills-instruct" data-ink>
-            A working set — AI, data, and the web stack I ship on.
+            The tools I reach for first. Each one is hiding its icon.
           </p>
         </header>
 

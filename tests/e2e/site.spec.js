@@ -157,7 +157,7 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
   await scrollTo(page, '.about-grid');
   await page.waitForTimeout(1600); // the figures count up once
   const about = page.locator('.about');
-  await expect(about.locator('.about-standfirst')).toContainText('I’m Tejal');
+  await expect(about.locator('.about-standfirst')).toContainText('that’s the part I like');
   await expect(about.locator('.about-body')).toHaveCount(0);
   await expect(about.locator('a.about-link')).toHaveCount(5);
   const sudoku = about.locator('a.about-link').last();

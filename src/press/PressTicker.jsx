@@ -16,13 +16,14 @@ import { gsap } from 'gsap';
  */
 const WIRE = [
   { t: 'DEVELOPING — ENGINEER SHIPS SIDE PROJECT, STARTS ANOTHER BY LUNCH' },
-  { t: 'still reading the docs, probably', pen: true },
-  { t: 'FORECAST — 100% CHANCE OF REFACTORING' },
+  { t: 'correction: the bug was mine', pen: true },
+  { t: 'SCIENCE — HEART FOUND INSIDE TIMES TABLE' },
   { t: 'SPORTS — CUBE SOLVED, CROWD GOES MILD' },
   { t: 'the banana bread is ready, the code isn’t', pen: true },
   { t: 'F1 — WEEKENDS ARE SPOKEN FOR' },
+  { t: 'COURTS — SUDOKU AD STILL NOT FORGIVEN' },
   { t: 'CLASSIFIEDS — INTERESTING PROBLEMS WANTED' },
-  { t: 'correction: it was the cache. it’s always the cache', pen: true },
+  { t: '1,000+ trees planted, none of them binary', pen: true },
 ];
 
 function Run() {

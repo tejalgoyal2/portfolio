@@ -72,7 +72,7 @@ export default function Hero() {
         <div className="mast-band">
           <div className="mast-rule mast-rule--thick" aria-hidden="true" />
           <div className="mast-kickrow">
-            <span className="mast-kicker">Software Engineer</span>
+            <span className="mast-kicker">Software and AI Engineer</span>
             <span className="mast-kicker mast-meta">
               <Thinking />
             </span>
@@ -94,12 +94,12 @@ export default function Hero() {
             </KineticHeadline>
 
             <p className="mast-deck">
-              I&rsquo;m Tejal — a software engineer who turns new ideas into
-              products: AI agents, data pipelines, and things that are fun to
-              use. Right now I&rsquo;m teaching AI agents to talk to real systems.
+              I&rsquo;m Tejal. I build AI agents that use real systems, data
+              pipelines that hold up, and small apps for the fun of it. Right now
+              I&rsquo;m teaching agents to look things up in a database instead of guessing.
             </p>
             <div className="mast-byline-row">
-              <p className="mast-byline">Software · AI · Data</p>
+              <p className="mast-byline">Poke at things. The page answers back.</p>
             </div>
           </div>
 

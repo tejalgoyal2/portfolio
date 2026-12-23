@@ -104,7 +104,7 @@ export default function Certificates() {
         <header className="certs-head" data-depart="lift">
           <span className="kicker">Courses I’ve finished, and an award</span>
           <KineticHeadline as="h2" font="impact" className="skills-headline">
-            Certificates, drawn by maths
+            Certificates, drawn by math
           </KineticHeadline>
           <p className="certs-deck">
             Every certificate gets an equation of its own, and the equation draws the pattern. Rest on a pattern or click it to see it big. Click its name to see the certificate.
