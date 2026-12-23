@@ -1,6 +1,7 @@
 // The four lead stories on the Projects front page, in order (src/sections/Projects.jsx).
 // Everything else runs in "Also in this edition": a contents list, one line each, the way a
-// paper points you to its inside pages. Order here is the order there. Every project has an `eli5`: what it
+// paper points you to its inside pages. Order here is the order there, and the first four
+// after the leads are the ones that always show. Every project has an `eli5`: what it
 // is in one or two plain lines, the way you'd explain it to a ten-year-old.
 // `status` is the stamp: LIVE if you can use it now, otherwise one plain word
 // for what it is.
@@ -85,6 +86,14 @@ export const PROJECTS = [
     links: { live: "https://wiki.tgoyal.me", github: "https://github.com/tejalgoyal2/wiki" },
   },
   {
+    tier: 2, name: "semgrep-try", status: "CODE", color: "#fca5a5",
+    eli5: "Security scanners complain about everything at once, so people learn to ignore them. This one takes note of what’s already there and only blocks what’s new.",
+    desc: "One security stage for GitHub Actions and Azure DevOps: code, dependencies and secrets, with a gate that only blocks what’s new.",
+    long: "Switch a scanner on in one go and everything breaks on day one, so people learn to skip it. This one starts by reporting, remembers what was already there, and then blocks only new problems. Every accepted risk needs a name, a reason and an expiry date. Across six of my own repositories it raised 78 findings; I went through all of them and fixed 39. Nine more, two of them critical, showed up only when I scanned what the build really uses instead of what the project file says.",
+    tech: ["Semgrep", "Python", "GitHub Actions", "Azure DevOps"],
+    links: { github: "https://github.com/tejalgoyal2/semgrep-try" },
+  },
+  {
     tier: 2, name: "type", status: "LIVE", color: "#fda4af",
     why: "I got a new mechanical keyboard and wanted somewhere to just type. Notepad felt like a waste of a good keyboard, so I made a page where every letter lands like it has weight.",
     facts: [["6", "styles, a new one on F4"], ["0", "timers, scores or prompts"]],
@@ -94,14 +103,6 @@ export const PROJECTS = [
     long: "Everything is hand-rolled on canvas, with no animation libraries: the renderer, the physics, the springs. How hard you strike a key sets that letter’s weight on a variable-font axis, and each glyph settles on a closed-form underdamped spring. Every keystroke kicks the page, which hangs on a spring of its own. Six styles (Print, Clean, Ember, Tide, Frost and Gale) cycle on F4 and shed matter as your flow builds. There are streaks, secret words that switch styles mid-sentence, a 12-second seismograph and a lifetime odometer, and all of it stays in your browser.",
     tech: ["TypeScript", "Canvas API", "Vite", "Cloudflare Workers"],
     links: { live: "https://type.tgoyal.me", github: "https://github.com/tejalgoyal2/type" },
-  },
-  {
-    tier: 2, name: "semgrep-try", status: "CODE", color: "#fca5a5",
-    eli5: "Security scanners complain about everything at once, so people learn to ignore them. This one takes note of what’s already there and only blocks what’s new.",
-    desc: "One security stage for GitHub Actions and Azure DevOps: code, dependencies and secrets, with a gate that only blocks what’s new.",
-    long: "Switch a scanner on in one go and everything breaks on day one, so people learn to skip it. This one starts by reporting, remembers what was already there, and then blocks only new problems. Every accepted risk needs a name, a reason and an expiry date. Across six of my own repositories it raised 78 findings; I went through all of them and fixed 39. Nine more, two of them critical, showed up only when I scanned what the build really uses instead of what the project file says.",
-    tech: ["Semgrep", "Python", "GitHub Actions", "Azure DevOps"],
-    links: { github: "https://github.com/tejalgoyal2/semgrep-try" },
   },
   {
     tier: 1, name: "IAM Threat Mapper", status: "LIVE", color: "#8b8eff",

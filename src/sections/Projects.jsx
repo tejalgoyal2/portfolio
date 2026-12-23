@@ -24,7 +24,7 @@ import { primaryLink } from '../../lib/agent-content';
  */
 const STORIES = LEADS.map((n) => PROJECTS.find((p) => p.name === n)).filter(Boolean);
 const REST = PROJECTS.filter((p) => !LEADS.includes(p.name));
-const SHOWN = 6;
+const SHOWN = 4;
 const WHERE = (p) => (p.links?.live ? 'live' : p.links?.github ? 'code' : p.links?.youtube ? 'demo' : null);
 
 function Entry({ project, i }) {
@@ -88,7 +88,7 @@ export default function Projects() {
           <Bug />
           <header className="cf-head" data-depart="lift">
             <span className="kicker">Projects</span>
-            <KineticHeadline as="h2" font="impact" className="cf-headline" play="puzzled">
+            <KineticHeadline as="h2" font="impact" className="cf-headline" play="shrug">
               {'What I’ve built,\nand why'}
             </KineticHeadline>
           </header>
