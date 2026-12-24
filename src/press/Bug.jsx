@@ -12,7 +12,12 @@ import { found } from '../life/discover';
  * "Some broke." — so there's a bug loose in the empty paper beside the
  * Projects headline: one of the hand-drawn icons, wandering about on its own,
  * legs going, turning where it walks. It says nothing until you go after it:
- * then it scurries off, speed lines trailing, and gloats ("i'm fast af, baby"). Catch it with a click and it's
+ * then it scurries off, speed lines trailing, and gloats ("i'm fast af, baby"). It
+ * takes some catching, because it has three lives. Get close and it jinks out from
+ * under the cursor, and a click that misses startles it too, but running costs it
+ * breath: four or five jumps in a row and it has to stop and pant. The first hit
+ * it only plays dead: turn your back and it's off again. The second hurts, and it
+ * bolts, faster than before. The third time it's really
  * caught: it's gone, and a little headstone fades up where it was — R.I.P. — and its
  * soul floats up out of it, swaying, and fades. A while later another one wanders in
  * from the edge, because there's always another one.
@@ -22,10 +27,19 @@ import { found } from '../life/discover';
  * Reduced motion: it sits still (you can still squash it).
  */
 const SPEED = 34; // px/s, ambling
-const FLEE = 170; // px/s, running away
-const NEAR = 120;
+const FLEE = 230; // px/s, running away
+const NEAR = 130;
+const JINK = 74; // px: this close and it jumps
+const LEAP = 560; // px/s, for as long as a jink lasts
+const JINK_FOR = 0.2; // s
+const BREATH = 0.22; // what a jink costs, out of 1
+const PANT = 0.95; // s it needs to get it back
+const DEAD_FOR = 1.5; // s it can keep up playing dead
 const GLOAT = 'i’m fast af baby';
-const TAUNTS = ['too slow!', 'nope', 'zoom zoom', 'missed me!', 'nice try'];
+const TAUNTS = ['too slow!', 'nope', 'zoom zoom', 'nice try'];
+const PUFFED = ['huff… huff…', 'one sec…', 'ok ok, timeout'];
+const HURT = ['ow!', 'rude!', 'hey!!'];
+const ALIVE = ['psych!', 'just resting', 'you fell for it'];
 
 // its headstone, hand-drawn
 const STONE = `<svg viewBox="0 0 36 34" aria-hidden="true">
@@ -98,6 +112,14 @@ export default function Bug() {
       say?.classList.remove('is-on');
     };
 
+    let breath = 1; // how much running it has left in it
+    let jink = 0; // s left of a jump
+    let side = 1;
+    let pant = 0; // s until it's got its breath back
+    let down = 0; // s it goes on playing dead
+    let hits = 0; // three and it's over
+    let safe = 0; // s it can't be hit again (a double click is one hit)
+    const any = (list) => list[(Math.random() * list.length) | 0];
     const b = { x: 0, y: 0, th: 0, v: SPEED, t: 0 };
     const spawn = () => {
       // in from an edge, heading inwards
@@ -109,7 +131,10 @@ export default function Bug() {
       saidGloat = false;
       fled = 0;
       nextTaunt = 3;
-      bug.classList.remove('is-squashed');
+      breath = 1;
+      jink = pant = down = 0;
+      hits = safe = 0;
+      bug.classList.remove('is-squashed', 'is-down');
     };
     spawn();
     if (prefs.reduced) {
@@ -126,18 +151,46 @@ export default function Bug() {
       if (!on || document.hidden) return;
       const dt = Math.min(0.05, deltaMs / 1000);
       let fleeing = false;
-      if (alive && !prefs.reduced) {
+      safe = Math.max(0, safe - dt);
+      if (down > 0 && (down -= dt) <= 0) {
+        // got away with it
+        bug.classList.remove('is-down');
+        speak(any(ALIVE), 1.8);
+        breath = 1;
+        b.v = LEAP;
+      }
+      if (alive && !prefs.reduced && down <= 0) {
         b.t += dt;
         const px = pointer.x - left;
         const py = pointer.y - (docTop - scroll.y);
         const d = Math.hypot(px - b.x, py - b.y);
         let want = b.th + Math.sin(b.t * 0.9) * 0.9 * dt + (Math.random() - 0.5) * 1.6 * dt;
         let speed = SPEED;
-        if (pointer.active && d < NEAR) {
+        const close = pointer.active && d < NEAR;
+        pant = Math.max(0, pant - dt);
+        jink = Math.max(0, jink - dt);
+        if (pant > 0) speed = close ? SPEED * 1.6 : 0; // it can hardly walk
+        else if (close) {
           // scurry away from the cursor
           want = Math.atan2(b.y - py, b.x - px);
-          speed = FLEE;
+          speed = FLEE * (hits > 1 ? 1.25 : 1);
           fleeing = true;
+          if (jink <= 0 && d < JINK) {
+            if (breath < BREATH) {
+              pant = PANT;
+              speak(any(PUFFED), PANT);
+            } else {
+              // out from under it, sideways, to whichever side has the room
+              breath -= BREATH;
+              jink = JINK_FOR;
+              side = Math.cos(want + 1.35) * (W / 2 - b.x) + Math.sin(want + 1.35) * (H / 2 - b.y) > 0 ? 1 : -1;
+            }
+          }
+        } else breath = Math.min(1, breath + dt * 0.22);
+        if (pant > 0) breath = Math.min(1, breath + (dt / PANT) * 0.95);
+        if (jink > 0) {
+          want += side * 1.35;
+          speed = LEAP;
         }
         // keep to the zone: turn back towards the middle near the edges
         const m = 24;
@@ -145,10 +198,12 @@ export default function Bug() {
         let dTh = want - b.th;
         while (dTh > Math.PI) dTh -= Math.PI * 2;
         while (dTh < -Math.PI) dTh += Math.PI * 2;
-        b.th += dTh * Math.min(1, dt * (speed > SPEED ? 9 : 2.5));
-        b.v += (speed - b.v) * Math.min(1, dt * 4);
+        b.th += dTh * Math.min(1, dt * (jink > 0 ? 40 : speed > SPEED ? 9 : 2.5));
+        b.v += (speed - b.v) * Math.min(1, dt * (jink > 0 ? 30 : pant > 0 ? 12 : 5));
         b.x += Math.cos(b.th) * b.v * dt;
         b.y += Math.sin(b.th) * b.v * dt;
+        b.x = Math.max(-24, Math.min(W + 24, b.x));
+        b.y = Math.max(-24, Math.min(H + 24, b.y));
 
         // the dare once it's in; a gloat midway through the chase; the odd taunt after
         if (fleeing) {
@@ -164,9 +219,9 @@ export default function Bug() {
       }
       if (sayFor > 0 && (sayFor -= dt) <= 0) hush();
       // its legs going: a little waddle as it walks; speed lines when it runs
-      const waddle = alive && !prefs.reduced ? Math.sin(b.t * (b.v / 3)) * 7 : 0;
+      const waddle = !alive || prefs.reduced || down > 0 ? 0 : pant > 0 ? Math.sin(b.t * 16) * 2.5 : Math.sin(b.t * (b.v / 3)) * 7;
       bug.style.transform = `translate3d(${(b.x - 20).toFixed(1)}px,${(b.y - 20).toFixed(1)}px,0) rotate(${((b.th * 180) / Math.PI + 90 + waddle).toFixed(1)}deg)`;
-      const wantDash = alive && b.v > SPEED * 2.2 ? 1 : 0;
+      const wantDash = alive && down <= 0 && b.v > SPEED * 2.2 ? 1 : 0;
       dash += (wantDash - dash) * Math.min(1, dt * 10);
       bug.style.setProperty('--dash', dash.toFixed(2));
       if (sayFor > 0 && say) {
@@ -180,11 +235,43 @@ export default function Bug() {
     };
     gsap.ticker.add(tick);
 
+    // a click that lands beside it makes it jump, and that one's free
+    const startle = (e) => {
+      if (!on || !alive || prefs.reduced || down > 0 || pant > 0 || bug.contains(e.target)) return;
+      if (Math.hypot(e.clientX - left - b.x, e.clientY - (docTop - scroll.y) - b.y) > NEAR) return;
+      jink = JINK_FOR * 1.3;
+      side = Math.random() < 0.5 ? -1 : 1;
+    };
+    window.addEventListener('pointerdown', startle);
+
     let respawn = 0;
     const squash = (e) => {
       if (!alive) return;
       e.stopPropagation();
+      if (safe > 0) return;
+      hits += 1;
+      if (!prefs.reduced && hits < 3) {
+        hush();
+        b.v = 0;
+        jink = pant = 0;
+        if (hits === 1) {
+          // over it goes, legs in the air. It isn't dead
+          down = DEAD_FOR;
+          safe = 0.4;
+        } else {
+          down = 0;
+          safe = 0.7;
+          jink = 0.4;
+          breath = 1;
+          side = Math.random() < 0.5 ? -1 : 1;
+          speak(any(HURT), 1.2);
+        }
+        bug.classList.toggle('is-down', hits === 1);
+        return;
+      }
+      down = 0;
       alive = false;
+      bug.classList.remove('is-down');
       hush();
       bug.classList.add('is-squashed');
       found('bug');
@@ -237,6 +324,7 @@ export default function Bug() {
       cancelled = true;
       stopIcons();
       gsap.ticker.remove(tick);
+      window.removeEventListener('pointerdown', startle);
       io.disconnect();
       offLayout();
       clearTimeout(respawn);

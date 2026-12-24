@@ -61,7 +61,8 @@ export default function Contents() {
       offNib();
     };
   }, []);
-  const penSvg = icons?.[pen.tip ? pen.name : 'pencil'] || '';
+  // every stroke counted as 1 long, so they can all be drawn at the same rate
+  const penSvg = (icons?.[pen.tip ? pen.icon || pen.name : 'mouse-pointer'] || '').replace(/<(path|line|circle|rect|polyline|polygon|ellipse)\b/g, '<$1 pathLength="1"');
 
   // where each label sits along the rule
   const place = useCallback(() => {
@@ -287,8 +288,15 @@ export default function Contents() {
               onClick={() => nextNib()}
               aria-label={`Change the cursor (now: ${pen.label})`}
             >
-              <span className="rh-pen-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
-              <span className="rh-pen-word" aria-hidden="true">Cursor</span>
+              {/* the word; point at it and its letters gather into the cursor you have, drawn stroke by stroke (your loose one steps aside meanwhile: see .rh-pen in press.css) */}
+              <span className="rh-pen-word" aria-hidden="true">
+                {[...'Cursor'].map((c, i) => (
+                  <span key={i} style={{ '--i': i }}>
+                    {c}
+                  </span>
+                ))}
+              </span>
+              <span key={pen.name} className="rh-pen-icon" style={{ '--rot': `${pen.rot || 0}deg`, '--flip': pen.flip ? -1 : 1 }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
             </button>
           </div>
           <PageSettings />

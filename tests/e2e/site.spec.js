@@ -93,9 +93,9 @@ test('the press: a clean first paint, and the name on screen in every frame of t
       if (plate || window.__frames.length) {
         const cs = plate && getComputedStyle(plate);
         const inked = !!cs && cs.clipPath !== 'none' && !/100%/.test(cs.clipPath);
-        // while Kern has it in pieces, the pieces are the name
+        // while the opening has the name, it's drawn there
         const lifted = !!plate?.querySelector('.np-sort[style*="opacity: 0"]');
-        const pieces = document.querySelector('.cut-stage canvas')?.style.visibility === 'visible';
+        const pieces = [...document.querySelectorAll('.cut-stage canvas')].some((c) => getComputedStyle(c).visibility === 'visible');
         const copy = !!plate && inked && Number(cs.opacity) > 0.5 && (!lifted || pieces);
         const paperUp = !!paper && Number(getComputedStyle(paper).opacity) > 0.05;
         const real = !html.classList.contains('np-handoff') && !paperUp;
@@ -433,28 +433,68 @@ test('the hero headline: red opens under the cursor and nowhere else, the words 
 
 const cutting = (page) => page.evaluate(() => [...document.querySelectorAll('.np-sort')].filter((l) => l.style.opacity === '0').length);
 
-test('Kern: cuts the name on a first visit, and it lands whole', async ({ page }) => {
+// (the film, or Kern where the browser can't play the clip: Playwright's own Chromium can't)
+test('the opening: the name is cut on a first visit, and its halves land whole in the masthead', async ({ page }) => {
   const errors = await open(page, { fresh: true });
   await expect(page.locator('.cut-stage')).toBeAttached();
-  await expect.poll(() => cutting(page), { intervals: [60] }).toBe(10); // ten letters, off the page while their halves move
-  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 9000 });
-  await expect(page.locator('.cut-stage')).toHaveCount(0);
+  await expect.poll(() => cutting(page), { intervals: [60] }).toBeGreaterThanOrEqual(10); // the letters are off the page while it has them
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 14000 });
+  await expect(page.locator('.cut-stage')).toHaveCount(0, { timeout: 5000 });
   expect(await cutting(page)).toBe(0);
   await expect(page.locator('.mast-plate')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('Kern: a key skips him, and clicking the name brings him back', async ({ page }) => {
+test('the opening: a key skips it, and clicking the name plays it again', async ({ page }) => {
   const errors = await open(page, { fresh: true });
-  await expect.poll(() => cutting(page), { intervals: [60] }).toBe(10);
+  await expect.poll(() => cutting(page), { intervals: [60] }).toBeGreaterThanOrEqual(10);
   await page.keyboard.press('Escape');
   await expect(page.locator('.cut-stage')).toHaveCount(0);
   await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 4000 });
   await page.locator('.mast-plate').click();
-  await expect.poll(() => cutting(page), { intervals: [60] }).toBe(10);
-  await expect(page.locator('.cut-stage')).toHaveCount(0, { timeout: 9000 });
+  await expect.poll(() => cutting(page), { intervals: [60], timeout: 9000 }).toBeGreaterThanOrEqual(10);
+  await expect(page.locator('.cut-stage')).toHaveCount(0, { timeout: 14000 });
   expect(await cutting(page)).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('the opening: without the clip, Kern goes on instead', async ({ page }) => {
+  await page.route('**/*.mp4', (r) => r.abort());
+  await open(page, { fresh: true });
+  await expect(page.locator('.cut-stage')).toBeAttached();
+  await expect(page.locator('.cut-stage.reel')).toHaveCount(0);
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 14000 });
+  expect(await cutting(page)).toBe(0);
+});
+
+test('the bug has three lives: it plays dead, it bolts, and then it’s caught', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'no bug on a phone');
+  await open(page);
+  await page.locator('.cf-bugzone').scrollIntoViewIfNeeded();
+  const bug = page.locator('.cf-bug');
+  const hit = () => bug.evaluate((b) => b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 })));
+  await page.waitForTimeout(600);
+  await hit();
+  await expect(bug).toHaveClass(/is-down/);
+  await page.waitForTimeout(550);
+  await hit();
+  await expect(bug).not.toHaveClass(/is-down|is-squashed/);
+  await page.waitForTimeout(900);
+  await hit();
+  await expect(bug).toHaveClass(/is-squashed/);
+});
+
+test('the cursor button is a word until it’s pointed at, then it’s your cursor, never both', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'no cursor to change');
+  await open(page);
+  const b = page.locator('.rh-pen');
+  await expect(b.locator('.rh-pen-icon svg')).toBeAttached({ timeout: 9000 });
+  const shown = () => b.evaluate((e) => [getComputedStyle(e.querySelector('.rh-pen-word span')).opacity, getComputedStyle(e.querySelector('.rh-pen-icon')).opacity].join());
+  expect(await shown()).toBe('1,0');
+  await b.hover();
+  await expect.poll(shown).toBe('0,1');
+  await page.mouse.move(700, 600);
+  await expect.poll(shown).toBe('1,0');
 });
 
 test('the cursor button in the menu changes the cursor, and says nothing until it’s clicked', async ({ page, isMobile }) => {

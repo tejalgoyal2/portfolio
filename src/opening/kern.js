@@ -1,5 +1,5 @@
 /**
- * Kern, who cuts the name in two (src/life/cut.js tells him when). A printer by
+ * Kern, who cuts the name in two (src/opening/cut.js tells him when). A printer by
  * trade: a hat folded from yesterday's paper, a long coat the colour of ink, a
  * red scarf, and a steel type ruler for a sword. His name is the word for the
  * space between two letters.

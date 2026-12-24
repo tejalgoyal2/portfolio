@@ -115,9 +115,28 @@ html.press-booting { overflow: hidden; }
   opacity: 0;
 }
 
-/* Kern's stage, over the name (src/life/cut.js) */
-.cut-stage { position: fixed; inset: 0; z-index: 9990; overflow: hidden; pointer-events: none; }
+/* the opening act, over everything (src/opening) */
+.cut-stage { position: fixed; inset: 0; z-index: 10001; overflow: hidden; pointer-events: none; }
 .cut-dark { position: absolute; inset: 0; background: var(--ink); opacity: 0; }
+.reel-screen, .reel-paper { position: absolute; inset: 0; width: 100%; height: 100%; }
+html.is-night { background: var(--ink); }
+.reel-paper { background: var(--paper); }
+.reel-ghost { position: fixed; inset: 0; display: grid; place-items: center; visibility: hidden; pointer-events: none; }
+.reel-skip {
+  position: absolute;
+  right: 1.6rem;
+  bottom: 1.3rem;
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  padding: 0.3rem 0.6rem;
+  border-radius: 3px;
+  color: var(--paper);
+  background: var(--ink);
+  animation: reel-skip 0.6s 1s ease-out both;
+}
+@keyframes reel-skip { from { opacity: 0; } }
 
 /* while the loader's plate is flying into the masthead, the real one waits under it */
 html.np-handoff .mast-plate { visibility: hidden; }
@@ -736,6 +755,10 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .cf-bug > svg:not(.cf-bug-dash) { width: 100%; height: 100%; transition: opacity 0.45s var(--ease-set); }
 /* caught: it simply goes (its headstone takes its place) */
 .cf-bug.is-squashed > svg:not(.cf-bug-dash) { opacity: 0; }
+/* on its back, legs in the air: it's only acting */
+.cf-bug.is-down > svg:not(.cf-bug-dash) { animation: bug-down 0.32s var(--ease-stamp) both, bug-kick 0.9s 0.34s ease-out both; }
+@keyframes bug-down { 0% { transform: none; } 45% { transform: scale(1.25, 0.1); } 100% { transform: scale(1, -1); } }
+@keyframes bug-kick { 0%, 40%, 100% { rotate: 0deg; } 10%, 30% { rotate: 9deg; } 20% { rotate: -9deg; } }
 /* speed lines behind it while it runs (it walks "up" its own drawing) */
 .cf-bug-dash {
   position: absolute;

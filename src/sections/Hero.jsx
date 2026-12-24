@@ -4,8 +4,8 @@ import EngravedHeadline from '../press/EngravedHeadline';
 import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
 import { DECK, HEADLINE } from '../data/lines';
-import { performCut } from '../life/cut';
 import { prefs } from '../life/prefs';
+import { perform } from '../opening';
 
 /**
  * The opening — a clean editorial nameplate over a two-column lead: the story
@@ -17,29 +17,32 @@ import { prefs } from '../life/prefs';
  */
 export default function Hero() {
   const rootRef = useRef(null);
-  const again = useRef(null); // Kern, while he's back for another go
+  const again = useRef(null); // the opening act, while it's back for another go
 
-  // click the name and he comes back and cuts it again (scroll off and he's gone)
-  const encore = (e) => {
+  // click the name for the opening again (a click, a key or a scroll ends it)
+  const encore = async (e) => {
     if (prefs.reduced || again.current) return;
     const plate = e.currentTarget;
     const from = window.scrollY;
+    const enough = () => again.current?.skip?.();
+    const away = () => Math.abs(window.scrollY - from) > 6 && enough();
     const over = () => {
       window.removeEventListener('scroll', away);
+      window.removeEventListener('keydown', enough);
+      window.removeEventListener('pointerdown', enough);
       plate.classList.remove('is-cutting');
       again.current = null;
     };
-    const away = () => {
-      if (Math.abs(window.scrollY - from) < 6) return;
-      again.current?.skip();
-      again.current?.stop();
-    };
     plate.classList.add('is-cutting');
-    again.current = performCut({ letters: [...plate.querySelectorAll('.np-sort')], host: document.body, headroom: 48, onEnd: over });
-    if (!again.current) return over();
+    again.current = {}; // taken, until there's somebody to stop
+    const act = await perform({ home: [...plate.querySelectorAll('.np-sort')], headroom: 48, patience: 6000, onEnd: over });
+    if (!act) return over();
+    again.current = act;
     window.addEventListener('scroll', away, { passive: true });
+    window.addEventListener('keydown', enough);
+    window.addEventListener('pointerdown', enough);
   };
-  useEffect(() => () => again.current?.stop(), []);
+  useEffect(() => () => again.current?.stop?.(), []);
 
   useEffect(() => {
     const root = rootRef.current;

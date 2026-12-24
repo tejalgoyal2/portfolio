@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { fontsReady } from '../life/fonts';
-import { performCut } from '../life/cut';
+import { perform, warmUp } from '../opening';
 
 /**
  * Press start — a blank cream sheet feeds in, an ink roller lays the nameplate
  * TEJAL GOYAL, a red plate rides off-register and settles home, the edition
- * line stamps. Then Kern walks in and cuts the name in two, and it flows back
- * together (src/life/cut.js). ~5s, skippable at any point (a key, a click or a
- * scroll), once per session.
+ * line stamps. Then the opening act (src/opening): the name is cut in two, the
+ * page is behind it, and the halves flow back together as they settle into the
+ * masthead. Skippable at any point (a key, a click or a scroll), once per session.
  * On finish it sets sessionStorage and dispatches `press:loaded` so the masthead
  * sets its lead story — and the name doesn't leave: the printed plate glides
  * straight into the masthead's nameplate while the sheet around it
@@ -39,24 +39,40 @@ export default function Loader() {
     document.documentElement.classList.add('press-booting');
 
     let detachSkip;
-    let cut = null;
-    const finish = () => {
+    let act = null;
+    const loaded = () => window.dispatchEvent(new Event('press:loaded'));
+    const unlock = () => {
+      releaseHold();
+      window.__lenis?.start();
+      document.documentElement.classList.remove('press-booting');
+      setDone(true);
+    };
+
+    // the act has cut the name: the page is behind it, and the pieces are on their way
+    const reveal = () => {
+      finishedRef.current = true;
+      detachSkip?.();
+      sessionStorage.setItem(SESSION_KEY, '1');
+      root.style.pointerEvents = 'none';
+      gsap.to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.6, delay: 0.25, ease: 'power1.inOut' });
+      const rules = document.querySelectorAll('.mast-band .mast-rule');
+      gsap.fromTo(rules, { scaleX: 0 }, { scaleX: 1, duration: 0.9, delay: 0.35, ease: 'power3.out', stagger: 0.08, clearProps: 'transform' });
+      gsap.delayedCall(0.85, loaded); // once the letters have cleared the story
+    };
+    // and they've landed: the masthead's own letters take over in the same frame
+    const land = () => {
+      act = null; // (Kern may still be on his way out)
+      window.dispatchEvent(new Event('press:landed'));
+      unlock();
+    };
+
+    // skipped, or no act to be had: the plate goes home whole
+    const finish = (hurry = 1) => {
       if (finishedRef.current) return;
       finishedRef.current = true;
-      // skipped halfway: the name is whole again before it goes anywhere
-      if (!cut?.over) cut?.stop();
+      act?.stop();
       detachSkip?.();
-
       sessionStorage.setItem(SESSION_KEY, '1');
-      const loaded = () => window.dispatchEvent(new Event('press:loaded'));
-
-      const unlock = () => {
-        releaseHold();
-        cut?.stop();
-        window.__lenis?.start();
-        document.documentElement.classList.remove('press-booting');
-        setDone(true);
-      };
 
       const html = document.documentElement;
       const plate = root.querySelector('.loader-plate');
@@ -92,7 +108,7 @@ export default function Loader() {
           .to(plate, { x: dx, y: dy, scale: s, duration: FLY, ease: 'power3.inOut' }, 0.08)
           // the sheet thins into the page once the name has cleared the lead
           // story, and is gone just as it settles home
-          .to(root.querySelectorAll('.loader-paper, .cut-stage'), { opacity: 0, duration: 0.65, ease: 'power1.inOut' }, 0.7)
+          .to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.65, ease: 'power1.inOut' }, 0.7)
           .fromTo(rules, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power3.out', stagger: 0.08 }, 0.85)
           .add(loaded, 0.95)
           // home: the real plate shows and the copy goes in the same frame, then the ink runs along it
@@ -101,7 +117,8 @@ export default function Loader() {
             plate.style.opacity = '0';
             window.dispatchEvent(new Event('press:landed'));
           }, 1.36)
-          .to({}, { duration: 0.1 });
+          .to({}, { duration: 0.1 })
+          .timeScale(hurry);
       }
     };
 
@@ -114,21 +131,18 @@ export default function Loader() {
 
       // the press waits on a blank sheet until the type has arrived (a second at most)
       const tl = gsap.timeline({ paused: true });
-      // no WebGL2: the name simply goes home once it's printed
-      const enter = () => {
+      const letters = (where) => [...document.querySelectorAll(`${where} .np-sort`)];
+      const enter = async () => {
+        const home = letters('.mast-plate');
         if (finishedRef.current) return;
-        cut = performCut({
-          letters: [...root.querySelectorAll('.loader-plate .np-sort')],
-          host: root,
-          // the small print clears out of the way of the pieces
-          onStrike: () => gsap.to(root.querySelectorAll('.loader-kicker, .loader-edition'), { opacity: 0, duration: 0.35 }),
-          onDone: () => {
-            if (cut) cut.over = true;
-            finish();
-          },
-        });
-        if (!cut) gsap.delayedCall(0.45, finish);
+        if (!home.length || window.scrollY > 40) return finish();
+        // the small print clears out of the way
+        gsap.to(root.querySelectorAll('.loader-kicker, .loader-edition'), { autoAlpha: 0, duration: 0.25, overwrite: true });
+        act = await perform({ home, from: letters('.loader-plate'), stillOn: () => !finishedRef.current, onOpen: reveal, onHome: land });
+        if (finishedRef.current) act?.stop(); // skipped before it could start
+        else if (!act) finish(); // nobody can go on: the name simply goes home
       };
+      warmUp();
       fontsReady(1000).then(() => tl.play());
       tl.to('.loader-kicker', { opacity: 1, duration: 0.45, ease: 'power1.out' })
         // ink roller lays the nameplate left → right
@@ -159,7 +173,7 @@ export default function Loader() {
 
     // a click, a key or a scroll skips ahead to the hand-off; the scroll itself
     // goes nowhere until the name is home (the page is held until then)
-    const skip = () => finish();
+    const skip = () => finish(1.8); // whoever skips is in a hurry
     const hold = (e) => {
       if (e.cancelable) e.preventDefault();
       finish();
@@ -181,7 +195,7 @@ export default function Loader() {
     return () => {
       detachSkip?.();
       releaseHold();
-      cut?.stop();
+      act?.stop();
       ctx.revert();
       // never strand the page locked
       window.__lenis?.start();
