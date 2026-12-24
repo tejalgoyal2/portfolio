@@ -84,7 +84,8 @@ export function clack(dur = 0.3) {
 }
 
 /*
- * His sword (src/opening), when the opening's been asked for again. The one sound
+ * His sword (src/opening): when the opening's been asked for again, or, softer, the first
+ * time round for anyone who's asked to hear it (src/press/OpeningSound.jsx). The one sound
  * here that isn't made up on the spot: it's cut from the same shot he is. sword.m4a
  * has two in it: the slash, and the blade going home, which is a scrape along the
  * mouth of the sheath, laid together from the steel in the shot, and its click.
@@ -93,6 +94,9 @@ const SLASH = { from: 0.05, len: 1.1, pan: [0.75, -0.75], level: 0.5 }; // it go
 const SHEATHE = { from: 1.25, len: 1.3, pan: [-0.3, 0.12], level: 0.62 };
 let sword = null;
 let playing = [];
+let loud = 1; // how much of its level it gets
+/** 0 to 1: how loud the sword is. */
+export const swordLevel = (v) => (loud = v);
 
 /** Fetch it. (It's 40 kB, and only if there's going to be something to hear.) */
 export function warmSword() {
@@ -111,13 +115,13 @@ export function warmSword() {
 }
 
 function swing({ from, len, pan: [a, b], level }) {
-  if (!settings.sound || !sword?.buffer) return;
+  if (!settings.sound || !loud || !sword?.buffer) return;
   try {
     const t = ac.currentTime;
     const src = ac.createBufferSource();
     src.buffer = sword.buffer;
     const g = ac.createGain();
-    g.gain.value = level;
+    g.gain.value = level * loud;
     const p = ac.createStereoPanner();
     p.pan.setValueAtTime(a, t);
     p.pan.linearRampToValueAtTime(b, t + 0.6);

@@ -46,7 +46,8 @@ export function cue(name) {
  * Another comes before any of these, on a first visit: `ready`, once the type's in and
  * before anything moves, for whatever can be set up ahead of its turn.
  *
- * And some more, only ever given when the opening's played again:
+ * And some more, from the opening itself (src/opening/reel.js). The first only when it's
+ * played again, the rest every time:
  *   gust     he's coming: everything on the front page gets out of the way
  *   cut      and there he goes
  *   sheathe  the sword's on its way home

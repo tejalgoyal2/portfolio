@@ -5,11 +5,23 @@ import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
 import { DECK, HEADLINE } from '../data/lines';
 import { prefs } from '../life/prefs';
+import { session } from '../life/store';
 import { SETTING, cue, onCue } from '../life/setting';
 import { hush, sheathe, slash, warmSound, warmSword } from '../life/sound';
 import { perform } from '../opening';
+import { goTo } from '../life/goTo';
 
 /**
+ * FOR WHOEVER WORKS ON THE FRONT PAGE NEXT
+ *
+ * What it is: the name, one line that says what I do, one paragraph, and the cube. Before it,
+ * on a first visit, the opening: Zenitsu cuts the name in two (src/opening; film.js says how
+ * it's staged and AT there is every beat of it, in frames).
+ * To change the words: src/data/lines.js. The machines get the same ones.
+ * Rules: the slash is the moment everything else in the opening is there for. One clock
+ * (src/life/setting.js), and nothing shows before its turn. A first visit is silent unless
+ * somebody asks for sound. The link's picture is made by scripts/og/make.mjs.
+ *
  * The opening — a clean editorial nameplate over a two-column lead: the story
  * on the left, and on the right an empty slot the cube lives in (the WebGL
  * stage reads its box via data-cube-home).
@@ -77,7 +89,8 @@ export default function Hero() {
     window.addEventListener('pointerdown', enough);
   };
   useEffect(() => {
-    // it was asked for, so it can be heard (Page settings has a switch)
+    // heard only if it's been asked for: by playing it again, or by the button that's up the
+    // first time (src/press/OpeningSound.jsx). Page settings has a switch, too
     const offs = [onCue('cut', slash, true), onCue('sheathe', sheathe, true), onCue('hush', hush, true)];
     return () => {
       offs.forEach((off) => off());
@@ -87,7 +100,7 @@ export default function Hero() {
 
   useLayoutEffect(() => {
     const root = rootRef.current;
-    const seen = sessionStorage.getItem('press-loaded') === '1';
+    const seen = session.get('press-loaded') === '1';
     const all = Object.keys(SETTING);
     let tl = null;
 
@@ -209,9 +222,9 @@ export default function Hero() {
           <div className="mast-cube" data-cube-home="hero" aria-hidden="true" />
         </div>
 
-        <div className="mast-cue" aria-hidden="true">
-          ↓ SCROLL ON
-        </div>
+        <button type="button" className="mast-cue" onClick={() => goTo('about')}>
+          <span aria-hidden="true">↓</span> Scroll on
+        </button>
       </div>
     </section>
   );

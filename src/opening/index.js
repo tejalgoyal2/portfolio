@@ -26,7 +26,7 @@ export const warmType = warmLetters;
 
 /**
  * On with it. Waits up to `patience` ms for the film, then Kern goes on. Resolves
- * to { skip, stop, opened }, or null if neither can (no WebGL2). `stillOn` says
+ * to { skip, stop, opened }, or null if neither can (no WebGL2, or nothing to be had). `stillOn` says
  * whether anybody's still waiting for it by then.
  */
 export async function perform({ patience = 1200, stillOn = () => true, ...cues }) {
@@ -36,6 +36,6 @@ export async function perform({ patience = 1200, stillOn = () => true, ...cues }
     const act = ready && (await playReel(cues).catch(() => null));
     if (act) return act;
   }
-  const { performCut } = await kern();
-  return stillOn() ? performCut(cues) : null;
+  const understudy = await kern().catch(() => null);
+  return understudy && stillOn() ? understudy.performCut(cues) : null;
 }

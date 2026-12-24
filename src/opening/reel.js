@@ -151,7 +151,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   let stopped = false;
 
   const call = (name) => {
-    if (!again || heard.has(name)) return;
+    if (heard.has(name)) return;
     heard.add(name);
     cue(name);
   };

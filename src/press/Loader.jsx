@@ -1,8 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
 import { fontsReady } from '../life/fonts';
 import { cue, openPage } from '../life/setting';
 import { perform, warmType, warmUp } from '../opening';
+import { prefs } from '../life/prefs';
+import { settings } from '../life/settings';
+import { session } from '../life/store';
+import OpeningSound from './OpeningSound';
 
 /**
  * Press start — a blank cream sheet feeds in, an ink roller lays the nameplate
@@ -20,7 +25,7 @@ const SESSION_KEY = 'press-loaded';
 
 export default function Loader() {
   const [done, setDone] = useState(
-    () => typeof window !== 'undefined' && sessionStorage.getItem(SESSION_KEY) === '1'
+    () => session.get(SESSION_KEY) === '1'
   );
   const rootRef = useRef(null);
   const finishedRef = useRef(false);
@@ -51,7 +56,7 @@ export default function Loader() {
     const reveal = (home) => {
       finishedRef.current = true;
       detachSkip?.();
-      sessionStorage.setItem(SESSION_KEY, '1');
+      session.set(SESSION_KEY, '1');
       root.style.pointerEvents = 'none';
       root.querySelector('.loader-sheet').style.visibility = 'hidden'; // (its own copy of the name is done with)
       openPage({ home });
@@ -69,7 +74,7 @@ export default function Loader() {
       finishedRef.current = true;
       act?.stop();
       detachSkip?.();
-      sessionStorage.setItem(SESSION_KEY, '1');
+      session.set(SESSION_KEY, '1');
 
       const html = document.documentElement;
       const plate = root.querySelector('.loader-plate');
@@ -125,7 +130,7 @@ export default function Loader() {
         if (!home.length || window.scrollY > 40) return finish();
         // the small print clears out of the way
         gsap.to(root.querySelectorAll('.loader-kicker, .loader-edition'), { autoAlpha: 0, duration: 0.25, overwrite: true });
-        act = await perform({ home, from: letters('.loader-plate'), stillOn: () => !finishedRef.current, onOpen: reveal, onHome: land });
+        act = await perform({ home, from: letters('.loader-plate'), stillOn: () => !finishedRef.current, onOpen: reveal, onHome: land }).catch(() => null);
         if (finishedRef.current) act?.stop(); // skipped before it could start
         else if (!act) finish(); // nobody can go on: the name simply goes home
       };
@@ -164,6 +169,9 @@ export default function Loader() {
         .add(enter, 0.92);
     }, root);
 
+    // and whatever goes wrong, nobody's kept waiting for the page behind it
+    const enough = setTimeout(() => finish(1.8), 11000);
+
     // a click, a key or a scroll skips ahead to the hand-off; the scroll itself
     // goes nowhere until the name is home (the page is held until then)
     const skip = () => finish(1.8); // whoever skips is in a hurry
@@ -186,6 +194,7 @@ export default function Loader() {
     };
 
     return () => {
+      clearTimeout(enough);
       detachSkip?.();
       releaseHold();
       act?.stop();
@@ -200,6 +209,7 @@ export default function Loader() {
 
   return (
     <div ref={rootRef} className="press-loader" role="status" aria-label="Starting the press">
+      {!prefs.reduced && settings.sound && createPortal(<OpeningSound />, document.body)}
       {/* the blank sheet, its own layer so it can thin away by opacity alone */}
       <span className="loader-paper" aria-hidden="true" />
       <div className="loader-sheet">
