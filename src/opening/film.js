@@ -43,7 +43,7 @@ import { token } from './colours';
  */
 export const FPS = 24000 / 1001;
 // the frame each part starts on
-export const AT = { enter: 1, still: 10.5, look: 18, shut: 28, coil: 32, go: 37, there: 49, drawn: 54, settle: 57, click: 72, split: 76, last: 112 };
+export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 41, there: 53, drawn: 58, settle: 61, click: 76, split: 80, last: 116 };
 const FOV = 34;
 const SLICES = 18; // the blocks of type are this many outlines deep
 const GOLD = [1, 0.776, 0.11];
@@ -70,7 +70,7 @@ const NOISE = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}`;
 
 // the strip that opens: how far a spot is inside it, in pixels
-const SLIT = `uniform vec4 slit;uniform vec2 px;float within(){vec2 p=(gl_FragCoord.xy/px-.5)*slit.zw;return slit.y-abs(p.y-slit.x-p.x*float(${SLOPE}));}`;
+const SLIT = `uniform vec4 slit;uniform vec2 px;uniform float sweep;float within(){vec2 p=(gl_FragCoord.xy/px-.5)*slit.zw;float y=p.y-slit.x-p.x*float(${SLOPE});return min(slit.y-abs(y),(p.x-y*.5-sweep)*.9);}`;
 
 const FLAT_VS = 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 const HIM_FS = `${CLIP}${DOTS}${NOISE}${SLIT}uniform vec2 size,plates;uniform vec4 run;uniform vec3 smear,ink,paper,one;uniform float tone,cell,there,drain,flat_,dens,wave,clock,only;varying vec2 u;
@@ -114,8 +114,12 @@ float d=abs(at.y-(line.x+line.y*(at.x-line.z)));k=mix(k,red,cut*step(tip,at.x)*s
 gl_FragColor=vec4(k,a);}`;
 
 // the strip: a field of the page's red with the air rushing through it, and his breath
-const STRIP_FS = `${DOTS}${NOISE}${SLIT}uniform vec3 ink,paper,red;uniform vec4 breath;uniform float cell,clock,age;varying vec2 p;
-void main(){float w=within();if(w<0.)discard;
+const STRIP_FS = `${DOTS}${NOISE}${SLIT}uniform vec3 ink,paper,red;uniform vec4 breath;uniform float cell,clock,age;uniform vec3 trim;uniform vec3 gold;varying vec2 p;
+void main(){float w=within();
+if(w<0.){// two thin strips alongside it, running the other way
+float y=p.y-slit.x-p.x*float(${SLOPE}),d=abs(y)-slit.y-trim.z;
+if(slit.y<2.||d<0.||d>trim.x||p.x-y*.5>trim.y)discard;
+gl_FragColor=vec4(y>0.?mix(gold,ink,dots(p,cell,.16)):ink,1.);return;}
 vec3 c=red;c=mix(c,ink,dots(p,cell*1.5,clamp(.34-w/slit.y*.34,0.,.34))*.9);
 float r=floor(p.y/5.),s=h2(vec2(r,3.)),x=p.x+clock*(1500.+2600.*s);
 float l=smoothstep(.72,.74,ns(vec2(x*.0021+s*40.,r)))*step(.62,s);c=mix(c,mix(ink,paper,step(.86,s)),l*.85);
@@ -204,6 +208,7 @@ export function createFilm({ canvas, video, stance, name }) {
   camera.add(glass);
   const cell = Math.max(5, H / 135);
   const slit = { value: new Vector4(0, 0, W, H) }; // its middle, half its height; and the screen
+  const sweep = { value: 0 }; // how far across the strip has come
   const px = { value: renderer.getDrawingBufferSize(new Vector2()) };
   const clock = { value: 0 };
   const inks = { ink: { value: colour(rgb.ink) }, paper: { value: colour(rgb.paper) }, red: { value: colour(rgb.red) } };
@@ -223,6 +228,7 @@ export function createFilm({ canvas, video, stance, name }) {
     const u = {
       ...inks,
       slit,
+      sweep,
       px,
       clock,
       clip: { value: still ? whole : clip },
@@ -263,7 +269,7 @@ export function createFilm({ canvas, video, stance, name }) {
   const trail = [0, 1, 2, 3, 4].map((i) => figure(6, { still: true, one: i % 2 ? rgb.red : GOLD }));
   const close = figure(8, { parent: glass, only: true });
   // the clip cuts off his back foot. On a very wide screen that would show, so he runs out into dots there
-  for (const m of [stand.still, ...echoes, ...trail]) m.u.run.value.y = Math.min(W * 0.5, H * 0.84) * 0.16;
+  for (const m of [stand.still, ...echoes, ...trail]) m.u.run.value.y = Math.min(W * 0.53, H * 0.88) * 0.16;
 
   // ---- the name as blocks of type: its outline, stacked, red all the way down
   const outline = new CanvasTexture(name.canvas);
@@ -274,6 +280,7 @@ export function createFilm({ canvas, video, stance, name }) {
   const shared = {
     ...inks,
     slit,
+    sweep,
     px,
     clock,
     t: { value: outline },
@@ -310,7 +317,7 @@ export function createFilm({ canvas, video, stance, name }) {
   const dark = sheet(0, 'uniform vec3 ink;void main(){gl_FragColor=vec4(ink,1.);}', inks);
   const air = { ink: inks.ink, dust: { value: new Vector4() }, shade: { value: new Vector4() }, age: { value: 0 }, cell: { value: cell } };
   const sky = sheet(2, AIR_FS, air);
-  const band = { ...inks, slit, px, clock, breath: { value: new Vector4() }, age: { value: 0 }, cell: { value: cell } };
+  const band = { ...inks, slit, sweep, px, clock, gold: { value: colour(GOLD) }, trim: { value: new Vector3() }, breath: { value: new Vector4() }, age: { value: 0 }, cell: { value: cell } };
   const strip = sheet(7, STRIP_FS, band);
   const under = new Ink(6000, 1);
   const above = new Ink(12000, 40);
@@ -380,14 +387,14 @@ export function createFilm({ canvas, video, stance, name }) {
   // ---- where everything stands
   const ground = H / 2 - name.base; // the line the letters stand on is the one he stands on
   const right = name.x + name.w - W / 2;
-  const S = { w: Math.min(W * 0.5, H * 0.84), foot: 0.968 };
-  S.left = right + W * 0.012 - S.w * 0.06;
+  const S = { w: Math.min(W * 0.53, H * 0.88), foot: 0.968, z: D * 0.08 };
+  S.left = right + W * 0.004 - S.w * 0.06;
   const L = { w: (H * 0.52 * 16) / 9 };
   L.left = -W / 2 - L.w * 0.05;
   L.ground = -H / 2 - H * 0.03;
   const SQUARE = [0, 0, D, 0, 0, 0];
   // the page moves over so there's room for him, then goes with him
-  const RIGHT = [W * 0.17, H * 0.035, D * 1.0, 0.05, 0, 0];
+  const RIGHT = [W * 0.178, H * 0.05, D * 1.05, 0.05, 0, 0];
   const LEFT = [-W * 0.13, -H * 0.03, D * 0.95, -0.05, 0, 0];
   const between = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   const v = new Vector3();
@@ -445,14 +452,14 @@ export function createFilm({ canvas, video, stance, name }) {
         // waiting: he sinks into it, a breath at a time; then he gathers himself
         const breath = Math.sin(((f - AT.still) / 20) * Math.PI) * (f > AT.still ? 1 : 0);
         const coil = both((f - AT.coil) / 4);
-        put(stand.still, { left: S.left + x(q) + W * 0.022 * coil, ground: ground - H * 0.004 * breath, w: S.w * (1 + 0.015 * breath + 0.02 * coil), z: D * 0.16 * (1 - out(q)), foot: S.foot, smear, hold: 0.42, dice: n * 1.7 });
+        put(stand.still, { left: S.left + x(q) + W * 0.022 * coil, ground: ground - H * 0.004 * breath, w: S.w * (1 + 0.015 * breath + 0.02 * coil), z: S.z + D * 0.24 * (1 - out(q)), foot: S.foot, smear, hold: 0.42, dice: n * 1.7 });
         stand.still.renderOrder = 5;
         stand.still.scale.y *= 1 - 0.05 * coil;
         stand.still.position.y -= stand.still.scale.y * 0.024 * coil;
         stand.still.u.wave.value = 0.004 + 0.03 * wind * (q > 0.5 ? 1 : 0);
         plates = 1 + 10 * (1 - clamp(q)) + 3 * coil;
         ghost = 0.55;
-        const [fx, fy] = onGlass(S.left + x(q) + S.w * 0.37, ground);
+        const [fx, fy] = onGlass(S.left + x(q) + S.w * 0.37, ground, S.z);
         air.shade.value.set(fx + S.w * 0.2, fy - 2, S.w * 0.62, 0.5 * clamp(q * 2 - 1));
         const age = (f - 5) / FPS;
         air.dust.value.set(fx, fy, W * 0.42, f > 5 ? clamp(1.25 - age * 1.9) : 0);
@@ -463,27 +470,30 @@ export function createFilm({ canvas, video, stance, name }) {
       shake = q > 0.55 ? 9 * Math.exp(-(f - 7) * 0.45) : 0;
 
       // ---- the strip: his face, one breath over the name, and shut
-      const open = f < AT.shut ? over((f - AT.look) / 4.5, 1) : 1 - both((f - AT.shut) / 3.4);
+      const since = f - AT.look;
+      const open = f < AT.shut ? over(since / 5, 0.9) : 1 - both((f - AT.shut) / 3.6);
       const hair = f >= AT.shut + 3 ? clamp((AT.go + 1 - f) / 3) : 0;
       if (f > AT.look && open > 0.003) {
         const [ax, ay] = onGlass(-W / 2, lineY(-W / 2));
         const [bx, by] = onGlass(W / 2, lineY(W / 2));
-        slit.value.x = mix(ay, by, -ax / (bx - ax)) + H * 0.02 * open;
-        slit.value.y = H * 0.2 * open + 1.2;
+        slit.value.x = mix(ay, by, -ax / (bx - ax)) + H * 0.035 * open;
+        slit.value.y = H * 0.235 * open + 1.2;
+        sweep.value = mix(W * 0.62, -W * 0.75, out(since / 5, 2.2));
+        band.trim.value.set(H * 0.02 * open, mix(-W * 0.75, W * 0.75, out((since - 1.5) / 6, 2.4)), H * 0.018 * open);
         strip.visible = true;
-        const t = (f - AT.look) / (AT.shut + 3 - AT.look);
-        const w = Math.max(W * 0.8, H * 1.2) * mix(1, 1.05, t);
+        const t = since / (AT.shut + 3 - AT.look);
+        const w = Math.max(W * 0.86, H * 1.35) * mix(1, 1.1, t);
         const h = (w * 9) / 16;
-        const [ex, ey] = [W * 0.235 - W * 0.035 * t, slit.value.x];
+        const [ex, ey] = [W * 0.215 - W * 0.04 * t + W * 0.5 * (1 - out(since / 7, 3)), slit.value.x];
         close.visible = true;
         close.position.set(ex + 0.17 * w, ey + 0.09 * h, 0);
         close.scale.set(w, h, 1);
         close.u.size.value.set(w, h);
         close.u.plates.value.set(2 + 12 * (1 - clamp(open)), 1);
-        const b = (f - AT.look - 3.5) / FPS;
-        band.breath.value.set(ex - 0.03 * w, ey - 0.13 * h, H, b > 0 ? clamp(b * 9) * (1 - clamp((b - 0.3) / 0.14)) : 0);
+        const b = (since - 7) / FPS;
+        band.breath.value.set(ex - 0.03 * w, ey - 0.13 * h, H, b > 0 ? clamp(b * 9) * (1 - clamp((b - 0.36) / 0.14)) : 0);
         band.age.value = Math.max(0, b) + 0.03;
-        if (b > 0) shared.wind.value = 26 * out(b / 0.14) * (1 - both((b - 0.24) / 0.16));
+        if (b > 0) shared.wind.value = 26 * out(b / 0.14) * (1 - both((b - 0.3) / 0.16));
       } else strip.visible = false;
       if (hair > 0) above.line([[-W, lineY(-W)], [W, lineY(W)]], () => 1.6 * hair + 0.4, rgb.red);
 
@@ -528,8 +538,10 @@ export function createFilm({ canvas, video, stance, name }) {
       }
       stand.still.renderOrder = 32;
       if (q < 1) {
-        const w = S.w * mix(1, 0.82, clamp(q * 2));
-        put(stand.still, { left: head - w * 0.06, ground: lineY(head) - w * 0.2 * mix(1, 0.85, q) + (ground - lineY(from) + S.w * 0.2) * (1 - clamp(q * 3)), w, foot: S.foot, smear: clamp((tail - head) / w, 0, 2.4), hold: 0.34, dice: n * 2.3, z: 0 });
+        const w = S.w * mix(1, 0.94, clamp(q * 2));
+        // from where he stood, down until the line's in his hands
+        const low = mix(ground, lineY(head) - w * 0.3, both(q * 3.2));
+        put(stand.still, { left: head - w * 0.06, ground: low, w, foot: S.foot, smear: clamp((tail - head) / w, 0, 2.4), hold: 0.34, dice: n * 2.3, z: S.z * (1 - clamp(q * 3)) });
         plates = 12;
         for (let i = 0; i < 3; i++) {
           const back2 = W * (0.12 + 0.2 * chance(n + i * 5));
@@ -543,9 +555,9 @@ export function createFilm({ canvas, video, stance, name }) {
         const since = (q - k - 0.1) * (AT.there - AT.go);
         const dens = since < 0 ? 0 : (night ? 0.62 : 0.5) * (1 - clamp(since / (7 + i * 0.7)));
         if (dens < 0.02) return;
-        const w = S.w * mix(0.95, 0.8, k);
+        const w = S.w * 0.94;
         const x = mix(from, to, run(k));
-        put(m, { left: x - w * 0.06, ground: lineY(x) - w * 0.19, w, foot: S.foot, z: -30, smear: 0.12, hold: 0.45, dice: i });
+        put(m, { left: x - w * 0.06, ground: lineY(x) - w * 0.3, w, foot: S.foot, z: -30, smear: 0.12, hold: 0.45, dice: i });
         m.u.dens.value = dens;
         m.u.there.value = 1;
       });
@@ -556,9 +568,10 @@ export function createFilm({ canvas, video, stance, name }) {
         const g = f - AT.there;
         const skid = 1 - out(g / 7, 3);
         const drawn = f >= AT.drawn && f < AT.settle;
-        const w = L.w;
-        put(stand.live, { left: L.left - w * 0.03 + W * 0.16 * skid, ground: L.ground + H * 0.2 * (1 - out(g / 4)), w, z: D * 0.12 * skid, smear: 1.5 * (1 - out(g / 5, 2.4)), hold: 0.5, dice: n * 1.3 });
+        const w = L.w * mix(1.32, 1, both((f - AT.settle + 1) / 12));
+        put(stand.live, { left: L.left - w * 0.03 + W * 0.18 * skid, ground: L.ground + H * 0.2 * (1 - out(g / 4)), w, z: D * 0.12 * skid, smear: 1.5 * (1 - out(g / 5, 2.4)), hold: 0.5, dice: n * 1.3 });
         stand.live.u.tone.value = drawn ? 0 : 0.5;
+        stand.live.renderOrder = f < AT.drawn ? 33 : 9; // from the drawing on, the name's printed over him
         plates = drawn ? 0 : 1 + 16 * Math.exp(-g * 0.5);
         const [cx, cy] = onGlass(L.left + w * 0.24, L.ground + w * 0.07);
         air.shade.value.set(cx + w * 0.06, cy, w * 0.34, 0.5 * clamp(g / 3));
