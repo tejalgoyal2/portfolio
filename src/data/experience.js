@@ -1,9 +1,10 @@
 // Each role as a short dispatch in my own words, and a few figures from it
-// (counted up as they arrive). `from` and `to` say the period again for machines. "shadow AI" in a story stays redacted until it's
-// scrolled into the clear (Experience.jsx).
+// (counted up as they arrive). `from` and `to` say the period again for machines, and `url`
+// is the employer's own site. "shadow AI" in a story rattles into place as it's reached
+// (Experience.jsx).
 export const EXPERIENCE = [
   {
-    role: "Software and AI Engineer Co-op", org: "British Columbia Investment Management Corporation (BCI)",
+    role: "Software and AI Engineer Co-op", org: "British Columbia Investment Management Corporation (BCI)", url: "https://www.bci.ca",
     period: "May 2026 – Present", from: "2026-05", active: true,
     story: "I sit with the capital markets and investment risk teams, some of the sharpest people I’ve worked with, and turn whatever slows them down into software. Some of that is automating work that used to take days by hand. Some is AI that has to earn its place, because people make real financial decisions with it. And some is working out why two numbers that should match don’t, which I enjoy more than I probably should.",
     figures: [
@@ -13,7 +14,7 @@ export const EXPERIENCE = [
     ],
   },
   {
-    role: "Cybersecurity & Risk Co-op", org: "British Columbia Investment Management Corporation (BCI)",
+    role: "Cybersecurity & Risk Co-op", org: "British Columbia Investment Management Corporation (BCI)", url: "https://www.bci.ca",
     period: "Jan – Apr 2026", from: "2026-01", to: "2026-04",
     story: "Four months on the security team, watching over alerts and automating the repetitive parts. I went looking for shadow AI, the tools nobody had approved, across 1,200+ machines, and what I found helped decide which tools were approved and which were blocked. I also moved vendor and in-house apps onto one secure sign-in.",
     figures: [

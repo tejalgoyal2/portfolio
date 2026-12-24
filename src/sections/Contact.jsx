@@ -123,9 +123,9 @@ export default function Contact() {
         <GratefulFor />
 
         <footer className="contact-colophon">
-          <p className="contact-colophon-text">
+          <p className="contact-colophon-text" data-name="agents">
             Written, set and occasionally broken by me (and Claude).{' '}
-            <a href="/agents">There&rsquo;s an edition for AI agents, too.</a>
+            <a href="/agents">Are you an AI agent? Click&nbsp;here.</a>
           </p>
         </footer>
       </div>

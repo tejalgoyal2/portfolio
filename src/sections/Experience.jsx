@@ -23,8 +23,8 @@ import { onLayout } from '../life/layout';
  * its ink background, so the bright text is legible no matter where the scroll
  * sits (no scrubbed layer to desync). Every entry shows in full — role, place,
  * a short dispatch of what I actually did, and a few figures from it — so
- * there's no hover-expand to reflow the page. One security phrase stays redacted
- * until you scroll it into the clear. Entrance
+ * there's no hover-expand to reflow the page. One security phrase rattles into place
+ * as you reach it, in the same ink as the rest. Entrance
  * staggers in once; reduced motion just reads it static.
  *
  * As you scroll the ledger, a red line of ink draws itself down the left
@@ -42,7 +42,7 @@ function Plain({ text }) {
   return (
     <>
       {text.slice(0, i)}
-      <Redacted trigger="scroll" tone="red">
+      <Redacted trigger="scroll">
         {REDACT}
       </Redacted>
       {text.slice(i + REDACT.length)}
@@ -206,7 +206,16 @@ export default function Experience() {
                     </span>
                   )}
                 </h3>
-                <p className="led-org">{entry.org}</p>
+                <p className="led-org">
+                  {entry.url ? (
+                    <a href={entry.url} target="_blank" rel="noopener noreferrer">
+                      {entry.org}
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    entry.org
+                  )}
+                </p>
                 <p className="led-story" data-ink>
                   <Plain text={entry.story} />
                 </p>
