@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
+import stanceUrl from './stance.webp';
 import { HOME, letterpress, setName } from './letterpress';
 
 /**
@@ -14,7 +15,9 @@ import { HOME, letterpress, setName } from './letterpress';
 let reel = null;
 export function loadReel() {
   reel ||= (async () => {
-    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip'))))]);
+    const stance = new Image();
+    stance.src = stanceUrl;
+    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip')))), stance.decode()]);
     // from memory, so it can't stall halfway
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) });
@@ -22,7 +25,7 @@ export function loadReel() {
       video.oncanplaythrough = yes;
       video.onerror = no;
     });
-    return { film, video };
+    return { film, video, stance };
   })();
   reel.catch(() => (reel = null)); // it can be tried again
   return reel;
@@ -43,7 +46,7 @@ function centred(home) {
 }
 
 export async function playReel({ home, from, onOpen, onHome, onEnd }) {
-  const { film, video } = await loadReel();
+  const { film, video, stance } = await loadReel();
   // asked for again from the page: the name first goes to where the film finds it
   const again = !from;
   const ghost = again ? centred(home) : null;
@@ -74,7 +77,7 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
 
   let show;
   try {
-    show = film.createFilm({ canvas: screen, video, name: setName(from) });
+    show = film.createFilm({ canvas: screen, video, stance, name: setName(from) });
     await video.play(); // (if it won't, better to know now)
     video.pause();
     video.currentTime = 0;

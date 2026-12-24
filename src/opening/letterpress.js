@@ -6,15 +6,20 @@ import { token } from './colours';
  * first and the rest trails after it, and halves that come near each other join
  * the way drops do (their shapes are blurred together and cut off at a level).
  *
+ * They go home the way iron goes to a magnet. Each half hangs, feels the pull and
+ * trembles, then goes, slowly and then all at once. The side of it that's nearer
+ * goes first and the rest is drawn out behind. The two halves of a letter pull up
+ * just short of each other, reach across, and snap shut.
+ *
  * The letters are the page's own (`home`: the masthead's), drawn exactly where
  * the page has them. They can start somewhere else (`from`: the same letters at
  * another size, mid-screen, say). Then the halves open, stream across the page,
  * and only close up as they settle where they belong.
  */
-export const HOME = 1.86; // s, from coming apart to being whole, at home
-const LIFT = 0.4; // s: they hang open this long before they set off
-const FLY = 1; // s, each half's own journey
-const NX = 10;
+export const HOME = 2.26; // s, from coming apart to being whole, at home
+const HANG = 0.4; // s: they hang open at least this long before the pull gets them
+const FLY = 0.82; // s, each half's own journey
+const NX = 12;
 const NY = 9;
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -33,6 +38,8 @@ uniform vec2 S,mid;uniform vec3 cut,from;uniform float t,cap,ride;
 out vec2 uv;out vec2 at;out float far,open;
 float go(float x){return x<=0.?0.:x>=1.?1.:1.-pow(1.-x,3.);}
 float both(float x){x=clamp(x,0.,1.);return x<.5?4.*x*x*x:1.-pow(-2.*x+2.,3.)/2.;}
+// how far a magnet has got something: barely, barely, there
+float pull(float w){float x=clamp(w,0.,1.);return 1.-pow(1.-pow(x,2.7),1.7);}
 void main(){
   float x=cell.x+p.x*cell.z;
   float line=cut.x+cut.y*(x-cut.z);
@@ -42,26 +49,45 @@ void main(){
   uv=tex.xy+vec2(p.x,(y-cell.y)/cell.w)*tex.zw;
   far=abs(y-line);
   float q=clamp(far/cap,0.,1.);
+  vec2 c=vec2(cell.x+cell.z*.5,mix(line,edge,.5)); // its middle, at home
+  vec2 cs=from.xy+(c-mid)*from.z; // and where that starts
+  vec2 way=c-cs;vec2 to=way/max(length(way),1.);
+  vec2 r=vec2(x,y)-c;
   // it opens along the line, T to L; the cut edge goes first and what's further off trails it
   float s=t-who.y*.13-q*.15;
-  float w=t-${LIFT.toFixed(2)}-who.y*.24-(who.x>0.?.06:0.)-q*.05;
-  float h=ride>=0.?ride:both(w/${FLY.toFixed(2)});
-  float e=go(s/.42)*(1.-both((w-.42)/.6));
-  open=clamp(e,0.,1.);
-  float k=mix(from.z,1.,h); // how big it is on the way
-  vec2 d=vec2(who.x*cap*(.15+.10*who.z),who.x*cap*(.27+.13*who.w))*e;
+  float e=go(s/.42);
+  // then the pull. No two feel it at the same moment
+  float off=${HANG.toFixed(2)}+who.y*.16+who.z*.26+(who.x>0.?.05:0.);
+  float w=(t-off)/${FLY.toFixed(2)};
+  float ahead=dot(r,to)/cap; // the near side of it leads, the far side follows
+  float v=w+ahead*.3*smoothstep(1.4,.85,w);
+  float h=ride>=0.?ride:pull(v);
+  float speed=ride>=0.?0.:pull(w+.06)-pull(w-.06);
+  float nerve=ride>=0.?0.:smoothstep(-.3,.02,w)*smoothstep(.34,.05,w);
+  float near_=smoothstep(.62,1.,w);
+  e*=1.-near_;
+  // home, the halves hold off a moment and reach for each other
+  float snap=t-off-${(FLY + 0.05).toFixed(2)};
+  float shut=clamp(snap/.13,0.,1.);shut*=shut*shut;
+  float gap=ride>=0.?0.:near_*(1.-shut)*.17;
+  open=clamp(e+gap*3.,0.,1.);
+  // drawn out along the way it's going, so it's thinner across it
+  vec2 side=vec2(-to.y,to.x);
+  r=to*dot(r,to)+side*dot(r,side)/(1.+speed*2.4);
+  float a=who.x*(who.w-.45)*(.3*e+.5*sin(3.14159*clamp(w,0.,1.))*step(ride,0.));
+  r=vec2(r.x*cos(a)-r.y*sin(a),r.x*sin(a)+r.y*cos(a));
+  vec2 d=vec2(who.x*cap*(.17+.10*who.z),who.x*cap*(.25+.13*who.w))*e;
   d.x+=sin(q*3.2+t*4.6+who.y*7.)*cap*.075*e;
   d.y+=sin(p.x*3.4+t*4.4+who.y*13.)*cap*.075*e;
-  // a slow lean about its own middle
-  vec2 c=vec2(cell.x+cell.z*.5,mix(line,edge,.5));
-  float a=who.x*(who.w-.45)*.26*e;
-  vec2 r=vec2(x,y)-c;r=vec2(r.x*cos(a)-r.y*sin(a),r.x*sin(a)+r.y*cos(a));
-  // landing, it closes with a small ring to it
-  float ring=w-.98;d.y+=ring>0.?who.x*sin(ring*34.)*exp(-ring*13.)*cap*.016:0.;
+  d+=to*cap*.05*nerve*sin(t*58.+who.z*40.+ahead*2.)+to*cap*.09*nerve*max(0.,ahead); // it feels it
+  d.y+=who.x*cap*gap;
+  d.y-=who.x*cap*.13*gap/.17*(1.-q)*(1.-q)*sin(3.14159*p.x); // reaching across
+  float ring=snap-.13;d.y+=ring>0.&&ride<0.?who.x*sin(ring*44.)*exp(-ring*13.)*cap*.035*(.35+q):0.;
   vec2 o=c+r+d; // where it'd be at home
-  vec2 away=from.xy+(o-mid)*from.z; // and where it started
-  vec2 way=(mid-from.xy);
-  vec2 bow=vec2(way.y,-way.x)*sin(3.14159*h)*(ride>=0.?0.:who.x*(.10+.22*who.z)); // no two take the same road
+  float k=from.z;
+  vec2 away=cs+(r+d)*k; // and at the start
+  // round, along the field, not straight
+  vec2 bow=side*length(way)*sin(3.14159*sqrt(clamp(h,0.,1.)))*(ride>=0.?0.:who.x*(.07+.17*who.z));
   o=mix(away,o,h)+bow;
   gl_Position=vec4(o.x/S.x*2.-1.,1.-o.y/S.y*2.,0,1);
 }`;
@@ -134,7 +160,7 @@ export function setName(letters, scale = 2) {
     g.font = font;
     g.fillText(l.textContent, 0, 0);
   });
-  return { canvas, w: canvas.width / scale, h: canvas.height / scale, x: left - pad, y: top, cap, base, perch: boxes[4].left + boxes[4].width * 0.3, line: cutLine(base, cap, left, right) };
+  return { canvas, w: canvas.width / scale, h: canvas.height / scale, x: left - pad, y: top, cap, base, line: cutLine(base, cap, left, right) };
 }
 
 const cutLine = (base, cap, left, right) => ({ y: base - cap * 0.47, slope: -0.035, x: (left + right) / 2 });
@@ -167,7 +193,7 @@ export function letterpress(home, from = null) {
   const f = from ? measure(from) : null;
   const start = f ? { x: f.x, y: f.y, scale: f.w / wide } : { x: midX, y: midY, scale: 1 };
   const put = (v) => start.y + (v - midY) * start.scale; // a height at home, at the start
-  const room = cap * 1.5;
+  const room = cap * 1.8;
   const W = window.innerWidth;
   const top = Math.max(0, Math.floor(Math.min(base - cap - room, put(base - cap) - room * start.scale)));
   const H = Math.min(window.innerHeight, Math.ceil(Math.max(base + room, put(base) + room * start.scale))) - top;
@@ -297,7 +323,7 @@ export function letterpress(home, from = null) {
       const goo = t <= 0 ? 0 : clamp(t / 0.12) * clamp((HOME * 1.02 - t) / 0.2);
       if (goo > 0) {
         gl.useProgram(B.p);
-        const r = (cap * mixed(start.scale, clamp((t - LIFT) / FLY)) * 0.03) / 2.2; // how far apart two halves can be and still reach
+        const r = (cap * mixed(start.scale, clamp((t - HANG) / FLY)) * 0.034) / 2.2; // how far apart two halves can be and still reach
         for (let i = 0; i < 2; i++) {
           bind(i ? soft[0].x : sharp.x, 0);
           gl.uniform2f(B.u('d'), i ? 0 : r / W, i ? r / H : 0);
