@@ -4,6 +4,8 @@ import EngravedHeadline from '../press/EngravedHeadline';
 import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
 import { DECK, HEADLINE } from '../data/lines';
+import { performCut } from '../life/cut';
+import { prefs } from '../life/prefs';
 
 /**
  * The opening — a clean editorial nameplate over a two-column lead: the story
@@ -15,6 +17,29 @@ import { DECK, HEADLINE } from '../data/lines';
  */
 export default function Hero() {
   const rootRef = useRef(null);
+  const again = useRef(null); // Kern, while he's back for another go
+
+  // click the name and he comes back and cuts it again (scroll off and he's gone)
+  const encore = (e) => {
+    if (prefs.reduced || again.current) return;
+    const plate = e.currentTarget;
+    const from = window.scrollY;
+    const over = () => {
+      window.removeEventListener('scroll', away);
+      plate.classList.remove('is-cutting');
+      again.current = null;
+    };
+    const away = () => {
+      if (Math.abs(window.scrollY - from) < 6) return;
+      again.current?.skip();
+      again.current?.stop();
+    };
+    plate.classList.add('is-cutting');
+    again.current = performCut({ letters: [...plate.querySelectorAll('.np-sort')], host: document.body, headroom: 48, onEnd: over });
+    if (!again.current) return over();
+    window.addEventListener('scroll', away, { passive: true });
+  };
+  useEffect(() => () => again.current?.stop(), []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -80,7 +105,7 @@ export default function Hero() {
           </div>
           <div className="mast-rule" aria-hidden="true" />
 
-          <h1 className="mast-plate" aria-label="Tejal Goyal">
+          <h1 className="mast-plate" aria-label="Tejal Goyal" onClick={encore}>
             <Nameplate text="TEJAL GOYAL" />
           </h1>
 

@@ -119,6 +119,7 @@ export default function Nameplate({ text }) {
       const k = live ? live.width / (box.w || 1) : 1;
       const near =
         !!live &&
+        !plate.closest('.is-cutting') && // (Kern's at work: the letters stay as set)
         pointer.x > live.left - reach &&
         pointer.x < live.right + reach &&
         pointer.y > live.top - reach &&

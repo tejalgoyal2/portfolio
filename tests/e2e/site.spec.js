@@ -93,17 +93,21 @@ test('the press: a clean first paint, and the name on screen in every frame of t
       if (plate || window.__frames.length) {
         const cs = plate && getComputedStyle(plate);
         const inked = !!cs && cs.clipPath !== 'none' && !/100%/.test(cs.clipPath);
-        const copy = !!plate && inked && Number(cs.opacity) > 0.5;
+        // while Kern has it in pieces, the pieces are the name
+        const lifted = !!plate?.querySelector('.np-sort[style*="opacity: 0"]');
+        const pieces = document.querySelector('.cut-stage canvas')?.style.visibility === 'visible';
+        const copy = !!plate && inked && Number(cs.opacity) > 0.5 && (!lifted || pieces);
         const paperUp = !!paper && Number(getComputedStyle(paper).opacity) > 0.05;
         const real = !html.classList.contains('np-handoff') && !paperUp;
         window.__frames.push({ t: performance.now(), clip: cs?.clipPath || null, inked, copy, real, gone: !plate });
       }
-      if (window.__frames.length < 600) requestAnimationFrame(look);
+      if (window.__frames.length < 1500) requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
   });
   const errors = await open(page, { fresh: true });
-  await page.waitForTimeout(5000);
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 12000 });
+  await page.waitForTimeout(300);
   const frames = await page.evaluate(() => window.__frames);
   expect(frames.length).toBeGreaterThan(30);
   // the very first paint is a blank sheet: the plate is hidden until the roller inks it
@@ -382,37 +386,74 @@ test('also in this edition: the rest are one quiet line each, in two columns, ea
   await expect(page.locator('.ed-entry[data-name="claubi"] a.ed-row')).toHaveAttribute('href', 'https://github.com/tejalgoyal2/claubi');
 });
 
-test('the hero headline: opens into engraved lines under the cursor, then closes into the page’s own text', async ({ page }) => {
+test('the hero headline: red opens under the cursor and nowhere else, the words stay whole, then it closes', async ({ page }) => {
   const errors = await open(page);
   const h = page.locator('.mast-headline');
   await expect(h).toHaveAttribute('aria-label', 'Building software that feels obvious');
   await expect(h).not.toHaveClass(/is-engraving/, { timeout: 9000 }); // it has drawn itself in
-  // the share of the headline's box that's inked, as drawn on screen
   const box = await h.boundingBox();
-  const inked = async () => {
+  // how much of the headline's box is ink of either colour, and where the red is
+  const look = async () => {
     const png = (await page.screenshot({ clip: box })).toString('base64');
     return page.evaluate(async (b) => {
       const im = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob());
       const g = new OffscreenCanvas(im.width, im.height).getContext('2d');
       g.drawImage(im, 0, 0);
       const d = g.getImageData(0, 0, im.width, im.height).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) n += d[i + 1] < 90;
-      return n / (d.length / 4);
+      let ink = 0;
+      let far = 0;
+      let red = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        ink += d[i + 1] < 90;
+        if (d[i] > 110 && d[i + 1] < 70) {
+          red++;
+          far += ((i / 4) % im.width) / im.width > 0.75;
+        }
+      }
+      return { ink: ink / (d.length / 4), red, far };
     }, png);
   };
-  const solid = await inked();
-  for (let i = 0; i <= 24; i++) {
-    await page.mouse.move(box.x + (box.width * i) / 24, box.y + box.height * (0.5 + 0.3 * Math.sin(i / 3)));
+  const rest = await look();
+  expect(rest.red).toBe(0);
+  for (let i = 0; i <= 16; i++) {
+    await page.mouse.move(box.x + box.width * (0.1 + (0.2 * i) / 16), box.y + box.height * 0.5);
     await page.waitForTimeout(16);
   }
   await expect(h).toHaveClass(/is-engraving/);
-  const open_ = await inked();
-  expect(open_).toBeLessThan(solid * 0.85);
-  expect(open_).toBeGreaterThan(solid * 0.3); // still words
+  await page.waitForTimeout(250);
+  const live = await look();
+  expect(live.red).toBeGreaterThan(200);
+  expect(live.far).toBe(0); // the far side of the line hasn't noticed
+  expect(live.ink).toBeGreaterThan(rest.ink * 0.93); // no paper shows through the letters
   await page.mouse.move(700, 880);
   await expect(h).not.toHaveClass(/is-engraving/, { timeout: 9000 });
-  expect(Math.abs((await inked()) - solid)).toBeLessThan(solid * 0.02);
+  expect(Math.abs((await look()).ink - rest.ink)).toBeLessThan(rest.ink * 0.02);
+  expect(errors).toEqual([]);
+});
+
+const cutting = (page) => page.evaluate(() => [...document.querySelectorAll('.np-sort')].filter((l) => l.style.opacity === '0').length);
+
+test('Kern: cuts the name on a first visit, and it lands whole', async ({ page }) => {
+  const errors = await open(page, { fresh: true });
+  await expect(page.locator('.cut-stage')).toBeAttached();
+  await expect.poll(() => cutting(page), { intervals: [60] }).toBe(10); // ten letters, off the page while their halves move
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 9000 });
+  await expect(page.locator('.cut-stage')).toHaveCount(0);
+  expect(await cutting(page)).toBe(0);
+  await expect(page.locator('.mast-plate')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Kern: a key skips him, and clicking the name brings him back', async ({ page }) => {
+  const errors = await open(page, { fresh: true });
+  await expect.poll(() => cutting(page), { intervals: [60] }).toBe(10);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cut-stage')).toHaveCount(0);
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 4000 });
+  await page.locator('.mast-plate').click();
+  await expect.poll(() => cutting(page), { intervals: [60] }).toBe(10);
+  await expect(page.locator('.cut-stage')).toHaveCount(0, { timeout: 9000 });
+  expect(await cutting(page)).toBe(0);
   expect(errors).toEqual([]);
 });
 

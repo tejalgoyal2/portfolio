@@ -115,6 +115,10 @@ html.press-booting { overflow: hidden; }
   opacity: 0;
 }
 
+/* Kern's stage, over the name (src/life/cut.js) */
+.cut-stage { position: fixed; inset: 0; z-index: 9990; overflow: hidden; pointer-events: none; }
+.cut-dark { position: absolute; inset: 0; background: var(--ink); opacity: 0; }
+
 /* while the loader's plate is flying into the masthead, the real one waits under it */
 html.np-handoff .mast-plate { visibility: hidden; }
 .mast-band .mast-rule { transform-origin: 50% 50%; }

@@ -45,6 +45,14 @@ function Card({ cert, holder, going, onOpen }) {
       />
       <p className="cert-fact">
         <strong>{e.title}.</strong> {e.fact}
+        {e.more && (
+          <>
+            {' '}
+            <a href={e.more[1]} target="_blank" rel="noopener noreferrer">
+              More at {e.more[0]} <span aria-hidden="true">↗</span>
+            </a>
+          </>
+        )}
       </p>
     </div>
   );

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { fontsReady } from '../life/fonts';
+import { performCut } from '../life/cut';
 
 /**
  * Press start — a blank cream sheet feeds in, an ink roller lays the nameplate
  * TEJAL GOYAL, a red plate rides off-register and settles home, the edition
- * line stamps. ~2s, skippable (any key/click), once per session.
+ * line stamps. Then Kern walks in and cuts the name in two, and it flows back
+ * together (src/life/cut.js). ~5s, skippable at any point (a key, a click or a
+ * scroll), once per session.
  * On finish it sets sessionStorage and dispatches `press:loaded` so the masthead
  * sets its lead story — and the name doesn't leave: the printed plate glides
  * straight into the masthead's nameplate while the sheet around it
@@ -36,9 +39,12 @@ export default function Loader() {
     document.documentElement.classList.add('press-booting');
 
     let detachSkip;
+    let cut = null;
     const finish = () => {
       if (finishedRef.current) return;
       finishedRef.current = true;
+      // skipped halfway: the name is whole again before it goes anywhere
+      if (!cut?.over) cut?.stop();
       detachSkip?.();
 
       sessionStorage.setItem(SESSION_KEY, '1');
@@ -46,6 +52,7 @@ export default function Loader() {
 
       const unlock = () => {
         releaseHold();
+        cut?.stop();
         window.__lenis?.start();
         document.documentElement.classList.remove('press-booting');
         setDone(true);
@@ -85,7 +92,7 @@ export default function Loader() {
           .to(plate, { x: dx, y: dy, scale: s, duration: FLY, ease: 'power3.inOut' }, 0.08)
           // the sheet thins into the page once the name has cleared the lead
           // story, and is gone just as it settles home
-          .to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.65, ease: 'power1.inOut' }, 0.7)
+          .to(root.querySelectorAll('.loader-paper, .cut-stage'), { opacity: 0, duration: 0.65, ease: 'power1.inOut' }, 0.7)
           .fromTo(rules, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power3.out', stagger: 0.08 }, 0.85)
           .add(loaded, 0.95)
           // home: the real plate shows and the copy goes in the same frame, then the ink runs along it
@@ -106,7 +113,22 @@ export default function Loader() {
       }
 
       // the press waits on a blank sheet until the type has arrived (a second at most)
-      const tl = gsap.timeline({ onComplete: finish, paused: true });
+      const tl = gsap.timeline({ paused: true });
+      // no WebGL2: the name simply goes home once it's printed
+      const enter = () => {
+        if (finishedRef.current) return;
+        cut = performCut({
+          letters: [...root.querySelectorAll('.loader-plate .np-sort')],
+          host: root,
+          // the small print clears out of the way of the pieces
+          onStrike: () => gsap.to(root.querySelectorAll('.loader-kicker, .loader-edition'), { opacity: 0, duration: 0.35 }),
+          onDone: () => {
+            if (cut) cut.over = true;
+            finish();
+          },
+        });
+        if (!cut) gsap.delayedCall(0.45, finish);
+      };
       fontsReady(1000).then(() => tl.play());
       tl.to('.loader-kicker', { opacity: 1, duration: 0.45, ease: 'power1.out' })
         // ink roller lays the nameplate left → right
@@ -132,7 +154,7 @@ export default function Loader() {
           { scale: 1, opacity: 1, rotate: 0, duration: 0.5, ease: 'back.out(1.6)' },
           0.95
         )
-        .to({}, { duration: 0.45 }); // hold the front page a beat
+        .add(enter, 0.92);
     }, root);
 
     // a click, a key or a scroll skips ahead to the hand-off; the scroll itself
@@ -159,6 +181,7 @@ export default function Loader() {
     return () => {
       detachSkip?.();
       releaseHold();
+      cut?.stop();
       ctx.revert();
       // never strand the page locked
       window.__lenis?.start();

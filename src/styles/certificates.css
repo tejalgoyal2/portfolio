@@ -34,6 +34,8 @@
 .cert-eq mtd { padding: 0.12em 0; text-align: left; }
 .cert-eq .live { color: var(--red); font-variant-numeric: tabular-nums; }
 .cert-fact { margin: 0; max-width: 46ch; font-family: var(--font-read); font-size: 1.1rem; line-height: 1.45; text-wrap: pretty; color: var(--ink-soft); }
+.cert-fact a { color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; white-space: nowrap; }
+.cert-fact a:hover { text-decoration-thickness: 2px; }
 .cert-fact strong { font-weight: 400; font-style: italic; color: var(--ink); }
 
 /* the subjects */

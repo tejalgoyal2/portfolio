@@ -2,11 +2,11 @@ import { gsap } from 'gsap';
 import { prefs } from './prefs';
 
 /**
- * Solid letters that open into engraving. Where the cursor passes, the ink of
- * the headline splits into fine lines, the way a banknote is engraved, and the
- * lines flow round the cursor like something liquid; lines that are stretched
- * furthest blush red. Leave them alone and they flow back, thicken, and close
- * into plain solid type. It enters the same way: thin lines first, from the
+ * Solid letters with red inside. Right under the cursor, and only there, the
+ * ink of the headline splits into fine lines, the way a banknote is engraved;
+ * what shows between them is red, never paper, so the words stay whole. The
+ * lines flow round the cursor like something liquid. Leave them alone and they
+ * flow back, thicken, and close into plain solid type. It enters the same way: thin lines first, from the
  * left, filling in until the words are there.
  *
  * It's a real (small) fluid: the cursor pushes a velocity field, kept free of
@@ -27,7 +27,7 @@ const CELL = 5; // one cell of the velocity field, CSS px
 const MAP_CELL = 2;
 const JACOBI = 16;
 const REACH = 40; // how close to the words the cursor starts to count
-const SETTLE = 3.4; // s after the last push that everything is flat again
+const SETTLE = 2.4; // s after the last push that everything is flat again
 const ENTER = 1.5; // s
 
 const VS = `#version 300 es
@@ -46,13 +46,13 @@ void main(){o=vec4((texture(q,uv+vec2(e.x,0)).x+texture(q,uv-vec2(e.x,0)).x+text
 void main(){vec2 u=texture(v,uv).xy-.5*vec2(texture(q,uv+vec2(e.x,0)).x-texture(q,uv-vec2(e.x,0)).x,texture(q,uv+vec2(0,e.y)).x-texture(q,uv-vec2(0,e.y)).x);
 vec2 w=smoothstep(vec2(0),vec2(.05),uv)*smoothstep(vec2(0),vec2(.05),1.-uv);o=vec4(u*w.x*w.y,0,0);}`,
   advect: `uniform sampler2D v;uniform float dt;
-void main(){vec2 u=texture(v,uv).xy;o=vec4(texture(v,uv-u*dt/S).xy*exp(-2.1*dt),0,0);}`,
+void main(){vec2 u=texture(v,uv).xy;o=vec4(texture(v,uv-u*dt/S).xy*exp(-3.4*dt),0,0);}`,
   // xy: how far the ink here has come; z: how far it's opened into lines
   map: `uniform sampler2D m,v;uniform vec2 cur;uniform float dt,on;
 void main(){vec2 u=texture(v,uv).xy;vec4 a=texture(m,uv-u*dt/S);
-vec2 d=(a.xy-u*dt)*exp(-2.3*dt);float c=length(uv*S-cur);
-float near=on*exp(-c*c/7200.);
-float z=max(a.z*exp(-1.5*dt),smoothstep(8.,170.,length(u)));
+vec2 d=(a.xy-u*dt)*exp(-3.4*dt);float c=length(uv*S-cur);
+float near=on*exp(-c*c/3000.);
+float z=a.z*exp(-3.2*dt);
 z+=(max(z,near)-z)*(1.-exp(-7.*dt));o=vec4(d,z,1);}`,
   draw: `uniform sampler2D t,m;uniform vec2 cur,box;uniform float on,enter,gauge;uniform vec3 ink,red;
 void main(){vec4 a=texture(m,uv);vec2 x=uv*S;float c=length(x-cur);
@@ -61,13 +61,13 @@ float k=texture(t,uv+a.xy*.32/S).a;
 // the lines: an even ruling, carried by the flow and lifted over the cursor
 float y=(x.y+a.y*.62+a.x*.10-on*gauge*3.4*exp(-c*c/5600.))/gauge;
 float f=abs(fract(y)-.5)*2.;
-float w=mix(1.25,.46,s);
+float w=mix(1.25,.2,s);
 // coming in: from nothing to hairlines to solid, left to right
 float p=clamp(enter*1.9-(x.x-box.x)/box.y*.9,0.,1.);
 w=mix(-.25,w,p*p*(3.-2.*p));
 float aa=fwidth(y)*2.2;float l=smoothstep(w+aa,w-aa,f);
-float hot=smoothstep(34.,62.,length(a.xy))*s;
-float A=k*l;o=vec4(mix(ink,red,hot)*A,A);}`,
+// the letters never lose any ink: what opens between the lines is red
+float A=k*mix(l,1.,smoothstep(.55,1.,p));o=vec4(mix(red,ink,l)*A,A);}`,
 };
 
 function build(gl) {
@@ -271,7 +271,7 @@ export function startEngrave(el) {
       // a push the size of the cursor's own speed, held to something the letters can take
       const speed = Math.hypot(dx, dy) / dt;
       const f = (0.17 * Math.min(1, 1000 / speed)) / dt;
-      turn('v', 'splat', { v: v[0].x, a: [at.px, at.py], b: [at.x, at.y], f: [dx * f, dy * f], r: Math.max(26, gauge * 6.4) });
+      turn('v', 'splat', { v: v[0].x, a: [at.px, at.py], b: [at.x, at.y], f: [dx * f, dy * f], r: Math.max(20, gauge * 4.4) });
     }
     at.px = at.x;
     at.py = at.y;
