@@ -7,6 +7,18 @@ import CountUp from '../press/CountUp';
 import { onLayout } from '../life/layout';
 
 /**
+ * FOR WHOEVER WORKS ON EXPERIENCE NEXT
+ *
+ * What it is: where I've worked, newest first, each told as a short dispatch with a few
+ * figures from it.
+ * To add a job: an entry at the top of src/data/experience.js, and take `active` off the last
+ * one (give it a `to`). The line down the margin, the count-ups, the agents' edition,
+ * resume.json and the MCP server follow by themselves.
+ * Rules: what I did and what came of it, first person, no resume verbs. Three figures at most,
+ * and each one I could explain in an interview. Nothing about a colleague by name, and no
+ * totals of anybody's money.
+ * Not used yet: a job opening out to its one best story.
+ *
  * Experience — the working history on the first dark spread. The section owns
  * its ink background, so the bright text is legible no matter where the scroll
  * sits (no scrubbed layer to desync). Every entry shows in full — role, place,
@@ -166,7 +178,7 @@ export default function Experience() {
       <div className="press-container">
         <header className="led-head" data-depart="lift">
           <span className="kicker">Experience</span>
-          <KineticHeadline as="h2" font="name" className="led-headline">
+          <KineticHeadline as="h2" font="name" className="led-headline" play="tally">
             Where it counted
           </KineticHeadline>
         </header>

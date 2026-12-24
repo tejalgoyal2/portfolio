@@ -6,8 +6,16 @@ import { BLOG_POSTS } from '../data/blog';
 import { createTow } from '../life/tow';
 import { onLayout } from '../life/layout';
 import KineticHeadline from '../press/KineticHeadline';
+import { session } from '../life/store';
 
 /**
+ * FOR WHOEVER WORKS ON WRITING NEXT
+ *
+ * What it is: the latest posts from the blog, as clippings on a strip a little plane tows in.
+ * To add a post: write it on the blog. .github/workflows/sync-blog.yml runs
+ * scripts/sync-blog.mjs, which writes src/data/blog.js; don't edit that file by hand.
+ * Rules: ten at most, newest first. The strip can always be dragged, whatever else is going on.
+ *
  * Writing — a horizontal filmstrip of cream clippings on the dark spread. The
  * marquee auto-scrolls via the shared GSAP ticker (no own rAF). Each card tilts
  * in real CSS 3D toward the cursor — pointer-tracked rotateX/Y + a lift on Z,
@@ -33,11 +41,7 @@ import KineticHeadline from '../press/KineticHeadline';
 const CRAWL = 27; // px/s at rest
 const TOWED_KEY = 'press-towed';
 const towedYet = () => {
-  try {
-    return !!sessionStorage.getItem(TOWED_KEY);
-  } catch {
-    return false;
-  }
+  return !!session.get(TOWED_KEY);
 };
 
 function formatDate(d) {
@@ -157,11 +161,7 @@ export default function Blog() {
       // the strip keeps the plane's speed, and the crawl's spring brings it down
       v = speed();
       a = 0;
-      try {
-        sessionStorage.setItem(TOWED_KEY, '1');
-      } catch {
-        /* private mode: it may fly again next visit */
-      }
+      session.set(TOWED_KEY, '1');
     };
     const land = () => {
       // gone: off the edge, or the section left the screen mid-flight
@@ -170,11 +170,7 @@ export default function Blog() {
         loop.filled = true;
         v = CRAWL;
         a = 0;
-        try {
-          sessionStorage.setItem(TOWED_KEY, '1');
-        } catch {
-          /* fine */
-        }
+        session.set(TOWED_KEY, '1');
       }
       tow?.hide();
       flight = null;
@@ -390,7 +386,7 @@ export default function Blog() {
     <section className="opdesk" id="blog" data-ground="ink" data-section="writing">
       <header className="opdesk-header" data-depart="lift">
         <p className="opdesk-kicker">Writing</p>
-        <KineticHeadline as="h2" font="impact" className="opdesk-title">
+        <KineticHeadline as="h2" font="impact" className="opdesk-title" play="duck">
           THE STORIES BEHIND THE WORK
         </KineticHeadline>
         {/* the dateline: how much there is, and how fresh */}

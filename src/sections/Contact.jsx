@@ -9,6 +9,15 @@ import githubIcon from '../life/brands/github.svg?url';
 import linkedinIcon from '../life/brands/linkedin.svg?url';
 
 /**
+ * FOR WHOEVER WORKS ON CONTACT NEXT
+ *
+ * What it is: how to reach me, my resume (public/resume.pdf: replace the file, nothing else),
+ * the gratitude sheet, and the car.
+ * Rules: the right-hand column belongs to the cube, which stays there on the screen while the
+ * page goes by (src/gl/presence.js): keep it clear, or say in `measure` there that it isn't.
+ * Everything's readable with nothing animated.
+ * Not used yet: anything beside the gratitude sheet. Tejal's keeping that for something.
+ *
  * Let's talk — the oxblood finale. The cube comes back out of the margin to
  * finish its solve beside the headline; under the gratitude sheet, the car
  * drives in along the road. Reveal is pure progressive enhancement with
@@ -64,7 +73,7 @@ export default function Contact() {
               className="contact-title"
               spread={false}
               inview
-              showLoose
+              play="quote"
             >
               LET&rsquo;S TALK
             </KineticHeadline>
@@ -115,7 +124,8 @@ export default function Contact() {
 
         <footer className="contact-colophon">
           <p className="contact-colophon-text">
-            Written, set and occasionally broken by me (and Claude).
+            Written, set and occasionally broken by me (and Claude).{' '}
+            <a href="/agents">There&rsquo;s an edition for AI agents, too.</a>
           </p>
         </footer>
       </div>
