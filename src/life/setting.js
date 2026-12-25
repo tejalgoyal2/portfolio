@@ -43,10 +43,14 @@ export function cue(name) {
   }
 }
 /*
- * Two more cues, only ever given when the opening's played again:
- *   gust   he's coming: everything on the front page gets out of the way
- *   cut    and there he goes
- *   click  the sword's home
+ * Another comes before any of these, on a first visit: `ready`, once the type's in and
+ * before anything moves, for whatever can be set up ahead of its turn.
+ *
+ * And some more, only ever given when the opening's played again:
+ *   gust     he's coming: everything on the front page gets out of the way
+ *   cut      and there he goes
+ *   sheathe  the sword's on its way home
+ *   hush     that's it, or somebody's had enough of it
  */
 
 /**

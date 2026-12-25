@@ -517,6 +517,41 @@ test('the opening: the replay button clears the page for it, and all of it comes
   expect(errors).toEqual([]);
 });
 
+test('the opening: a phone gets it too, set for a tall screen', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const errors = await open(page, { fresh: true });
+  await expect(page.locator('.cut-stage')).toBeAttached();
+  if (await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"')))
+    await expect(page.locator('.cut-stage.reel .reel-skip')).toHaveText('Tap to skip');
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 14000 });
+  await expect(page.locator('.cut-stage')).toHaveCount(0, { timeout: 5000 });
+  expect(await cutting(page)).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('the opening: played again, the sword can be heard: the slash, then it going home', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.heard = [];
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (when, from, len) {
+      if (this.buffer.duration > 2 && len > 0.5) window.heard.push({ at: performance.now(), from });
+      return start.call(this, when, from, len);
+    };
+  });
+  await open(page);
+  test.skip(!(await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"'))), 'this browser gets Kern');
+  await page.getByRole('button', { name: 'Replay the opening' }).click();
+  await expect.poll(() => page.evaluate(() => window.heard.length), { timeout: 12000 }).toBe(2);
+  const [slash, home] = await page.evaluate(() => window.heard);
+  expect(slash.from).toBeLessThan(0.2);
+  expect(home.from).toBeGreaterThan(1.1);
+  expect(home.at - slash.at).toBeGreaterThan(900); // as far apart as they are in the film
+  expect(home.at - slash.at).toBeLessThan(1500);
+});
+
 test('the opening: without the clip, Kern goes on instead', async ({ page }) => {
   await page.route('**/*.mp4', (r) => r.abort());
   await open(page, { fresh: true });

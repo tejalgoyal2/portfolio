@@ -1,3 +1,4 @@
+import swordUrl from '../opening/sword.m4a';
 import { settings } from './settings';
 
 /**
@@ -82,59 +83,61 @@ export function clack(dur = 0.3) {
   }
 }
 
-/** A breath of noise that rises to `to` and falls away: air, or steel along wood. */
-function sweep(t, { at = 0, len, from, to, q = 0.8, gain, out }) {
-  const src = ac.createBufferSource();
-  src.buffer = noise;
-  src.loop = true;
-  const f = ac.createBiquadFilter();
-  f.type = 'bandpass';
-  f.Q.value = q;
-  f.frequency.setValueAtTime(from, t + at);
-  f.frequency.exponentialRampToValueAtTime(to, t + at + len * 0.55);
-  f.frequency.exponentialRampToValueAtTime(from, t + at + len);
-  const g = ac.createGain();
-  g.gain.setValueAtTime(0.0001, t + at);
-  g.gain.exponentialRampToValueAtTime(gain, t + at + len * 0.5);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
-  src.connect(f).connect(g).connect(out);
-  src.start(t + at);
-  src.stop(t + at + len + 0.02);
+/*
+ * His sword (src/opening), when the opening's been asked for again. The one sound
+ * here that isn't made up on the spot: it's cut from the same shot he is. sword.m4a
+ * has two in it: the slash, and the blade going home, which is a scrape along the
+ * mouth of the sheath, laid together from the steel in the shot, and its click.
+ */
+const SLASH = { from: 0.05, len: 1.1, pan: [0.75, -0.75], level: 0.5 }; // it goes by, right to left
+const SHEATHE = { from: 1.25, len: 1.3, pan: [-0.3, 0.12], level: 0.62 };
+let sword = null;
+let playing = [];
+
+/** Fetch it. (It's 40 kB, and only if there's going to be something to hear.) */
+export function warmSword() {
+  if (!settings.sound || !ac || sword) return;
+  sword = fetch(swordUrl)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no sword'))))
+    .then((b) => ac.decodeAudioData(b))
+    .then((buffer) => {
+      // some decoders leave a little silence on the front: the slash is what tells
+      const d = buffer.getChannelData(0);
+      const first = d.findIndex((v) => Math.abs(v) > 0.004) / buffer.sampleRate;
+      sword = { buffer, late: first - SLASH.from };
+      swing({ ...SLASH, len: 0.01, level: 0 }); // (once, unheard: the first time takes longest)
+    })
+    .catch(() => (sword = null));
 }
 
-const quietly = (level, play) => {
-  if (!settings.sound) return;
+function swing({ from, len, pan: [a, b], level }) {
+  if (!settings.sound || !sword?.buffer) return;
   try {
-    warmSound();
-    const out = ac.createGain();
-    out.gain.value = level;
-    out.connect(ac.destination);
-    play(ac.currentTime + 0.004, out);
+    const t = ac.currentTime;
+    const src = ac.createBufferSource();
+    src.buffer = sword.buffer;
+    const g = ac.createGain();
+    g.gain.value = level;
+    const p = ac.createStereoPanner();
+    p.pan.setValueAtTime(a, t);
+    p.pan.linearRampToValueAtTime(b, t + 0.6);
+    src.connect(p).connect(g).connect(ac.destination);
+    src.start(t, Math.max(0, from + sword.late), len);
+    playing.push({ src, g });
+    src.onended = () => (playing = playing.filter((s) => s.src !== src));
   } catch {
     /* no audio, then */
   }
-};
-
-/** He goes by: air, and the edge of a blade in it. (Only when the opening's been asked for again.) */
-export const whoosh = () =>
-  quietly(0.3, (t, out) => {
-    sweep(t, { len: 0.55, from: 260, to: 1500, gain: 0.5, out });
-    sweep(t, { at: 0.06, len: 0.4, from: 3200, to: 7200, q: 3, gain: 0.12, out });
-  });
-
-/** The sword's home: a guard meeting its sheath, and the ring of it dying away. */
-export const click = () =>
-  quietly(0.4, (t, out) => {
-    burst(t, { at: 0, len: 0.02, freq: 3900, q: 4, gain: 0.8, out });
-    burst(t, { at: 0.012, len: 0.05, freq: 1500, q: 5, gain: 0.35, out });
-    for (const [freq, gain, len] of [[2960, 0.05, 0.5], [4430, 0.03, 0.36], [6270, 0.015, 0.22]]) {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(gain, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(g).connect(out);
-      o.start(t + 0.004);
-      o.stop(t + len + 0.02);
-    }
-  });
+}
+/** He goes by, and through. */
+export const slash = () => swing(SLASH);
+/** The sword goes home: `sheathe` when it starts to move, and it clicks when it's there (film.js, AT.slide and AT.click). */
+export const sheathe = () => swing(SHEATHE);
+/** Whoever's skipped it has heard enough. */
+export function hush() {
+  for (const { src, g } of playing) {
+    g.gain.setTargetAtTime(0, ac.currentTime, 0.03);
+    src.stop(ac.currentTime + 0.2);
+  }
+  playing = [];
+}

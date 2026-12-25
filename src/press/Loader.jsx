@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { fontsReady } from '../life/fonts';
-import { openPage } from '../life/setting';
-import { perform, warmUp } from '../opening';
+import { cue, openPage } from '../life/setting';
+import { perform, warmType, warmUp } from '../opening';
 
 /**
  * Press start — a blank cream sheet feeds in, an ink roller lays the nameplate
@@ -155,6 +155,12 @@ export default function Loader() {
           { scale: 1, opacity: 1, rotate: 0, duration: 0.5, ease: 'back.out(1.6)' },
           0.95
         )
+        // (by now the page is set in its own faces: what depends on them can be got ready)
+        .add(() => {
+          const home = letters('.mast-plate');
+          if (home.length) warmType(home);
+          cue('ready');
+        }, 0.2)
         .add(enter, 0.92);
     }, root);
 

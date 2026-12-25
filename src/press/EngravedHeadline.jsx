@@ -24,7 +24,15 @@ export default function EngravedHeadline({ lines, className = '' }) {
       if (ink) ink.enter();
       else el.classList.remove('is-waiting');
     };
-    const offs = [onCue('lead', go, true), onCue('gust', () => (ink ? ink.leave() : el.classList.add('is-waiting')), true)];
+    const early = () => {
+      ink ||= startEngrave(el);
+      ink?.ready();
+    };
+    const offs = [
+      onCue('ready', early),
+      onCue('lead', go, true),
+      onCue('gust', () => (ink ? ink.leave() : el.classList.add('is-waiting')), true),
+    ];
     return () => {
       gone = true;
       offs.forEach((off) => off());

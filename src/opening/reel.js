@@ -1,39 +1,65 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
 import stanceUrl from './stance.webp';
+import handsUrl from './hands.webp';
 import { cue } from '../life/setting';
 import { HOME, letterpress, setName, warmPress } from './letterpress';
 
 /**
- * The opening, run: fetches the clip and the film (film.js), plays the one
- * through the other, and when the name's been cut hands the pieces to
- * letterpress.js, which takes them home while he fades back into the page.
+ * The opening, run: fetches the film (film.js) and everything it's made of, plays
+ * it, and when the name's been cut hands the pieces to letterpress.js, which takes
+ * them home while he fades back into the page.
  *
  * Played again from the page (no `from`), there's nothing under it but the page:
  * the name comes down out of the masthead to where the film finds it, everything
  * else gets out of the way (`onStage`), and comes back once it's been cut.
  *
- * loadReel() fetches everything it needs and says when it's ready (or that it
- * can't be). playReel() has the same shape as performCut (cut.js), whose Kern
- * steps in whenever the film can't run.
+ * loadReel() fetches everything it needs, gets it ready while there's nothing to
+ * see, and says when it's done (or that it can't be). playReel() has the same shape
+ * as performCut (cut.js), whose Kern steps in whenever the film can't run.
  */
+const get = (url) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`no ${url}`))));
+/** A picture, opened up off the page's own thread. */
+async function open(url) {
+  const blob = await get(url);
+  try {
+    return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+  } catch {
+    const img = Object.assign(new Image(), { src: URL.createObjectURL(blob) }); // (an older browser)
+    await img.decode();
+    return img;
+  }
+}
+const coarse = () => window.matchMedia('(pointer: coarse)').matches;
 let reel = null;
 export function loadReel() {
-  warmPress();
+  const letters = warmPress();
   reel ||= (async () => {
-    const stance = Object.assign(new Image(), { src: stanceUrl });
-    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip')))), stance.decode()]);
+    const [film, blob, stance, hands] = await Promise.all([import('./film'), get(clipUrl), open(stanceUrl), open(handsUrl)]);
     // from memory, so it can't stall halfway
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) });
-    await new Promise((yes, no) => {
-      video.oncanplaythrough = yes;
-      video.onerror = no;
-    });
-    return { film, video, stance };
+    const [set] = await Promise.all([
+      film.develop({ stance, hands }),
+      new Promise((yes, no) => {
+        video.oncanplaythrough = yes;
+        video.onerror = no;
+        video.load();
+      })
+        .then(() => video.play()) // (if it won't by itself, better to know now)
+        .then(() => {
+          video.pause();
+          video.currentTime = 0;
+        }),
+    ]);
+    return { film, video, set };
   })();
   reel.catch(() => (reel = null)); // it can be tried again
-  return reel;
+  return Promise.all([reel, letters]).then(([made]) => {
+    if (made.set.alive()) return made;
+    reel = null; // the graphics card was taken away while it was put by
+    return loadReel();
+  });
 }
 
 /** The same letters, the size and place the loader prints them, unseen. */
@@ -51,7 +77,7 @@ function centred(home) {
 }
 
 export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
-  const { film, video, stance } = await loadReel();
+  const { film, video, set } = await loadReel();
   // asked for again from the page: the name first goes to where the film finds it
   const again = !from;
   const ghost = again ? centred(home) : null;
@@ -63,11 +89,11 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   const stage = document.createElement('div');
   stage.className = 'cut-stage reel';
   stage.setAttribute('aria-hidden', 'true');
-  const screen = document.createElement('canvas');
+  const screen = set.canvas;
   screen.className = 'reel-screen';
   const hint = document.createElement('p');
   hint.className = 'reel-skip';
-  hint.textContent = 'Click to skip';
+  hint.textContent = coarse() ? 'Tap to skip' : 'Click to skip';
   stage.append(screen, hint);
   const hide = (...els) => els.forEach((el) => (el.style.visibility = 'hidden'));
   const unhide = (...els) => els.forEach((el) => (el.style.visibility = 'visible'));
@@ -75,17 +101,12 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   let show;
   let type = null;
   try {
-    show = film.createFilm({ canvas: screen, video, stance, name: setName(from) });
-    type = letterpress(home, from, show.seen);
+    show = set.shoot({ video, name: setName(from) });
+    type = letterpress(home, from, { seen: show.seen, ease: show.warm() });
     if (!type) throw new Error('no letters');
     hide(type.canvas);
     screen.after(type.canvas);
-    await video.play(); // (if it won't, better to know now)
-    video.pause();
-    video.currentTime = 0;
-    show.warm();
   } catch {
-    // no WebGL, or the browser won't play it by itself
     show?.drop();
     type?.drop();
     ghost?.remove();
@@ -94,7 +115,9 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   type.draw(0.5, { crack: 1 }); // once unseen, so nothing's left to set up later
   type.draw(-1, { crack: 1 });
   document.body.append(stage);
-  if (!again) video.play();
+  screen.style.visibility = '';
+  video.currentTime = 0;
+  if (!again) video.play().catch(() => {}); // (whatever happens to it, the film goes on)
   letters.forEach((l) => (l.style.opacity = '0'));
 
   let ride = again ? 1 : 0; // how far the name still is from where the film finds it
@@ -113,51 +136,51 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
       onComplete() {
         ride = 0;
         if (done) return;
-        video.currentTime = 0;
-        video.play();
+        video.play().catch(() => {});
         unhide(screen);
         hide(type.canvas);
       },
     });
   }
 
+  let clock = 0; // s of film so far
   let t = 0; // s since the name came apart
-  let gone = false; // he's off
-  let shut = false; // and the sword's home
+  const heard = new Set(); // which of its moments have been called out
   let open = false;
   let done = false;
   let stopped = false;
-  let still = 0;
-  let was = -1;
 
+  const call = (name) => {
+    if (!again || heard.has(name)) return;
+    heard.add(name);
+    cue(name);
+  };
   const tick = (time, ms) => {
-    const dt = Math.min(0.034, ms / 1000);
+    const dt = Math.min(0.05, ms / 1000);
     if (ride > 0) {
       type.draw(0, { ride });
       return;
     }
-    const f = video.ended ? AT.last : video.currentTime * FPS;
-    if (!open) {
-      // stuck (the tab was away, the decoder gave up): don't keep anybody waiting
-      still = f === was ? still + dt : 0;
-      was = f;
-      if (still > 1.5) return skip();
-      if (f >= AT.split) {
-        open = true;
-        hint.remove();
-        unhide(type.canvas);
-        onOpen?.(HOME);
-      }
-    } else t += dt;
-    if (again && !gone && f >= AT.go) {
-      gone = true;
-      cue('cut');
+    // It keeps its own time: a video's clock only moves when its frames do, and in
+    // some browsers in steps. Until his face has been and gone, the two are kept
+    // together, by going a little slower or faster; nobody can tell
+    let pace = 1;
+    if (clock * FPS < AT.shut) {
+      const apart = video.currentTime - clock;
+      if (Math.abs(apart) > 0.045) pace = Math.max(0.4, Math.min(1.3, 1 + apart * 4));
     }
-    if (again && !shut && f >= AT.click) {
-      shut = true;
-      cue('click');
-    }
-    root.classList.toggle('is-night', show.render(f)); // (the scrollbar's strip is out of the film's reach)
+    clock += dt * pace;
+    const f = Math.min(AT.last, clock * FPS);
+    if (!open && f >= AT.split) {
+      open = true;
+      hint.remove();
+      unhide(type.canvas);
+      onOpen?.(HOME);
+    } else if (open) t += dt;
+    if (f >= AT.go) call('cut');
+    if (f >= AT.slide) call('sheathe');
+    if (f < AT.last) root.classList.toggle('is-night', show.render(f)); // (the scrollbar's strip is out of the film's reach)
+    else screen.style.visibility = 'hidden';
     if (open) type.draw(t, { crack: 1 });
     if (t >= HOME) skip();
   };
@@ -167,6 +190,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   function stop() {
     if (stopped) return;
     stopped = true;
+    call('hush');
     gsap.ticker.remove(tick);
     window.removeEventListener('resize', skip);
     video.pause();
@@ -177,6 +201,13 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
     stage.remove();
     ghost?.remove();
     onEnd?.();
+    if (coarse()) {
+      // a phone has better things to do with the memory: it's made again if it's asked for again
+      set.release();
+      URL.revokeObjectURL(video.src);
+      reel = null;
+    } // and anything else has the letters ready for another go, once there's nothing else going on
+    else (window.requestIdleCallback || setTimeout)(() => warmPress(), { timeout: 4000 });
   }
   /** Over, wherever it had got to: the name's at home, whole. */
   function skip() {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { distances, HOME } from '../../src/opening/letterpress';
+import { distances } from '../../src/opening/distances';
+import { HOME } from '../../src/opening/letterpress';
 import { SETTING } from '../../src/life/setting';
 
 /** A w×h picture (RGBA) with a solid block of ink in it. */
@@ -19,6 +20,7 @@ describe('letterpress', () => {
     expect(at(9, 15)).toBeCloseTo(1, 5); // the first without
     expect(at(4, 15)).toBeCloseTo(6, 5); // straight across
     expect(at(7, 6)).toBeCloseTo(5, 5); // and round a corner: 3, 4, 5
+    expect(distances(block(w, 30, [10, 10, 30, 20]), w, 30, 2)[6 * w + 7]).toBeCloseTo(2.5, 5); // two pixels to one
   });
   it('the page sets itself from the name down', () => {
     const order = Object.values(SETTING);

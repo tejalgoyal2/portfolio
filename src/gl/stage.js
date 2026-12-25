@@ -263,6 +263,8 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
     // and only when something you could see has changed: well under a pixel of drift is nothing
     if (dirty || drift(st.r) > 0.1 || Math.abs(view.uniforms.uEdge.value - drawn.edge) > 0.002) draw();
   };
+  // its shaders are built out of the way, not in the first frame it's drawn in
+  await renderer.compileAsync(view.scene, view.camera).catch(() => {});
   gsap.ticker.add(frame);
 
   // fade the canvas in once the first frame is drawn and its turn has come

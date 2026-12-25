@@ -19,7 +19,7 @@ import { prefs } from './prefs';
  * canvas takes over only while the ink is moving. No WebGL2 or reduced
  * motion: it's simply a headline.
  *
- * startEngrave(el) → { enter(), leave(), stop() } or null. `el` holds .eng-set (the text).
+ * startEngrave(el) → { ready(), enter(), leave(), stop() } or null. `el` holds .eng-set (the text).
  */
 const PAD_X = 70; // room round the words for the lines to swing out into, CSS px
 const PAD_Y = 56;
@@ -77,13 +77,18 @@ function build(gl) {
     gl.compileShader(sh);
     return sh;
   };
+  gl.getExtension('KHR_parallel_shader_compile');
   const out = {};
-  for (const [name, fs] of Object.entries(FS)) {
+  const made = Object.entries(FS).map(([name, fs]) => {
     const p = gl.createProgram();
     gl.attachShader(p, make(gl.VERTEX_SHADER, VS));
     gl.attachShader(p, make(gl.FRAGMENT_SHADER, HEAD + fs));
     gl.bindAttribLocation(p, 0, 'p');
     gl.linkProgram(p);
+    return [name, p];
+  });
+  // (asked after only once they're all under way, so they're built side by side)
+  for (const [name, p] of made) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
     const u = {};
     for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
@@ -340,6 +345,14 @@ export function startEngrave(el) {
   }
 
   return {
+    /** Everything set up and drawn once, unseen, so it's no work when their turn comes. */
+    ready() {
+      if (field) return;
+      setType();
+      entering.t = 0;
+      tick(0, 16);
+      entering.t = 1;
+    },
     /** A gust takes them: the ink thins to lines from the right, and the lines stream off to the left. */
     leave() {
       tween?.kill();

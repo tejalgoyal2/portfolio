@@ -18,6 +18,7 @@
   transition: opacity 1.4s var(--ease-set);
 }
 .icon-drift.is-ready { opacity: 1; }
+.icon-drift.is-blown { opacity: 0; transition-duration: 0.45s; }
 
 /* ── Registration marks — printed on the paper where you click ─────────────── */
 .reg-layer {

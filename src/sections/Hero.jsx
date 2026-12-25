@@ -6,7 +6,7 @@ import Thinking from '../press/Thinking';
 import { DECK, HEADLINE } from '../data/lines';
 import { prefs } from '../life/prefs';
 import { SETTING, cue, onCue } from '../life/setting';
-import { click, warmSound, whoosh } from '../life/sound';
+import { hush, sheathe, slash, warmSound, warmSword } from '../life/sound';
 import { perform } from '../opening';
 
 /**
@@ -37,6 +37,7 @@ export default function Hero() {
     again.current = {}; // taken, until there's somebody to stop
     try {
       warmSound();
+      warmSword();
     } catch {
       /* no sound, then */
     }
@@ -77,7 +78,7 @@ export default function Hero() {
   };
   useEffect(() => {
     // it was asked for, so it can be heard (Page settings has a switch)
-    const offs = [onCue('cut', whoosh, true), onCue('click', click, true)];
+    const offs = [onCue('cut', slash, true), onCue('sheathe', sheathe, true), onCue('hush', hush, true)];
     return () => {
       offs.forEach((off) => off());
       again.current?.stop?.();

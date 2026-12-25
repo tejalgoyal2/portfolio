@@ -1,19 +1,28 @@
-import { performCut } from './cut';
+import { warmLetters } from './letterpress';
 import { loadReel, playReel } from './reel';
 
 /**
  * The opening act. Two can do it: the clip ('film') and Kern ('kern'). The film
- * needs a big enough screen, WebGL2 and its 0.7 MB in time; Kern needs nothing,
- * so he's the understudy. To give him the part for good, change ACT.
+ * needs WebGL2, a memory to speak of, and its half a megabyte in time; Kern needs
+ * nothing, so he's the understudy. To give him the part for good, change ACT.
  */
 const ACT = 'film';
 
-const suits = () => ACT === 'film' && window.innerWidth >= 900 && window.innerWidth > window.innerHeight && !navigator.connection?.saveData;
+const suits = () => ACT === 'film' && !navigator.connection?.saveData && !(navigator.deviceMemory <= 1);
+
+const kern = () => import('./cut');
 
 /** Start fetching what the act needs, well before it's on. */
 export function warmUp() {
-  if (suits()) loadReel().catch(() => {});
+  // (the cube's next: its script can come in while there's nothing to hold up)
+  if (suits())
+    loadReel()
+      .then(() => import('../gl/stage'))
+      .catch(() => {});
+  kern().catch(() => {}); // (and somebody's always ready to step in)
 }
+/** And once the type's in, what depends on that: `home`, the masthead's letters. */
+export const warmType = warmLetters;
 
 /**
  * On with it. Waits up to `patience` ms for the film, then Kern goes on. Resolves
@@ -27,5 +36,6 @@ export async function perform({ patience = 1200, stillOn = () => true, ...cues }
     const act = ready && (await playReel(cues).catch(() => null));
     if (act) return act;
   }
+  const { performCut } = await kern();
   return stillOn() ? performCut(cues) : null;
 }

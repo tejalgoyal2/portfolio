@@ -378,7 +378,11 @@ export function startIconDrift(canvas) {
       ic.vx -= v * 0.5 * k;
       ic.rockV += (Math.random() - 0.5) * 9;
     });
-  const calm = [onCue('gust', blow(420), true), onCue('cut', blow(900), true)];
+  // when the opening's played again they go with everything else, and float back in last
+  const calm = [
+    onCue('gust', () => (blow(420)(), canvas.classList.add('is-blown')), true),
+    onCue('foot', () => canvas.classList.remove('is-blown'), true),
+  ];
   window.addEventListener('life:press', onPress);
   // fewer or more icons, from Page settings: the extras drift off or float in
   const offSettings = onSettings((_, key) => {
