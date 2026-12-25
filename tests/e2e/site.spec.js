@@ -82,6 +82,34 @@ test('projects: each tile is dog-eared at the top right; pitwall turns over line
   await expect(pit.locator('.tile-flip:focus')).toHaveCount(0);
 });
 
+test('the front page sets itself in order: nothing shows before its turn, and the name leads', async ({ page }) => {
+  // every frame: how much of each piece can be seen, once the sheet over the page has gone
+  await page.addInitScript(() => {
+    const pieces = { name: '.mast-plate .np-sort', head: '.running-head', headline: '.mast-headline', deck: '.mast-deck', cube: '.stage-canvas', foot: '.mast-cue' };
+    window.__shown = {};
+    const seen = (el) => {
+      let o = 1;
+      for (let n = el; n; n = n.parentElement) o *= +getComputedStyle(n).opacity;
+      return o;
+    };
+    const look = (t) => {
+      const paper = document.querySelector('.loader-paper');
+      if (!paper || +getComputedStyle(paper).opacity < 0.5)
+        for (const [name, sel] of Object.entries(pieces)) {
+          const el = document.querySelector(sel);
+          if (el && !(name in window.__shown) && !el.classList.contains('is-waiting') && seen(el) > 0.1) window.__shown[name] = t;
+        }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await open(page, { fresh: true });
+  await page.waitForFunction(() => 'cube' in window.__shown && 'foot' in window.__shown, null, { timeout: 16000 });
+  const at = await page.evaluate(() => window.__shown);
+  // the menu comes in as the last of the name settles; everything under it comes after that, top to bottom
+  for (const [a, b] of [['head', 'headline'], ['headline', 'deck'], ['name', 'deck'], ['deck', 'cube'], ['deck', 'foot']]) expect(at[a], `${a} before ${b}`).toBeLessThan(at[b]);
+});
+
 test('the press: a clean first paint, and the name on screen in every frame of the hand-off', async ({ page }) => {
   // every frame from the first: is the name showing, either the loader's copy or the masthead's own?
   await page.addInitScript(() => {

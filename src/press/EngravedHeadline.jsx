@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { startEngrave } from '../life/engrave';
 import { prefs } from '../life/prefs';
+import { onCue } from '../life/setting';
 
 /**
  * The front page's headline: plain text, one span a line, that opens into
  * engraved lines under the cursor (src/life/engrave.js). It waits, unseen, for
- * the press to finish printing and then draws itself in. Without WebGL2, or
+ * its turn (src/life/setting.js) and then draws itself in. Without WebGL2, or
  * with reduced motion, it's just the headline.
  */
 export default function EngravedHeadline({ lines, className = '' }) {
@@ -23,11 +24,10 @@ export default function EngravedHeadline({ lines, className = '' }) {
       if (ink) ink.enter();
       else el.classList.remove('is-waiting');
     };
-    if (sessionStorage.getItem('press-loaded')) go();
-    else window.addEventListener('press:loaded', go, { once: true });
+    const off = onCue('lead', go);
     return () => {
       gone = true;
-      window.removeEventListener('press:loaded', go);
+      off();
       ink?.stop();
       el.classList.remove('is-waiting');
     };

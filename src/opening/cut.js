@@ -201,7 +201,7 @@ export function performCut({ home, from = null, headroom = 0, onStrike, onOpen, 
     if (through && !done) type.draw(c, { crack: clamp((t - T.strike) / 0.05), reversed: flash });
     if (!open && c >= 0) {
       open = true;
-      onOpen?.();
+      onOpen?.(HOME);
     }
     if (!done && t >= T.whole) {
       done = true;
@@ -227,7 +227,7 @@ export function performCut({ home, from = null, headroom = 0, onStrike, onOpen, 
     const tell = !done;
     done = true;
     stopNow();
-    if (tell && !open) onOpen?.();
+    if (tell && !open) onOpen?.(0);
     if (tell) onHome?.();
   }
   window.addEventListener('resize', skip);

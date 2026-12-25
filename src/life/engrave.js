@@ -28,7 +28,7 @@ const MAP_CELL = 2;
 const JACOBI = 16;
 const REACH = 40; // how close to the words the cursor starts to count
 const SETTLE = 2.4; // s after the last push that everything is flat again
-const ENTER = 1.5; // s
+const ENTER = 1.3; // s
 
 const VS = `#version 300 es
 in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}`;

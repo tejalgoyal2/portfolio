@@ -25,7 +25,7 @@ import { found } from '../life/discover';
 
 const LINE = 0.6; // a section's moves play while it scrolls past 60% of the viewport
 
-export async function startStage(canvas, hitBtn, noteHost) {
+export async function startStage(canvas, hitBtn, noteHost, shown = null) {
   let renderer;
   try {
     renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance', stencil: false });
@@ -257,9 +257,10 @@ export async function startStage(canvas, hitBtn, noteHost) {
   };
   gsap.ticker.add(frame);
 
-  // fade the canvas in once the first frame is drawn
+  // fade the canvas in once the first frame is drawn and its turn has come
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
+    requestAnimationFrame(async () => {
+      await shown;
       canvas.classList.add('is-ready');
       presence.reveal();
     })

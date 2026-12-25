@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
 import stanceUrl from './stance.webp';
-import { HOME, letterpress, setName } from './letterpress';
+import { HOME, letterpress, setName, warmPress } from './letterpress';
 
 /**
  * The opening, run: fetches the clip and the film (film.js), plays the one
@@ -14,6 +14,7 @@ import { HOME, letterpress, setName } from './letterpress';
  */
 let reel = null;
 export function loadReel() {
+  warmPress();
   reel ||= (async () => {
     const stance = new Image();
     stance.src = stanceUrl;
@@ -141,8 +142,8 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
         open = true;
         hint.remove();
         unhide(type.canvas);
-        if (again) gsap.to(paper, { opacity: 0, duration: 0.6, delay: 0.25, ease: 'power1.inOut' });
-        onOpen?.();
+        if (again) gsap.to(paper, { opacity: 0, duration: 0.7, delay: HOME - 0.75, ease: 'power1.inOut' }); // the page is all set: it comes back as one, as the name settles
+        onOpen?.(HOME);
       }
     } else t += dt;
     root.classList.toggle('is-night', show.render(f)); // (the scrollbar's strip is out of the film's reach)
@@ -172,7 +173,7 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
     if (done) return;
     done = true;
     stop();
-    if (!open) onOpen?.();
+    if (!open) onOpen?.(0);
     onHome?.();
   }
   return { skip, stop, opened: () => open };

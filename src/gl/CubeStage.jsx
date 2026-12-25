@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { onCue } from '../life/setting';
 
 /**
  * Mounts the shared WebGL stage. three.js is not in the first paint: the stage
- * module (and three with it) is imported only after the loader has lifted, the
- * lead headline has had a moment to set, and the browser is idle — so the cube
- * fades in as the last thing on the front page. The canvas never takes
+ * module (and three with it) is imported only once the name is nearly home and
+ * the browser is idle, and what it draws stays unseen until the cube's turn
+ * comes (src/life/setting.js). The canvas never takes
  * pointer events; clicks reach it through the paper-press listener. The button
  * is the keyboard handle — it rides over the cube, and U D F B R L (or Enter)
  * twist a face.
@@ -18,26 +19,24 @@ export default function CubeStage() {
     let stopped = false;
     let stage = null;
 
-    let wait = 0;
+    const shown = new Promise((yes) => onCue('cube', yes));
     const start = async () => {
       if (stopped) return;
       const { startStage } = await import('./stage');
       if (stopped) return;
-      stage = await startStage(canvasRef.current, hitRef.current, notesRef.current);
+      stage = await startStage(canvasRef.current, hitRef.current, notesRef.current, shown);
       if (stopped) stage?.stop();
     };
     const boot = () => {
       const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 150));
-      wait = setTimeout(() => idle(start, { timeout: 1200 }), 650);
+      idle(start, { timeout: 700 });
     };
 
-    if (sessionStorage.getItem('press-loaded')) boot();
-    else window.addEventListener('press:loaded', boot, { once: true });
+    const off = onCue('lead', boot);
 
     return () => {
       stopped = true;
-      clearTimeout(wait);
-      window.removeEventListener('press:loaded', boot);
+      off();
       stage?.stop();
     };
   }, []);

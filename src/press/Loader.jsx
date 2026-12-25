@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { fontsReady } from '../life/fonts';
+import { openPage } from '../life/setting';
 import { perform, warmUp } from '../opening';
 
 /**
@@ -9,11 +10,11 @@ import { perform, warmUp } from '../opening';
  * line stamps. Then the opening act (src/opening): the name is cut in two, the
  * page is behind it, and the halves flow back together as they settle into the
  * masthead. Skippable at any point (a key, a click or a scroll), once per session.
- * On finish it sets sessionStorage and dispatches `press:loaded` so the masthead
- * sets its lead story — and the name doesn't leave: the printed plate glides
- * straight into the masthead's nameplate while the sheet around it
- * dissolves into the same paper and the masthead's rules draw out under it, so
- * the loader becomes the front page rather than lifting off it.
+ * As the name sets off for the masthead it opens the page (src/life/setting.js),
+ * telling it when the name will be home, and everything else sets itself in turn
+ * from there. If there's no act, or it's skipped, the printed plate itself glides
+ * into the masthead's nameplate while the sheet around it dissolves into the same
+ * paper: the loader becomes the front page rather than lifting off it.
  */
 const SESSION_KEY = 'press-loaded';
 
@@ -25,9 +26,8 @@ export default function Loader() {
   const finishedRef = useRef(false);
 
   useEffect(() => {
-    // Already printed this session — let the masthead set, then stay unmounted.
+    // Already printed this session: the page sets itself (Hero.jsx).
     if (done) {
-      window.dispatchEvent(new Event('press:loaded'));
       return;
     }
 
@@ -40,7 +40,6 @@ export default function Loader() {
 
     let detachSkip;
     let act = null;
-    const loaded = () => window.dispatchEvent(new Event('press:loaded'));
     const unlock = () => {
       releaseHold();
       window.__lenis?.start();
@@ -49,20 +48,18 @@ export default function Loader() {
     };
 
     // the act has cut the name: the page is behind it, and the pieces are on their way
-    const reveal = () => {
+    const reveal = (home) => {
       finishedRef.current = true;
       detachSkip?.();
       sessionStorage.setItem(SESSION_KEY, '1');
       root.style.pointerEvents = 'none';
-      gsap.to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.6, delay: 0.25, ease: 'power1.inOut' });
-      const rules = document.querySelectorAll('.mast-band .mast-rule');
-      gsap.fromTo(rules, { scaleX: 0 }, { scaleX: 1, duration: 0.9, delay: 0.35, ease: 'power3.out', stagger: 0.08, clearProps: 'transform' });
-      gsap.delayedCall(0.85, loaded); // once the letters have cleared the story
+      root.querySelector('.loader-sheet').style.visibility = 'hidden'; // (its own copy of the name is done with)
+      openPage({ home });
+      gsap.to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.4, delay: 0.05, ease: 'power1.inOut' }); // (blank paper on blank paper)
     };
     // and they've landed: the masthead's own letters take over in the same frame
     const land = () => {
       act = null; // (Kern may still be on his way out)
-      window.dispatchEvent(new Event('press:landed'));
       unlock();
     };
 
@@ -78,10 +75,10 @@ export default function Loader() {
       const plate = root.querySelector('.loader-plate');
       const home = document.querySelector('.mast-plate .np');
       if (reduced) {
-        loaded();
+        openPage({ now: true });
         gsap.to(root, { opacity: 0, duration: 0.3, onComplete: unlock });
       } else if (!home || window.scrollY > 40) {
-        loaded();
+        openPage({ now: true });
         gsap.to(root, { yPercent: -100, duration: 0.7, ease: 'power4.inOut', onComplete: unlock });
       } else {
         // the hand-off: the plate travels up into the masthead while the page
@@ -95,28 +92,18 @@ export default function Loader() {
         const s = b.width / Math.max(1, a.width);
         const dx = b.left + b.width / 2 - (a.left + a.width / 2);
         const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-        const rules = document.querySelectorAll('.mast-band .mast-rule');
         const FLY = 1.2;
+        openPage({ home: FLY + 0.08, pace: hurry });
         gsap
-          .timeline({
-            onComplete: () => {
-              gsap.set(rules, { clearProps: 'transform' });
-              unlock();
-            },
-          })
+          .timeline({ onComplete: unlock })
           .to(root.querySelectorAll('.loader-kicker, .loader-edition, .loader-ghost'), { opacity: 0, y: -8, duration: 0.4, ease: 'power1.in' }, 0)
           .to(plate, { x: dx, y: dy, scale: s, duration: FLY, ease: 'power3.inOut' }, 0.08)
-          // the sheet thins into the page once the name has cleared the lead
-          // story, and is gone just as it settles home
-          .to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.65, ease: 'power1.inOut' }, 0.7)
-          .fromTo(rules, { scaleX: 0 }, { scaleX: 1, duration: 0.8, ease: 'power3.out', stagger: 0.08 }, 0.85)
-          .add(loaded, 0.95)
-          // home: the real plate shows and the copy goes in the same frame, then the ink runs along it
+          .to(root.querySelector('.loader-paper'), { opacity: 0, duration: 0.4, ease: 'power1.inOut' }, 0.05)
+          // home: the real plate shows and the copy goes in the same frame
           .add(() => {
             html.classList.remove('np-handoff');
             plate.style.opacity = '0';
-            window.dispatchEvent(new Event('press:landed'));
-          }, 1.36)
+          }, FLY + 0.16)
           .to({}, { duration: 0.1 })
           .timeScale(hurry);
       }

@@ -8,6 +8,7 @@ import { startIconDrift } from './iconDrift';
 import { prefs } from './prefs';
 import { settings } from './settings';
 import { afterPrint } from './idle';
+import { onCue } from './setting';
 
 /**
  * The life layer's persistent pieces, mounted once beside the press layers:
@@ -33,7 +34,14 @@ export default function Life() {
 
 function DriftCanvas() {
   const ref = useRef(null);
-  useEffect(() => afterPrint(() => startIconDrift(ref.current)), []);
+  useEffect(() => {
+    let stop = null;
+    const off = onCue('foot', () => (stop = afterPrint(() => startIconDrift(ref.current))));
+    return () => {
+      off();
+      stop?.();
+    };
+  }, []);
   return <canvas ref={ref} className="icon-drift" aria-hidden="true" />;
 }
 
