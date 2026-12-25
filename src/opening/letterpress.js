@@ -1,31 +1,20 @@
 import { token } from './colours';
-import { BLUR_FS, BODY_FS, BODY_VS, COVER_FS, FULL_VS, GLYPH_FS, GLYPH_VS, LAST, RHO, SKIN_FS, STRAND_FS, STRAND_VS } from './goo';
+import { EDGE_FS, FULL_VS, HALF_FS, HALF_VS, LAST, RHO, SKIN_FS, WHOLE_FS, WHOLE_VS } from './flow';
 
 /**
  * The name, as something that can come apart: ten letters cut along one line
- * into twenty halves, in ink that's alive.
- *
- * The halves slide open with threads of ink between them. Then each feels the
- * pull. Strands shoot out of it and take hold where it belongs, the letter
- * empties into them, and comes up again at the other end: out from where the
- * strands landed, along its stems, into its corners. The two halves reach
- * across the cut, close over it, and the skin tightens into type.
+ * into twenty halves, which slide open, are carried off in a current, and close
+ * up again as they settle where they belong.
  *
  * The letters are the page's own (`home`: the masthead's), drawn exactly where
  * the page has them. They can start somewhere else (`from`: the same letters at
  * another size, mid-screen, say). If they don't, the halves only open and close.
  *
- * How it's drawn is in goo.js.
+ * How they move, and how two halves become one, is in flow.js.
  */
 export const HOME = LAST; // s, from coming apart to being whole, at home
-const NX = 10;
-const NY = 10;
-const LONG = 40; // pieces along a strand
-
-const chance = (n) => {
-  const v = Math.sin(n * 127.1 + 11.7) * 43758.5453;
-  return v - Math.floor(v);
-};
+const NX = 14;
+const NY = 14;
 
 /** One row (or column) of a distance transform: how far, squared, to the nearest `f` of 0. */
 function sweep(g, at, step, n, f, v, z) {
@@ -139,11 +128,9 @@ function press() {
   return {
     canvas,
     gl,
-    glyph: program(gl, GLYPH_VS, GLYPH_FS, ['p', 'cell', 'tex', 'who']),
-    body: program(gl, BODY_VS, BODY_FS, ['p', 'cell', 'tex', 'who', 'root']),
-    strand: program(gl, STRAND_VS, STRAND_FS, ['p', 'root', 'who', 'look']),
-    cover: program(gl, FULL_VS, COVER_FS, ['p']),
-    blur: program(gl, FULL_VS, BLUR_FS, ['p']),
+    whole: program(gl, WHOLE_VS, WHOLE_FS, ['p', 'cell', 'tex', 'who']),
+    half: program(gl, HALF_VS, HALF_FS, ['p', 'cell', 'tex', 'who']),
+    edge: program(gl, HALF_VS, EDGE_FS, ['p', 'cell', 'tex', 'who']),
     skin: program(gl, FULL_VS, SKIN_FS, ['p']),
   };
 }
@@ -158,8 +145,8 @@ export function letterpress(home, from = null) {
   const made = spare || press();
   spare = null;
   if (!made) return null;
-  const { canvas, gl, glyph, body, strand, cover, blur, skin } = made;
-  if (![glyph, body, strand, cover, blur, skin].every((p) => p.ok())) return null;
+  const { canvas, gl, whole, half, edge, skin } = made;
+  if (![whole, half, edge, skin].every((p) => p.ok())) return null;
 
   const { boxes, left, right, k, font, rise, drop, cap, x: midX, y: midY, w: wide } = face(home);
   const base = boxes[0].top + (boxes[0].height - rise - drop) / 2 + rise;
@@ -180,12 +167,12 @@ export function letterpress(home, from = null) {
 
   // each letter by itself on a sheet, so neighbours that overlap don't share ink:
   // once as it is, at the screen's own sharpness, and once as distances, with room round it
-  const lay = (pad, q) => {
+  const lay = (pad, q, read = false) => {
     const cells = boxes.map((b) => ({ x: b.left - pad, y: base - top - cap - pad, w: b.width + pad * 2, h: cap * 1.3 + pad * 2 }));
     const sheet = document.createElement('canvas');
     sheet.width = Math.ceil(cells.reduce((s, c) => s + c.w + 4, 0) * q);
     sheet.height = Math.ceil(cells[0].h * q);
-    const g = sheet.getContext('2d', { willReadFrequently: q === 1 });
+    const g = sheet.getContext('2d', { willReadFrequently: read });
     let sx = 0;
     home.forEach((l, i) => {
       const c = cells[i];
@@ -198,7 +185,8 @@ export function letterpress(home, from = null) {
     return { cells, sheet, g };
   };
   const sharp = lay(Math.ceil(cap * 0.14), dpr);
-  const wide_ = lay(Math.ceil(rho * 5.2), 1);
+  const q = Math.min(1.6, dpr);
+  const roomy = lay(Math.ceil(rho * 5.2), q, true);
 
   const texture = (w, h, from_, kind = gl.RGBA16F) => {
     const x = gl.createTexture();
@@ -210,75 +198,27 @@ export function letterpress(home, from = null) {
   };
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   const letters = texture(0, 0, sharp.sheet);
-  const aw = wide_.sheet.width;
-  const ah = wide_.sheet.height;
-  const far = distances(wide_.g.getImageData(0, 0, aw, ah).data, aw, ah);
+  const aw = roomy.sheet.width;
+  const ah = roomy.sheet.height;
+  const far = distances(roomy.g.getImageData(0, 0, aw, ah).data, aw, ah);
+  for (let i = 0; i < far.length; i++) far[i] /= q; // (in CSS px, like everything else)
   const map = texture(aw, ah, far, gl.R16F);
 
-  // somewhere to work things out: not at a retina screen's full sharpness, the skin's too smooth to need it
-  const surface = (sharpness, kind = gl.RGBA8) => {
-    const w = Math.round(W * sharpness);
-    const h = Math.round(H * sharpness);
-    const x = kind === gl.RGBA8 ? texture(w, h, null, kind) : texture(w, h);
-    const fb = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
-    return { x, f: fb, w, h, ok: gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE };
-  };
-  const fine = Math.min(dpr, 1.25);
-  const field = surface(fine, gl.RGBA16F);
-  if (!field.ok) return null;
-  const tight = [surface(fine), surface(fine)];
-  const loft = [surface(0.5, gl.RGBA16F), surface(0.5, gl.RGBA16F)];
+  // where the distances add up. The skin's smooth, so it needn't be at a retina screen's full sharpness
+  const fine = Math.min(dpr, 1.5);
+  const field = { w: Math.round(W * fine), h: Math.round(H * fine) };
+  field.x = texture(field.w, field.h);
+  field.f = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, field.f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, field.x, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
   const into = (to) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
     gl.viewport(0, 0, to ? to.w : canvas.width, to ? to.h : canvas.height);
   };
 
-  /** The two spots in half a letter with the most ink round them, not too near each other. */
-  let deep = 0;
-  const holds = (c, side) => {
-    const spots = [];
-    const pad = Math.ceil(rho * 5.2);
-    for (let y = pad; y < c.h - pad; y += 2)
-      for (let x = pad; x < c.w - pad; x += 2) {
-        const px = c.x + x;
-        const cutY = line.y - top + line.slope * (px - line.x);
-        const off = (c.y + y - cutY) * side;
-        if (off < cap * 0.1 || off > cap * 0.44) continue;
-        const d = -far[Math.round(y) * aw + Math.round(c.sx + x)];
-        if (d > 1) spots.push([d, px, c.y + y]);
-      }
-    spots.sort((a, b) => b[0] - a[0]);
-    const one = spots[0] || [1, c.x + c.w / 2, line.y - top];
-    const two = spots.find((s) => Math.hypot(s[1] - one[1], s[2] - one[2]) > cap * 0.34 && s[0] > one[0] * 0.45) || one;
-    deep = Math.max(deep, one[0]);
-    return [one[1], one[2], two[1], two[2]];
-  };
-
-  const whole = [];
-  const halves = [];
-  const strands = [];
-  boxes.forEach((_, i) => {
-    const place = i / (boxes.length - 1);
-    const a = sharp.cells[i];
-    whole.push(a.x, a.y, a.w, a.h, a.u, 0, a.uw, a.vh, 0, place, 0, 0);
-    const c = wide_.cells[i];
-    for (const side of [-1, 1]) {
-      const n = i * 2 + (side + 1) / 2;
-      const who = [side, place, chance(n + 3), chance(n + 47)];
-      const h = holds(c, side);
-      halves.push(c.x, c.y, c.w, c.h, c.u, 0, c.uw, c.vh, ...who, ...h);
-      const bow = (m) => (chance(n * 7 + m) - 0.5) * 0.44;
-      const put_ = (x, y, thick, b, late, bead = 0) => strands.push(x, y, 0, 0, ...who, thick, b, late, bead);
-      put_(h[0], h[1], 0.05 + 0.02 * chance(n + 9), bow(1), 0);
-      put_(h[2], h[3], 0.032 + 0.018 * chance(n + 19), bow(2), 0.05);
-      // and a few fine ones feeling about, some of which come to nothing much
-      put_(h[0] + cap * 0.1 * (chance(n + 5) - 0.5), h[1], 0.014, bow(3) * 1.9, -0.05);
-      put_(h[2], h[3], 0.018, bow(4) * 1.7, 0.1);
-      put_(h[0], h[1], 0.03 + 0.02 * chance(n + 21), bow(5) * 2.2, 0.06 + 0.12 * chance(n + 31), 1);
-    }
-  });
+  const rows = (cells, sides) =>
+    cells.flatMap((c, i) => sides.flatMap((side) => [c.x, c.y, c.w, c.h, c.u, 0, c.uw, c.vh, side, i / (cells.length - 1), 0, 0]));
 
   const grid = (nx, ny) => {
     const out = [];
@@ -313,9 +253,9 @@ export function letterpress(home, from = null) {
       else gl.drawArrays(gl.TRIANGLES, 0, mesh.length / 2);
     };
   };
-  const drawWhole = set(grid(1, 1), whole, 3);
-  const drawHalves = set(grid(NX, NY), halves, 4);
-  const drawStrands = set(grid(1, LONG), strands, 3);
+  const drawWhole = set(grid(1, 1), rows(sharp.cells, [0]), 3);
+  const drawSkins = set(grid(NX, NY), rows(roomy.cells, [-1, 1]), 3);
+  const drawHalves = set(grid(NX, NY), rows(sharp.cells, [-1, 1]), 3);
   const drawFull = set([-1, -1, 3, -1, -1, 3]);
 
   const load = (p, t, tex) => {
@@ -323,6 +263,7 @@ export function letterpress(home, from = null) {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform2f(p.u('S'), W, H);
     gl.uniform2f(p.u('mid'), midX, midY - top);
+    gl.uniform2f(p.u('row'), left, right - left);
     gl.uniform3f(p.u('cut'), line.y - top, line.slope, line.x);
     gl.uniform3f(p.u('from'), start.x, start.y - top, start.scale);
     gl.uniform1f(p.u('t'), t);
@@ -348,63 +289,28 @@ export function letterpress(home, from = null) {
       const ink = reversed ? colours.paper : colours.ink;
       const loose = t > 0 && ride < 0;
       gl.clearColor(0, 0, 0, 0);
+      gl.enable(gl.BLEND);
       if (loose) {
         into(field);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE); // (they add up: see goo.js)
-        const b = load(body, t, map);
-        gl.uniform1f(b.u('deep'), deep);
-        for (const home_ of [0, 1]) {
-          gl.uniform1f(b.u('home'), home_);
-          drawHalves();
-        }
-        load(strand, t, map);
-        drawStrands();
-        gl.disable(gl.BLEND);
-      }
-      if (loose) {
-        load(cover, t, field.x);
-        into(tight[0]);
-        drawFull();
-        const b = load(blur, t, tight[0].x);
-        const smear = (to, from_, dx, dy) => {
-          gl.bindTexture(gl.TEXTURE_2D, from_.x);
-          gl.uniform2f(b.u('d'), dx / W, dy / H);
-          into(to);
-          drawFull();
-        };
-        smear(loft[0], tight[0], cap * 0.024, 0);
-        smear(loft[1], loft[0], 0, cap * 0.024);
-        smear(tight[1], tight[0], cap * 0.0085, 0);
-        smear(tight[0], tight[1], 0, cap * 0.0085);
+        gl.blendFunc(gl.ONE, gl.ONE); // (they add up: see flow.js)
+        load(half, t, map);
+        drawSkins();
       }
       into(null);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       if (loose) {
-        const s = load(skin, t, tight[0].x);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, loft[1].x);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.uniform1i(s.u('b'), 1);
-        gl.uniform3f(s.u('ink'), ...ink);
-        gl.uniform3f(s.u('red'), ...colours.red);
-        gl.uniform3f(s.u('paper'), ...colours.paper);
+        gl.uniform3f(load(skin, t, field.x).u('ink'), ...ink);
         drawFull();
       }
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const g = load(glyph, loose ? t : 0, letters);
-      gl.uniform3f(g.u('ink'), ...ink);
-      gl.uniform3f(g.u('red'), ...colours.red);
-      gl.uniform1f(g.u('ride'), Math.max(0, ride));
-      gl.uniform1f(g.u('crack'), crack);
-      gl.uniform1f(g.u('home'), 0);
-      drawWhole();
-      if (loose) {
-        gl.uniform1f(g.u('home'), 1);
-        gl.uniform1f(g.u('ride'), 1);
-        gl.uniform1f(g.u('crack'), 0);
+      const p = load(loose ? edge : whole, t, letters);
+      gl.uniform3f(p.u('ink'), ...ink);
+      gl.uniform3f(p.u('red'), ...colours.red);
+      if (loose) drawHalves();
+      else {
+        gl.uniform1f(p.u('ride'), Math.max(0, ride));
+        gl.uniform1f(p.u('crack'), crack);
         drawWhole();
       }
       gl.disable(gl.BLEND);

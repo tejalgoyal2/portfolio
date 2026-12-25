@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { bus } from '../life/bus';
 import { onCue } from '../life/setting';
 
 /**
@@ -32,11 +33,17 @@ export default function CubeStage() {
       idle(start, { timeout: 700 });
     };
 
-    const off = onCue('lead', boot);
+    const offs = [
+      onCue('lead', boot),
+      // when the opening's played again it gets out of the way, and watches
+      onCue('gust', () => bus.duck?.(true), true),
+      onCue('cut', () => bus.jolt?.(), true),
+      onCue('cube', () => bus.duck?.(false), true),
+    ];
 
     return () => {
       stopped = true;
-      off();
+      offs.forEach((off) => off());
       stage?.stop();
     };
   }, []);

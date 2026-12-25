@@ -17,16 +17,28 @@ import { perform } from '../opening';
  * the name first, then its rules and the running head, the headline, the
  * paragraph, the cube, and last the line at the foot. On a first visit the
  * loader says when the name will be home (`press:open`); after that the name is
- * inked in where it stands, and the rest follows a little quicker.
+ * inked in where it stands, and the rest follows a little quicker. When the
+ * opening's played again (the button under the name's rule, or the name itself)
+ * all of it gets out of the way first, and then sets itself just the same.
  */
 export default function Hero() {
   const rootRef = useRef(null);
+  const page = useRef(null); // { set, sweep }: how the page arrives, and how it gets out of the way
   const again = useRef(null); // the opening act, while it's back for another go
+  const ended = useRef(-1e4); // when it last left
 
-  // click the name for the opening again (a click, a key or a scroll ends it)
-  const encore = async (e) => {
-    if (prefs.reduced || again.current) return;
-    const plate = e.currentTarget;
+  // the opening again, from the button or a click on the name. It's played on the
+  // page as it stands: the name comes down for it, and everything else on the
+  // front page makes room and comes back (a click, a key or a scroll ends it)
+  const encore = async () => {
+    // (the click that ends it can land on the name as that comes home: that's not another)
+    if (prefs.reduced || again.current || performance.now() - ended.current < 500) return;
+    again.current = {}; // taken, until there's somebody to stop
+    const plate = rootRef.current.querySelector('.mast-plate');
+    if (window.scrollY > 2) {
+      window.__lenis?.scrollTo(0, { duration: 0.6 });
+      await new Promise((r) => setTimeout(r, 680));
+    }
     const from = window.scrollY;
     const enough = () => again.current?.skip?.();
     const away = () => Math.abs(window.scrollY - from) > 6 && enough();
@@ -35,11 +47,24 @@ export default function Hero() {
       window.removeEventListener('keydown', enough);
       window.removeEventListener('pointerdown', enough);
       plate.classList.remove('is-cutting');
+      document.documentElement.classList.remove('is-replaying');
       again.current = null;
+      ended.current = performance.now();
     };
     plate.classList.add('is-cutting');
-    again.current = {}; // taken, until there's somebody to stop
-    const act = await perform({ home: [...plate.querySelectorAll('.np-sort')], headroom: 48, patience: 6000, onEnd: over });
+    let cleared = false;
+    const act = await perform({
+      home: [...plate.querySelectorAll('.np-sort')],
+      headroom: 48,
+      patience: 6000,
+      onStage: () => {
+        cleared = true;
+        document.documentElement.classList.add('is-replaying');
+        page.current?.sweep();
+      },
+      onOpen: (home) => cleared && page.current?.set({ home, pace: home ? 1 : 1.6 }),
+      onEnd: over,
+    });
     if (!act) return over();
     again.current = act;
     window.addEventListener('scroll', away, { passive: true });
@@ -55,7 +80,7 @@ export default function Hero() {
     let tl = null;
 
     const ctx = gsap.context(() => {});
-    const [plate, rules, kick, deck, foot] = ['.mast-plate', '.mast-rule', '.mast-kickrow', '.mast-deck', '.mast-cue'].map((s) => [...root.querySelectorAll(s)]);
+    const [plate, rules, kick, deck, foot, replay] = ['.mast-plate', '.mast-rule', '.mast-kickrow', '.mast-deck', '.mast-cue', '.replay'].map((q) => [...root.querySelectorAll(q)]);
     const head = [document.querySelector('.running-head')].filter(Boolean);
 
     /** Everything where it belongs, at once. */
@@ -66,8 +91,9 @@ export default function Hero() {
     };
     /** Off the paper until its turn. (Under the loader's sheet they've been there since the first paint.) */
     const clear = () => {
-      gsap.set([...head, ...kick, ...deck], { opacity: 0 });
-      gsap.set(rules, { scaleX: 0 });
+      tl?.kill();
+      gsap.set([...head, ...kick, ...deck, ...replay, ...foot], { opacity: 0, x: 0, y: 0, skewX: 0 });
+      gsap.set(rules, { scaleX: 0, transformOrigin: '50% 50%' });
     };
     const set = ({ home = 0, pace = 1, now = false }) => {
       if (now || prefs.reduced) return ctx.add(show);
@@ -77,16 +103,31 @@ export default function Hero() {
         const soft = { duration: 0.8, ease: 'power2.out' };
         tl = gsap
           .timeline({ onComplete: () => window.dispatchEvent(new Event('press:loaded')) })
-          .to(rules, { scaleX: 1, duration: 1, ease: 'expo.out', stagger: 0.09, clearProps: 'transform' }, at('rules'))
+          .to(rules, { scaleX: 1, duration: 1, ease: 'expo.out', stagger: 0.09, clearProps: 'transform,transformOrigin' }, at('rules'))
           .fromTo([...head, ...kick], { opacity: 0, y: -8 }, { opacity: 1, y: 0, ...soft, clearProps: 'opacity,transform' }, at('head'))
           .fromTo(deck, { opacity: 0, y: 14 }, { opacity: 1, y: 0, ...soft, clearProps: 'opacity,transform' }, at('deck'))
-          .to(foot, { opacity: 1, ...soft }, at('foot'));
+          .to([...replay, ...foot], { opacity: 1, ...soft }, at('foot'));
         for (const name of all) tl.call(cue, [name], at(name));
         tl.timeScale(pace);
       });
     };
+    /** He's coming, and the wind's ahead of him: everything goes the way it blows, right to left. */
+    const sweep = () =>
+      ctx.add(() => {
+        tl?.kill();
+        cue('gust'); // (the headline's ink, the cube and the icons see to themselves)
+        tl = gsap
+          .timeline({ defaults: { duration: 0.5, ease: 'power2.in' } })
+          .to([...replay, ...foot], { opacity: 0, duration: 0.25 }, 0)
+          .to(deck, { x: -90, skewX: 9, opacity: 0 }, 0.12)
+          .to(kick, { x: -60, opacity: 0 }, 0.05)
+          .to(head, { y: -14, opacity: 0 }, 0)
+          .to(rules, { scaleX: 0, transformOrigin: '0% 50%', duration: 0.6, stagger: 0.06 }, 0.05);
+      });
+    page.current = { set, sweep };
+
     // somebody's already on their way down the page: don't make them wait for it
-    const hurry = () => tl?.timeScale(3);
+    const hurry = () => !again.current && tl?.timeScale(3);
     window.addEventListener('wheel', hurry, { passive: true });
     window.addEventListener('keydown', hurry);
     const open = (e) => set(e.detail);
@@ -108,6 +149,7 @@ export default function Hero() {
       window.removeEventListener('press:open', open);
       window.removeEventListener('wheel', hurry);
       window.removeEventListener('keydown', hurry);
+      page.current = null;
       ctx.revert();
     };
   }, []);
@@ -135,6 +177,17 @@ export default function Hero() {
 
         {/* lead */}
         <div className="mast-lead">
+          {!prefs.reduced && (
+            <button type="button" className="replay" onClick={encore} aria-label="Replay the opening">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path pathLength="1" d="M20.6 12.4a8.6 8.6 0 1 1-2.5-6.5L20.4 8" />
+                <path pathLength="1" d="M20.7 3.2 20.4 8l-4.8-.3" />
+              </svg>
+              <span className="replay-word" data-word="Replay">
+                Replay
+              </span>
+            </button>
+          )}
           <div className="mast-copy">
             <EngravedHeadline lines={HEADLINE} className="mast-headline" />
             <p className="mast-deck">{DECK}</p>

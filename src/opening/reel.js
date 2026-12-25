@@ -1,12 +1,18 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
 import stanceUrl from './stance.webp';
+import turnUrl from './turn.webp';
+import { cue } from '../life/setting';
 import { HOME, letterpress, setName, warmPress } from './letterpress';
 
 /**
  * The opening, run: fetches the clip and the film (film.js), plays the one
  * through the other, and when the name's been cut hands the pieces to
  * letterpress.js, which takes them home while he fades back into the page.
+ *
+ * Played again from the page (no `from`), there's nothing under it but the page:
+ * the name comes down out of the masthead to where the film finds it, everything
+ * else gets out of the way (`onStage`), and comes back once it's been cut.
  *
  * loadReel() fetches everything it needs and says when it's ready (or that it
  * can't be). playReel() has the same shape as performCut (cut.js), whose Kern
@@ -16,9 +22,8 @@ let reel = null;
 export function loadReel() {
   warmPress();
   reel ||= (async () => {
-    const stance = new Image();
-    stance.src = stanceUrl;
-    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip')))), stance.decode()]);
+    const [stance, turned] = [stanceUrl, turnUrl].map((src) => Object.assign(new Image(), { src }));
+    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip')))), stance.decode(), turned.decode()]);
     // from memory, so it can't stall halfway
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) });
@@ -26,7 +31,7 @@ export function loadReel() {
       video.oncanplaythrough = yes;
       video.onerror = no;
     });
-    return { film, video, stance };
+    return { film, video, stance, turned };
   })();
   reel.catch(() => (reel = null)); // it can be tried again
   return reel;
@@ -46,8 +51,8 @@ function centred(home) {
   return el;
 }
 
-export async function playReel({ home, from, onOpen, onHome, onEnd }) {
-  const { film, video, stance } = await loadReel();
+export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
+  const { film, video, stance, turned } = await loadReel();
   // asked for again from the page: the name first goes to where the film finds it
   const again = !from;
   const ghost = again ? centred(home) : null;
@@ -64,21 +69,19 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
   const stage = document.createElement('div');
   stage.className = 'cut-stage reel';
   stage.setAttribute('aria-hidden', 'true');
-  const paper = document.createElement('div');
-  paper.className = 'reel-paper';
   const screen = document.createElement('canvas');
   screen.className = 'reel-screen';
   const hint = document.createElement('p');
   hint.className = 'reel-skip';
   hint.textContent = 'Click to skip';
-  stage.append(paper, screen, type.canvas, hint);
+  stage.append(screen, type.canvas, hint);
   const hide = (...els) => els.forEach((el) => (el.style.visibility = 'hidden'));
   const unhide = (...els) => els.forEach((el) => (el.style.visibility = 'visible'));
-  hide(paper, type.canvas);
+  hide(type.canvas);
 
   let show;
   try {
-    show = film.createFilm({ canvas: screen, video, stance, name: setName(from) });
+    show = film.createFilm({ canvas: screen, video, stance, turned, name: setName(from) });
     await video.play(); // (if it won't, better to know now)
     video.pause();
     video.currentTime = 0;
@@ -99,11 +102,12 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
   let ride = again ? 1 : 0; // how far the name still is from where the film finds it
   if (again) {
     hide(screen);
-    unhide(paper, type.canvas);
-    gsap.fromTo(paper, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power1.out' });
+    unhide(type.canvas);
+    onStage?.(); // the page makes room
     gsap.to({ v: 1 }, {
       v: 0,
-      duration: 0.7,
+      duration: 0.95,
+      delay: 0.1,
       ease: 'power3.inOut',
       onUpdate() {
         ride = this.targets()[0].v;
@@ -120,6 +124,7 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
   }
 
   let t = 0; // s since the name came apart
+  let gone = false; // he's off
   let open = false;
   let done = false;
   let stopped = false;
@@ -142,10 +147,13 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
         open = true;
         hint.remove();
         unhide(type.canvas);
-        if (again) gsap.to(paper, { opacity: 0, duration: 0.7, delay: HOME - 0.75, ease: 'power1.inOut' }); // the page is all set: it comes back as one, as the name settles
         onOpen?.(HOME);
       }
     } else t += dt;
+    if (again && !gone && f >= AT.go) {
+      gone = true;
+      cue('cut');
+    }
     root.classList.toggle('is-night', show.render(f)); // (the scrollbar's strip is out of the film's reach)
     if (open) type.draw(t, { crack: 1 });
     if (t >= HOME) skip();
@@ -158,7 +166,6 @@ export async function playReel({ home, from, onOpen, onHome, onEnd }) {
     stopped = true;
     gsap.ticker.remove(tick);
     window.removeEventListener('resize', skip);
-    gsap.killTweensOf(paper);
     video.pause();
     root.classList.remove('is-night');
     letters.forEach((l) => (l.style.opacity = ''));

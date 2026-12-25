@@ -18,26 +18,35 @@ export const SETTING = {
 };
 
 const passed = new Set();
-const waiting = new Map();
+const waiting = new Map(); // name → Map of fn → whether it wants to hear every time
 
-/** Run `fn` when `name` comes up, or now if it has. Returns a cancel. */
-export function onCue(name, fn) {
-  if (passed.has(name)) {
-    fn();
-    return () => {};
-  }
-  if (!waiting.has(name)) waiting.set(name, new Set());
-  waiting.get(name).add(fn);
+/**
+ * Run `fn` when `name` comes up, or now if it has. `every`: and each time the
+ * page is set again (the opening can be played again, on the page as it stands).
+ * Returns a cancel.
+ */
+export function onCue(name, fn, every = false) {
+  if (passed.has(name)) fn();
+  if (passed.has(name) && !every) return () => {};
+  if (!waiting.has(name)) waiting.set(name, new Map());
+  waiting.get(name).set(fn, every);
   return () => waiting.get(name)?.delete(fn);
 }
 
 export function cue(name) {
-  if (passed.has(name)) return;
-  passed.add(name);
+  if (name in SETTING) passed.add(name);
   const fns = waiting.get(name);
-  waiting.delete(name);
-  fns?.forEach((fn) => fn());
+  if (!fns) return;
+  for (const [fn, every] of [...fns]) {
+    if (!every) fns.delete(fn);
+    fn();
+  }
 }
+/*
+ * Two more cues, only ever given when the opening's played again:
+ *   gust   he's coming: everything on the front page gets out of the way
+ *   cut    and there he goes
+ */
 
 /**
  * The page is coming into view: the name will be home in `home` seconds, at

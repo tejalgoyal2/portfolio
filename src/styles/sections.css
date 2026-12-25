@@ -118,9 +118,8 @@ html.press-booting { overflow: hidden; }
 /* the opening act, over everything (src/opening) */
 .cut-stage { position: fixed; inset: 0; z-index: 10001; overflow: hidden; pointer-events: none; }
 .cut-dark { position: absolute; inset: 0; background: var(--ink); opacity: 0; }
-.reel-screen, .reel-paper { position: absolute; inset: 0; width: 100%; height: 100%; }
+.reel-screen { position: absolute; inset: 0; width: 100%; height: 100%; }
 html.is-night { background: var(--ink); }
-.reel-paper { background: var(--paper); }
 .reel-ghost { position: fixed; inset: 0; display: grid; place-items: center; visibility: hidden; pointer-events: none; }
 .reel-skip {
   position: absolute;
@@ -137,6 +136,8 @@ html.is-night { background: var(--ink); }
   animation: reel-skip 0.6s 1s ease-out both;
 }
 @keyframes reel-skip { from { opacity: 0; } }
+/* (the cube's in that corner) */
+html.is-replaying .reel-skip { right: auto; left: 50%; translate: -50% 0; }
 
 /* while the loader's plate is flying into the masthead, the real one waits under it */
 html.np-handoff .mast-plate { visibility: hidden; }
@@ -259,6 +260,7 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 
 /* lead story — the copy on the left, the cube's slot on the right */
 .mast-lead {
+  position: relative;
   margin-top: clamp(2rem, 5vw, 4rem);
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
@@ -266,6 +268,55 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   /* top-aligned: a late font swap then only nudges what's below the headline */
   align-items: start;
 }
+/* the opening again: under the name's rule, over the cube. Point at it and the
+   word's cut through, the way the name is, and closes up when you leave */
+.replay {
+  position: absolute;
+  right: 0;
+  top: calc(-1 * clamp(2rem, 5vw, 4rem) + 0.55rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.45em 0 0.45em 0.6em;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-data);
+  font-size: clamp(0.62rem, 0.9vw, 0.74rem);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.replay svg {
+  width: 1.35em;
+  height: 1.35em;
+  overflow: visible;
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 0.7s var(--ease-set);
+}
+.replay-word { position: relative; color: transparent; }
+.replay-word::before,
+.replay-word::after {
+  content: attr(data-word);
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  transition: translate 0.34s var(--ease-stamp);
+}
+.replay-word::before { clip-path: polygon(-5% -20%, 110% -20%, 110% 46%, -5% 56%); }
+.replay-word::after { clip-path: polygon(-5% 56%, 110% 46%, 110% 130%, -5% 130%); }
+.replay:is(:hover, :focus-visible) svg { rotate: -360deg; }
+.replay:is(:hover, :focus-visible) .replay-word::before { translate: -2.5px -1.5px; }
+.replay:is(:hover, :focus-visible) .replay-word::after { translate: 2.5px 1.5px; color: var(--red); }
+.replay:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+/* the cube looks on, over the edge of the page, lit even when the page goes dark */
+html.is-replaying .stage-canvas { z-index: 10002; }
+
 .mast-copy { min-width: 0; }
 .mast-headline {
   font-size: clamp(3.3rem, 7.3vw, 7rem);

@@ -1,3 +1,4 @@
+import { onCue } from './setting';
 import { gsap } from 'gsap';
 import { prefs } from './prefs';
 import { onLayout } from './layout';
@@ -369,6 +370,15 @@ export function startIconDrift(canvas) {
     }
     if (sparks.length > 40) sparks.splice(0, sparks.length - 40);
   };
+  // wind across the page, right to left: they're carried, tumbling
+  const blow = (v) => () =>
+    icons.forEach((ic) => {
+      const k = 0.5 + Math.random();
+      ic.ovx -= v * k;
+      ic.vx -= v * 0.5 * k;
+      ic.rockV += (Math.random() - 0.5) * 9;
+    });
+  const calm = [onCue('gust', blow(420), true), onCue('cut', blow(900), true)];
   window.addEventListener('life:press', onPress);
   // fewer or more icons, from Page settings: the extras drift off or float in
   const offSettings = onSettings((_, key) => {
@@ -393,6 +403,7 @@ export function startIconDrift(canvas) {
     cancelled = true;
     gsap.ticker.remove(tick);
     window.removeEventListener('life:press', onPress);
+    calm.forEach((off) => off());
     window.removeEventListener('resize', resize);
     offSettings();
     offLayout();

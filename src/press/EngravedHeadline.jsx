@@ -20,14 +20,14 @@ export default function EngravedHeadline({ lines, className = '' }) {
     const go = async () => {
       await document.fonts.ready;
       if (gone) return;
-      ink = startEngrave(el);
+      ink ||= startEngrave(el);
       if (ink) ink.enter();
       else el.classList.remove('is-waiting');
     };
-    const off = onCue('lead', go);
+    const offs = [onCue('lead', go, true), onCue('gust', () => (ink ? ink.leave() : el.classList.add('is-waiting')), true)];
     return () => {
       gone = true;
-      off();
+      offs.forEach((off) => off());
       ink?.stop();
       el.classList.remove('is-waiting');
     };

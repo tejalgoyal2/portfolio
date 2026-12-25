@@ -486,6 +486,31 @@ test('the opening: a key skips it, and clicking the name plays it again', async 
   expect(errors).toEqual([]);
 });
 
+test('the opening: the replay button clears the page for it, and all of it comes back, even when it is cut short', async ({ page }) => {
+  const errors = await open(page);
+  const shown = () =>
+    page.evaluate(() =>
+      ['.running-head', '.mast-kickrow', '.mast-deck', '.mast-cue', '.replay'].map((q) => {
+        let o = 1;
+        for (let n = document.querySelector(q); n; n = n.parentElement) o *= +getComputedStyle(n).opacity;
+        return Math.round(o);
+      })
+    );
+  await expect.poll(shown, { timeout: 8000 }).toEqual([1, 1, 1, 1, 1]);
+  await page.getByRole('button', { name: 'Replay the opening' }).click();
+  // the page itself makes room: no sheet comes down over it
+  await expect.poll(shown, { timeout: 9000 }).toEqual([0, 0, 0, 0, 0]);
+  await expect(page.locator('.mast-headline')).toHaveClass(/is-waiting/);
+  // a click right where the name comes home ends it, and doesn't start it over
+  await page.mouse.click(700, 220);
+  await expect(page.locator('.cut-stage')).toHaveCount(0);
+  await expect.poll(shown, { timeout: 6000 }).toEqual([1, 1, 1, 1, 1]);
+  await expect(page.locator('.mast-headline')).not.toHaveClass(/is-waiting/);
+  await expect(page.locator('.cut-stage')).toHaveCount(0);
+  expect(await cutting(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('the opening: without the clip, Kern goes on instead', async ({ page }) => {
   await page.route('**/*.mp4', (r) => r.abort());
   await open(page, { fresh: true });

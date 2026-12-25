@@ -26,15 +26,18 @@ import { token } from './colours';
  * The opening, staged on the page itself, in one shot with no cuts. The name
  * stands on the page. He comes in from the right and skids to a stop beside it,
  * on the same line the letters stand on. A strip of the page opens for a look at
- * his face, one breath, and shuts to a hairline through the name. Then he goes,
- * right to left, all the way across, and he's down on the far side of it.
+ * his face, one breath, and shuts to a hairline through the name. He draws back,
+ * and then he goes: right to left, from one edge of the page to the other. He
+ * skids to a stop past the T with his back to it. Only then does he turn, and
+ * come down in front, and put the sword away.
  *
  * There's no picture and no frame anywhere: he's been cut out of every frame.
  * clip.mp4 has his colours on the top half and his outline, as a mask, on the
- * bottom. stance.webp is one frame of it, whole. What the footage hasn't got is
- * how he gets from one place to the other, so those frames are made here out of
- * the ones it has: `smear` holds a slice of him and drags it out along the way
- * he came, the way an animator would paint it. The rest (the dots he's printed
+ * bottom. stance.webp and turn.webp are single frames of it, whole. What the
+ * footage hasn't got is how he gets from one to the next, so those frames are
+ * made here out of the ones it has: `smear` holds a slice of him and drags it out
+ * along the way he came, the way an animator would paint it, and he turns round
+ * as what he is, a figure cut out of paper, one side and then the other. The rest (the dots he's printed
  * in, the copies he leaves behind, the strip, the lightning, the cut) is the
  * page's own ink.
  *
@@ -43,7 +46,7 @@ import { token } from './colours';
  */
 export const FPS = 24000 / 1001;
 // the frame each part starts on
-export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 41, there: 53, drawn: 58, settle: 61, click: 76, split: 80, last: 116 };
+export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 43, there: 60, turn: 67, front: 73, come: 76, land: 81, drawn: 86, settle: 89, click: 99, split: 103, last: 129 };
 const FOV = 34;
 const SLICES = 18; // the blocks of type are this many outlines deep
 const GOLD = [1, 0.776, 0.11];
@@ -187,7 +190,7 @@ class Ink {
   }
 }
 
-export function createFilm({ canvas, video, stance, name }) {
+export function createFilm({ canvas, video, stance, turned, name }) {
   const W = document.documentElement.clientWidth; // (less than the window's, where there's a scrollbar)
   const H = window.innerHeight;
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -215,8 +218,9 @@ export function createFilm({ canvas, video, stance, name }) {
 
   const clip = new VideoTexture(video);
   const whole = new Texture(stance);
-  whole.needsUpdate = true;
-  for (const t of [clip, whole]) {
+  const facing = new Texture(turned);
+  whole.needsUpdate = facing.needsUpdate = true;
+  for (const t of [clip, whole, facing]) {
     t.colorSpace = NoColorSpace;
     t.minFilter = t.magFilter = LinearFilter;
     t.generateMipmaps = false;
@@ -231,7 +235,7 @@ export function createFilm({ canvas, video, stance, name }) {
       sweep,
       px,
       clock,
-      clip: { value: still ? whole : clip },
+      clip: { value: still === true ? whole : still || clip },
       still: { value: still ? 1 : 0 },
       size: { value: new Vector2(1, 1) },
       plates: { value: new Vector2() },
@@ -256,15 +260,15 @@ export function createFilm({ canvas, video, stance, name }) {
     return m;
   };
   /** Stand him somewhere: his left edge, the height of the ground, how wide; `foot` is how far down the picture his feet are. */
-  const put = (m, { left, ground, w, z = 0, foot = 1, smear = 0, hold = 0.4, dice = 0 }) => {
-    const h = (w * 9) / 16;
+  const put = (m, { left, ground, w, z = 0, foot = 1, smear = 0, hold = 0.4, dice = 0, tall = 9 / 16 }) => {
+    const h = w * tall;
     m.visible = true;
     m.position.set(left + (w * (1 + smear)) / 2, ground + (foot - 0.5) * h, z);
     m.scale.set(w * (1 + smear), h, 1);
     m.u.size.value.set(w, h);
     m.u.smear.value.set(smear, hold, dice);
   };
-  const stand = { still: figure(32, { still: true }), live: figure(33) };
+  const stand = { still: figure(32, { still: true }), live: figure(33), front: figure(33, { still: facing, parent: glass }) };
   const echoes = [figure(3, { still: true, one: rgb.red }), figure(4, { still: true, one: GOLD })];
   const trail = [0, 1, 2, 3, 4].map((i) => figure(6, { still: true, one: i % 2 ? rgb.red : GOLD }));
   const close = figure(8, { parent: glass, only: true });
@@ -395,12 +399,30 @@ export function createFilm({ canvas, video, stance, name }) {
   const SQUARE = [0, 0, D, 0, 0, 0];
   // the page moves over so there's room for him, then goes with him
   const RIGHT = [W * 0.178, H * 0.05, D * 1.05, 0.05, 0, 0];
-  const LEFT = [-W * 0.13, -H * 0.03, D * 0.95, -0.05, 0, 0];
+  // the far side of it: where he stops, past the T, and the page moved over to show both
+  const F = { w: S.w * 0.74 };
+  F.left = name.x - W / 2 - F.w * 0.8;
+  const LEFT = [(F.left + right) / 2, H * 0.03, D * Math.max(1, ((right - F.left) * 1.13) / W), -0.04, 0, 0];
+  // facing us: as tall as he was, then as big as he'll be when he lands
+  const TALL = 840 / 620;
+  const N0 = (F.w * (9 / 16) * 0.92) / TALL;
+  const big = L.w * 1.32;
+  const N1 = { w: big * 0.45 };
+  N1.left = L.left - big * 0.03 + big * 0.1875 - N1.w * 0.27;
+  N1.ground = L.ground + big * (9 / 16) * 0.76 + N1.w * TALL * (0.19 - 0.98);
   const between = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
   const v = new Vector3();
+  // the cut, start to finish: off the mark, through the name, and the skid
+  const run = (t) => (t <= 0 ? 0 : t < 0.62 ? 0.78 * (t / 0.62) ** 1.35 : 0.78 + 0.22 * out((t - 0.62) / 0.38, 2.2));
   const onGlass = (x, y, z = 0) => {
     v.set(x, y, z).project(camera);
     return [(v.x * W) / 2, (v.y * H) / 2];
+  };
+  /** And from the glass to the page behind it, for what's drawn in the page's own ink. */
+  const onPage = (x, y) => {
+    v.set((x * 2) / W, (y * 2) / H, 0.5).unproject(camera).sub(camera.position);
+    const k = -camera.position.z / v.z;
+    return [camera.position.x + v.x * k, camera.position.y + v.y * k];
   };
   const starAt = (x, y, r, c1, c2) => {
     for (const [k, c] of [[1.12, rgb.ink], [1, c1], [0.62, c2]]) {
@@ -414,8 +436,9 @@ export function createFilm({ canvas, video, stance, name }) {
   function pose(f) {
     const n = Math.floor(f + 1e-4);
     clock.value = f / FPS;
-    for (const m of [stand.still, stand.live, close, ...echoes, ...trail]) m.visible = false;
-    for (const m of [stand.still, stand.live]) {
+    for (const m of [stand.still, stand.live, stand.front, close, ...echoes, ...trail]) m.visible = false;
+    stand.still.rotation.y = 0;
+    for (const m of [stand.still, stand.live, stand.front]) {
       m.u.there.value = 1;
       m.u.drain.value = 0;
       m.u.tone.value = 0.5;
@@ -432,14 +455,14 @@ export function createFilm({ canvas, video, stance, name }) {
 
     // ---- the camera: over to him, along with him, and square again before the name parts
     const over1 = both((f + 1) / 9);
-    const along = both((f - AT.go - 1) / 10);
-    const back = both((f - AT.settle - 1) / 13);
+    const along = both((f - AT.go - 2) / 14);
+    const back = both((f - AT.front + 2) / 13);
     const cam = between(between(between(SQUARE, RIGHT, over1), LEFT, along), SQUARE, back);
     cam[2] -= D * 0.035 * both((f - AT.still) / 20) * (1 - along); // leaning in while he waits
     camera.position.set(cam[0], cam[1], cam[2]);
     camera.rotation.set(cam[4], cam[3], cam[5], 'YXZ');
     camera.updateMatrixWorld();
-    raise(name.cap * 0.4 * both(f / 9) * (1 - both((f - AT.settle) / 13)));
+    raise(name.cap * 0.4 * both(f / 9) * (1 - both((f - AT.front) / 16)));
 
     if (f < AT.go) {
       // ---- in from the right, too fast to see, and he skids to a stop
@@ -451,8 +474,8 @@ export function createFilm({ canvas, video, stance, name }) {
         const wind = clamp(1 - (f - AT.still) / 9);
         // waiting: he sinks into it, a breath at a time; then he gathers himself
         const breath = Math.sin(((f - AT.still) / 20) * Math.PI) * (f > AT.still ? 1 : 0);
-        const coil = both((f - AT.coil) / 4);
-        put(stand.still, { left: S.left + x(q) + W * 0.022 * coil, ground: ground - H * 0.004 * breath, w: S.w * (1 + 0.015 * breath + 0.02 * coil), z: S.z + D * 0.24 * (1 - out(q)), foot: S.foot, smear, hold: 0.42, dice: n * 1.7 });
+        const coil = both((f - AT.coil) / 6);
+        put(stand.still, { left: S.left + x(q) + W * 0.075 * coil, ground: ground - H * 0.004 * breath, w: S.w * (1 + 0.015 * breath + 0.01 * coil), z: S.z + D * 0.24 * (1 - out(q)), foot: S.foot, smear, hold: 0.42, dice: n * 1.7 });
         stand.still.renderOrder = 5;
         stand.still.scale.y *= 1 - 0.05 * coil;
         stand.still.position.y -= stand.still.scale.y * 0.024 * coil;
@@ -500,11 +523,11 @@ export function createFilm({ canvas, video, stance, name }) {
       // ---- not a sound
       if (f > AT.coil) {
         const k = (f - AT.coil) / (AT.go - AT.coil);
-        const [cx, cy] = onGlass(S.left + S.w * 0.3, ground + S.w * 0.24);
+        const [cx, cy] = onGlass(S.left + S.w * 0.3 + W * 0.075 * both(k * 1.1), ground + S.w * 0.24);
         rush(n, cx, cy, H * mix(0.95, 0.5, out(k)), 0.5 + 0.4 * k);
         for (let i = 0; i < 2; i++) {
           const a = chance(n * 5 + i) * Math.PI * 2;
-          const [hx, hy] = [S.left + S.w * 0.31, ground + S.w * 0.3];
+          const [hx, hy] = [S.left + S.w * 0.31 + W * 0.075 * both(k * 1.1), ground + S.w * 0.3];
           const r = S.w * 0.17;
           bolt(n * 7 + i * 3, [hx + Math.cos(a) * r * 0.4, hy + Math.sin(a) * r * 0.4], [hx + Math.cos(a + 0.7) * r * 1.9, hy + Math.sin(a + 0.7) * r * 1.5], 8, 20, 1);
         }
@@ -512,67 +535,127 @@ export function createFilm({ canvas, video, stance, name }) {
       }
       dark.visible = false;
     } else {
-      // ---- and he goes. Right to left, through the whole of it
+      // ---- and he goes. Right to left, from one edge of the page to the other
       strip.visible = false;
-      const run = (t) => mix(0.04, 1, clamp(t)) ** 1.25; // off the mark, and no slowing down
       const q = (f - AT.go) / (AT.there - AT.go);
-      const [from, to] = [S.left + S.w * 0.06, -W * 0.47];
+      const [from, to] = [S.left + S.w * 0.06 + W * 0.075, F.left + F.w * 0.06];
       const head = mix(from, to, run(q));
-      const tail = mix(from, to, run(q - 0.36));
-      const night = f < AT.there + 0.5;
+      const tail = mix(from, to, run(q - 0.32));
+      const night = q < 0.82;
       dark.visible = night;
       if (night) front.c.value.setRGB(...rgb.paper);
-      const point = q < 1.02 ? head - W * 0.03 : -W * 0.95;
+      // the point of it's just ahead of him, until he stops and it doesn't
+      const point = night ? head - W * 0.03 : mix(head - W * 0.03, -W * 1.4, out((q - 0.82) / 0.22, 2));
       shared.cut.value = 1;
       shared.tip.value = point - home.x;
       shared.pass.value.x = point - home.x;
-      shared.hit.value = name.cap * 0.16 * (q < 1.1 ? 1 : Math.exp(-(q - 1.1) * 5));
+      shared.hit.value = name.cap * 0.16 * (night ? 1 : Math.exp(-(q - 0.82) * 7));
       const gone = clamp((AT.settle + 8 - f) / 7); // the line draws back into the letters
       if (gone > 0) {
-        const w = H * 0.034 * (q < 1 ? 0.55 + 0.45 * q : Math.exp(-Math.max(0, q - 1.12) * 5));
-        if (q < 1.45) blade(W * 1.02, point, w, night);
+        const w = H * 0.034 * (night ? 0.55 + 0.6 * q : Math.exp(-Math.max(0, q - 0.95) * 5));
+        if (q < 1.45) blade(W * 1.4, point, w, night);
         else {
-          const [a, b] = [mix(home.x, W * 0.9, both(gone)), mix(home.x, -W * 0.9, both(gone))];
+          const [a, b] = [mix(home.x, W * 1.2, both(gone)), mix(home.x, -W * 1.4, both(gone))];
           above.line([[a, lineY(a)], [b, lineY(b)]], () => 3 * gone, rgb.red);
         }
       }
-      stand.still.renderOrder = 32;
-      if (q < 1) {
-        const w = S.w * mix(1, 0.94, clamp(q * 2));
-        // from where he stood, down until the line's in his hands
-        const low = mix(ground, lineY(head) - w * 0.3, both(q * 3.2));
-        put(stand.still, { left: head - w * 0.06, ground: low, w, foot: S.foot, smear: clamp((tail - head) / w, 0, 2.4), hold: 0.34, dice: n * 2.3, z: S.z * (1 - clamp(q * 3)) });
-        plates = 12;
+      // over the letters while he's going through them, and behind them once he's past
+      stand.still.renderOrder = night ? 32 : 5;
+      const foot = F.left + F.w * 0.37;
+      if (f < AT.front) {
+        const w = mix(S.w, F.w, both(q));
+        // from where he stood, down until the line's in his hands, and onto his feet again
+        const low = mix(ground, lineY(head) - w * 0.3, both(q * 3.2) * (1 - both((q - 0.56) / 0.26)));
+        const wind = clamp(1.5 - q * 0.6);
+        put(stand.still, { left: head - w * 0.06, ground: low, w, foot: S.foot, smear: clamp((tail - head) / w, 0, 2.4) * (1 - both((q - 0.72) / 0.34)), hold: 0.34, dice: n * 2.3, z: S.z * (1 - clamp(q * 3)) });
+        stand.still.u.wave.value = q > 0.8 ? 0.004 + 0.034 * wind : 0;
+        plates = night ? 12 : 1 + 11 * clamp((1.2 - q) * 2.4);
+        ghost = night ? 0 : 0.55;
+      }
+      if (night)
         for (let i = 0; i < 3; i++) {
           const back2 = W * (0.12 + 0.2 * chance(n + i * 5));
           const y = (chance(n * 3 + i) - 0.5) * H * 0.16;
           bolt(n * 17 + i * 7, [head + W * 0.02, lineY(head) + y * 0.3], [head + back2, lineY(head + back2) + y], 13 - i * 2, H * 0.05, 2);
         }
-      }
       // what he leaves behind him: himself, over and over, going out one by one
       trail.forEach((m, i) => {
-        const k = 0.1 + i * 0.19;
+        const k = 0.06 + i * 0.155;
         const since = (q - k - 0.1) * (AT.there - AT.go);
-        const dens = since < 0 ? 0 : (night ? 0.62 : 0.5) * (1 - clamp(since / (7 + i * 0.7)));
+        const dens = since < 0 ? 0 : (night ? 0.62 : 0.5) * (1 - clamp(since / (9 + i * 0.8)));
         if (dens < 0.02) return;
-        const w = S.w * 0.94;
+        const w = mix(S.w, F.w, both(k)) * 0.96;
         const x = mix(from, to, run(k));
         put(m, { left: x - w * 0.06, ground: lineY(x) - w * 0.3, w, foot: S.foot, z: -30, smear: 0.12, hold: 0.45, dice: i });
         m.u.dens.value = dens;
         m.u.there.value = 1;
       });
-      if (f < AT.settle) shake = q < 1 ? 7 : 13 * Math.exp(-(f - AT.there) * 0.5);
+      if (f < AT.land) shake = night ? 7 : 11 * Math.exp(-(q - 0.82) * 7);
 
-      if (f >= AT.there) {
-        // ---- he's down, on the far side of it, and nearer
-        const g = f - AT.there;
-        const skid = 1 - out(g / 7, 3);
+      if (!night && f < AT.land) {
+        // ---- the skid, and he's still. It's done
+        const [fx, fy] = onGlass(foot, ground);
+        const age = (f - AT.there + 4) / FPS;
+        air.dust.value.set(onGlass(head + F.w * 0.31, ground)[0], fy, W * 0.3, 0.8 * clamp(1.2 - age * 1.9));
+        air.age.value = Math.max(0, age) + 0.05;
+        const less = both((f - AT.turn) / 6); // (there's less of him, facing us)
+        air.shade.value.set(fx + F.w * 0.12 * (1 - less), fy - 2, F.w * mix(0.5, 0.2, less), 0.5 * (1 - clamp((f - AT.come) / 2)));
+      }
+      if (f >= AT.turn && f < AT.land) {
+        // ---- he turns: the side of him swings away, and round comes the front
+        const a = both((f - AT.turn) / (AT.front - AT.turn)) * Math.PI;
+        const [px_, py] = onGlass(foot, ground);
+        const far = D / camera.position.z;
+        if (a < Math.PI / 2) {
+          stand.still.rotation.y = a;
+          const x = stand.still.position.x - foot;
+          stand.still.position.x = foot + x * Math.cos(a);
+          stand.still.position.z -= x * Math.sin(a);
+          plates = 1 + 9 * Math.sin(a);
+        } else {
+          stand.still.visible = false;
+          // and comes, a step and he's down in front of us
+          const u = clamp((f - AT.come) / (AT.land - AT.come)) ** 1.6;
+          const dip = Math.sin(Math.PI * clamp((f - AT.front) / (AT.come - AT.front + 1))) * (u > 0 ? 0 : 1);
+          const w = mix(N0 * far, N1.w, u);
+          const left = mix(px_ - N0 * far * 0.42, N1.left, u);
+          const m = stand.front;
+          put(m, { left, ground: mix(py, N1.ground, u) + H * 0.09 * Math.sin(Math.PI * u), w, tall: TALL, foot: 0.98 });
+          m.rotation.y = (a - Math.PI) * 0.92;
+          m.scale.y *= 1 - 0.07 * dip;
+          m.position.y -= m.scale.y * 0.035 * dip;
+          m.u.plates.value.set(1 + 9 * Math.sin(a) + 14 * u, 2);
+          shake = 2 * u;
+          if (u > 0) rush(n, left + w * 0.5, py * (1 - u) + N1.ground * u + w * 0.7, H * mix(0.9, 0.62, u), 0.75 * u);
+        }
+        // what a turn stirs up, round his feet
+        const spin = (f - AT.turn) / (AT.front + 2 - AT.turn);
+        if (spin < 1)
+          for (let i = 0; i < 4; i++) {
+            const rx = F.w * far * (0.2 + 0.07 * i);
+            const tilt = 0.2 + 0.03 * i;
+            const at = -0.6 + spin * 5.4 - i * 0.55;
+            const long = 2.3 * Math.sin(Math.PI * clamp(spin * 1.05));
+            const pts = [];
+            for (let k = 0; k <= 16; k++) {
+              const th = at - (long * k) / 16;
+              pts.push(onPage(px_ + Math.cos(th) * rx, py + F.w * far * (0.03 + 0.055 * i) - Math.sin(th) * rx * tilt));
+            }
+            above.line(pts, (t) => (1 - t) ** 0.8 * (10 - i * 1.6) * Math.sin(Math.PI * clamp(spin)) ** 0.6, [rgb.ink, GOLD, rgb.red, rgb.ink][i]);
+          }
+      }
+
+      if (f >= AT.land) {
+        // ---- he's down in front of us
+        const g = f - AT.land;
         const drawn = f >= AT.drawn && f < AT.settle;
         const w = L.w * mix(1.32, 1, both((f - AT.settle + 1) / 12));
-        put(stand.live, { left: L.left - w * 0.03 + W * 0.18 * skid, ground: L.ground + H * 0.2 * (1 - out(g / 4)), w, z: D * 0.12 * skid, smear: 1.5 * (1 - out(g / 5, 2.4)), hold: 0.5, dice: n * 1.3 });
+        const jolt = Math.exp(-g * 0.9);
+        put(stand.live, { left: L.left - w * 0.03 + W * 0.02 * jolt, ground: L.ground - H * 0.02 * jolt, w, smear: 0.1 * (1 - out(g / 3, 2.4)), hold: 0.5, dice: n * 1.3 });
         stand.live.u.tone.value = drawn ? 0 : 0.5;
         stand.live.renderOrder = f < AT.drawn ? 33 : 9; // from the drawing on, the name's printed over him
-        plates = drawn ? 0 : 1 + 16 * Math.exp(-g * 0.5);
+        plates = drawn ? 0 : 1 + 14 * Math.exp(-g * 0.5);
+        shake = 13 * Math.exp(-g * 0.55);
         const [cx, cy] = onGlass(L.left + w * 0.24, L.ground + w * 0.07);
         air.shade.value.set(cx + w * 0.06, cy, w * 0.34, 0.5 * clamp(g / 3));
         const age = g / FPS;
@@ -600,6 +683,7 @@ export function createFilm({ canvas, video, stance, name }) {
       const k = i ? 6 : 12;
       e.position.set(m.position.x + k, m.position.y - k * 0.6, m.position.z);
       e.scale.copy(m.scale);
+      e.rotation.copy(m.rotation);
       e.u.size.value.copy(m.u.size.value);
       e.u.smear.value.copy(m.u.smear.value);
       e.u.wave.value = m.u.wave.value;
@@ -618,7 +702,7 @@ export function createFilm({ canvas, video, stance, name }) {
   return {
     /** Every part once, unseen, so nothing's built while it's running. */
     warm() {
-      for (const f of [AT.enter + 3, AT.look + 5, AT.coil + 3, AT.go + 4, AT.there + 1, AT.drawn, AT.click + 2, 0]) this.render(f);
+      for (const f of [AT.enter + 3, AT.look + 5, AT.coil + 3, AT.go + 4, AT.there + 1, AT.front, AT.land + 1, AT.drawn, AT.click + 2, 0]) this.render(f);
     },
     /** Draws it, and says whether it's gone dark. */
     render(f) {
@@ -633,6 +717,7 @@ export function createFilm({ canvas, video, stance, name }) {
       });
       clip.dispose();
       whole.dispose();
+      facing.dispose();
       outline.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

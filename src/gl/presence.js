@@ -105,6 +105,7 @@ export function createPresence(view, hitBtn) {
   const turnRate = new Spring(1, 0.6, 1);
   const edge = new Spring(0, 0.5, 1);
   const shown = new Spring(0, 0.7, 1);
+  const under = new Spring(0, 0.5, 0.62); // hiding under the bottom edge
 
   // starts (and, under reduced motion, stays) on a three-quarter view
   const TURN_REST = 1.1;
@@ -220,7 +221,13 @@ export function createPresence(view, hitBtn) {
         size = lerp(size, finale.w, u);
       }
     }
-    const rad = Math.max(0, size / 2);
+    let rad = Math.max(0, size / 2);
+    const low = reduced ? 0 : under.step(dt);
+    if (low > 0.001 || under.target) {
+      cx = lerp(cx, W - 150, low);
+      cy = lerp(cy, H + 26, low) - Math.sin(clamp(low) * Math.PI) * 60 * (under.target ? 1 : 0.4); // a hop, then down
+      rad = lerp(rad, 92, clamp(low));
+    }
 
     // ---- near the cursor: slow the turn so a face is easy to hit
     const dc = pointer.active ? Math.hypot(pointer.x - cx, pointer.y - cy) - rad * 0.7 : Infinity;
@@ -304,13 +311,23 @@ export function createPresence(view, hitBtn) {
       .to(pop, { v: 1, duration: 1.1, ease: 'elastic.out(1, 0.45)' });
   }
 
+  bus.duck = (on) => {
+    under.target = on ? 1 : 0;
+    if (!prefs.reduced) gsap.fromTo(spin, { v: 0 }, { v: on ? -Math.PI * 2 : Math.PI * 2, duration: 1.1, ease: 'power2.inOut', overwrite: true });
+  };
+  bus.jolt = () => {
+    under.velocity = -5;
+    kick(5);
+    wobble(0, 0.12);
+  };
+
   function reveal() {
     shown.target = 1;
   }
 
   function dispose() {
     offLayout();
-    bus.cursorHint = null;
+    bus.cursorHint = bus.duck = bus.jolt = null;
   }
 
   return { update, celebrate, reveal, dispose, orbit, release, kick, wobble, state };

@@ -19,7 +19,7 @@ import { prefs } from './prefs';
  * canvas takes over only while the ink is moving. No WebGL2 or reduced
  * motion: it's simply a headline.
  *
- * startEngrave(el) → { enter(), stop() } or null. `el` holds .eng-set (the text).
+ * startEngrave(el) → { enter(), leave(), stop() } or null. `el` holds .eng-set (the text).
  */
 const PAD_X = 70; // room round the words for the lines to swing out into, CSS px
 const PAD_Y = 56;
@@ -340,8 +340,35 @@ export function startEngrave(el) {
   }
 
   return {
+    /** A gust takes them: the ink thins to lines from the right, and the lines stream off to the left. */
+    leave() {
+      tween?.kill();
+      el.classList.remove('is-waiting');
+      wake();
+      at.on = 1;
+      const wind = { x: W + 60 };
+      tween = gsap
+        .timeline({
+          onUpdate() {
+            at.here = true;
+            at.x = wind.x;
+            at.y = H * (0.5 + 0.22 * Math.sin(wind.x * 0.012));
+          },
+          onComplete() {
+            at.here = false;
+            at.on = 0;
+            entering.t = 0;
+            el.classList.add('is-waiting');
+            rest();
+          },
+        })
+        .to(wind, { x: -60, duration: 0.6, ease: 'power1.in' }, 0)
+        .to(entering, { t: 0, duration: 0.6, ease: 'power1.in' }, 0.02);
+    },
     /** The words come in: hairlines from the left, thickening into type. */
     enter() {
+      tween?.kill();
+      at.here = false;
       entering.t = 0;
       wake();
       el.classList.remove('is-waiting');
