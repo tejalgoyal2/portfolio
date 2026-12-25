@@ -46,6 +46,7 @@ export function cue(name) {
  * Two more cues, only ever given when the opening's played again:
  *   gust   he's coming: everything on the front page gets out of the way
  *   cut    and there he goes
+ *   click  the sword's home
  */
 
 /**

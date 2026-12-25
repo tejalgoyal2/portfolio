@@ -3,7 +3,7 @@ import { loadReel, playReel } from './reel';
 
 /**
  * The opening act. Two can do it: the clip ('film') and Kern ('kern'). The film
- * needs a big enough screen, WebGL2 and its 1.3 MB in time; Kern needs nothing,
+ * needs a big enough screen, WebGL2 and its 0.7 MB in time; Kern needs nothing,
  * so he's the understudy. To give him the part for good, change ACT.
  */
 const ACT = 'film';

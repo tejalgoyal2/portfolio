@@ -5,7 +5,8 @@ import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
 import { DECK, HEADLINE } from '../data/lines';
 import { prefs } from '../life/prefs';
-import { SETTING, cue } from '../life/setting';
+import { SETTING, cue, onCue } from '../life/setting';
+import { click, warmSound, whoosh } from '../life/sound';
 import { perform } from '../opening';
 
 /**
@@ -34,6 +35,11 @@ export default function Hero() {
     // (the click that ends it can land on the name as that comes home: that's not another)
     if (prefs.reduced || again.current || performance.now() - ended.current < 500) return;
     again.current = {}; // taken, until there's somebody to stop
+    try {
+      warmSound();
+    } catch {
+      /* no sound, then */
+    }
     const plate = rootRef.current.querySelector('.mast-plate');
     if (window.scrollY > 2) {
       window.__lenis?.scrollTo(0, { duration: 0.6 });
@@ -47,7 +53,6 @@ export default function Hero() {
       window.removeEventListener('keydown', enough);
       window.removeEventListener('pointerdown', enough);
       plate.classList.remove('is-cutting');
-      document.documentElement.classList.remove('is-replaying');
       again.current = null;
       ended.current = performance.now();
     };
@@ -59,7 +64,6 @@ export default function Hero() {
       patience: 6000,
       onStage: () => {
         cleared = true;
-        document.documentElement.classList.add('is-replaying');
         page.current?.sweep();
       },
       onOpen: (home) => cleared && page.current?.set({ home, pace: home ? 1 : 1.6 }),
@@ -71,7 +75,14 @@ export default function Hero() {
     window.addEventListener('keydown', enough);
     window.addEventListener('pointerdown', enough);
   };
-  useEffect(() => () => again.current?.stop?.(), []);
+  useEffect(() => {
+    // it was asked for, so it can be heard (Page settings has a switch)
+    const offs = [onCue('cut', whoosh, true), onCue('click', click, true)];
+    return () => {
+      offs.forEach((off) => off());
+      again.current?.stop?.();
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const root = rootRef.current;

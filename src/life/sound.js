@@ -81,3 +81,60 @@ export function clack(dur = 0.3) {
     /* no audio: a silent cube */
   }
 }
+
+/** A breath of noise that rises to `to` and falls away: air, or steel along wood. */
+function sweep(t, { at = 0, len, from, to, q = 0.8, gain, out }) {
+  const src = ac.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const f = ac.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = q;
+  f.frequency.setValueAtTime(from, t + at);
+  f.frequency.exponentialRampToValueAtTime(to, t + at + len * 0.55);
+  f.frequency.exponentialRampToValueAtTime(from, t + at + len);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t + at);
+  g.gain.exponentialRampToValueAtTime(gain, t + at + len * 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
+  src.connect(f).connect(g).connect(out);
+  src.start(t + at);
+  src.stop(t + at + len + 0.02);
+}
+
+const quietly = (level, play) => {
+  if (!settings.sound) return;
+  try {
+    warmSound();
+    const out = ac.createGain();
+    out.gain.value = level;
+    out.connect(ac.destination);
+    play(ac.currentTime + 0.004, out);
+  } catch {
+    /* no audio, then */
+  }
+};
+
+/** He goes by: air, and the edge of a blade in it. (Only when the opening's been asked for again.) */
+export const whoosh = () =>
+  quietly(0.3, (t, out) => {
+    sweep(t, { len: 0.55, from: 260, to: 1500, gain: 0.5, out });
+    sweep(t, { at: 0.06, len: 0.4, from: 3200, to: 7200, q: 3, gain: 0.12, out });
+  });
+
+/** The sword's home: a guard meeting its sheath, and the ring of it dying away. */
+export const click = () =>
+  quietly(0.4, (t, out) => {
+    burst(t, { at: 0, len: 0.02, freq: 3900, q: 4, gain: 0.8, out });
+    burst(t, { at: 0.012, len: 0.05, freq: 1500, q: 5, gain: 0.35, out });
+    for (const [freq, gain, len] of [[2960, 0.05, 0.5], [4430, 0.03, 0.36], [6270, 0.015, 0.22]]) {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(gain, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(out);
+      o.start(t + 0.004);
+      o.stop(t + len + 0.02);
+    }
+  });

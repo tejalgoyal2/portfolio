@@ -105,7 +105,7 @@ export function createPresence(view, hitBtn) {
   const turnRate = new Spring(1, 0.6, 1);
   const edge = new Spring(0, 0.5, 1);
   const shown = new Spring(0, 0.7, 1);
-  const under = new Spring(0, 0.5, 0.62); // hiding under the bottom edge
+  let hidden = false; // off the page altogether, while the opening's played again
 
   // starts (and, under reduced motion, stays) on a three-quarter view
   const TURN_REST = 1.1;
@@ -221,18 +221,12 @@ export function createPresence(view, hitBtn) {
         size = lerp(size, finale.w, u);
       }
     }
-    let rad = Math.max(0, size / 2);
-    const low = reduced ? 0 : under.step(dt);
-    if (low > 0.001 || under.target) {
-      cx = lerp(cx, W - 150, low);
-      cy = lerp(cy, H + 26, low) - Math.sin(clamp(low) * Math.PI) * 60 * (under.target ? 1 : 0.4); // a hop, then down
-      rad = lerp(rad, 92, clamp(low));
-    }
+    const rad = Math.max(0, size / 2);
 
     // ---- near the cursor: slow the turn so a face is easy to hit
     const dc = pointer.active ? Math.hypot(pointer.x - cx, pointer.y - cy) - rad * 0.7 : Infinity;
     // not while the pointer is on the running head or its settings card, even where they cover the cube
-    const near = prefs.fine && dc < NEAR && !pointer.target?.closest?.(OVER_UI);
+    const near = !hidden && prefs.fine && dc < NEAR && !pointer.target?.closest?.(OVER_UI);
     // over the cube, the cursor becomes a little turning arrow (checked every few frames)
     if (frame % 3 === 0) bus.cursorHint = near && rad > 8 && view.pick(pointer.x, pointer.y) ? 'rotate' : null;
     turnRate.target = reduced || dragging ? 0 : near ? 0.15 : 1;
@@ -286,7 +280,7 @@ export function createPresence(view, hitBtn) {
     state.r = rad;
     state.near = near;
     // on screen and not tucked away past the edge: notes about it may show
-    state.seen = rad > 8 && away.value < 0.3 && cx > -rad * 0.3 && cx < W + rad * 0.3 && cy > -rad * 0.3 && cy < H + rad * 0.3;
+    state.seen = !hidden && rad > 8 && away.value < 0.3 && cx > -rad * 0.3 && cx < W + rad * 0.3 && cy > -rad * 0.3 && cy < H + rad * 0.3;
 
     // ---- the keyboard handle rides over the cube (transform only)
     if (hitBtn) {
@@ -311,24 +305,21 @@ export function createPresence(view, hitBtn) {
       .to(pop, { v: 1, duration: 1.1, ease: 'elastic.out(1, 0.45)' });
   }
 
-  bus.duck = (on) => {
-    under.target = on ? 1 : 0;
-    if (!prefs.reduced) gsap.fromTo(spin, { v: 0 }, { v: on ? -Math.PI * 2 : Math.PI * 2, duration: 1.1, ease: 'power2.inOut', overwrite: true });
-  };
-  bus.jolt = () => {
-    under.velocity = -5;
-    kick(5);
-    wobble(0, 0.12);
-  };
+  /** Gone at once, and nothing about it answers; back the way it first came. */
+  function hide() {
+    hidden = true;
+    shown.target = 0;
+  }
 
   function reveal() {
+    hidden = false;
     shown.target = 1;
   }
 
   function dispose() {
     offLayout();
-    bus.cursorHint = bus.duck = bus.jolt = null;
+    bus.cursorHint = null;
   }
 
-  return { update, celebrate, reveal, dispose, orbit, release, kick, wobble, state };
+  return { update, celebrate, reveal, hide, dispose, orbit, release, kick, wobble, state };
 }

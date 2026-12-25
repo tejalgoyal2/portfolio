@@ -501,12 +501,18 @@ test('the opening: the replay button clears the page for it, and all of it comes
   // the page itself makes room: no sheet comes down over it
   await expect.poll(shown, { timeout: 9000 }).toEqual([0, 0, 0, 0, 0]);
   await expect(page.locator('.mast-headline')).toHaveClass(/is-waiting/);
+  // the cube's off the page altogether, and stays off
+  const cube = () => page.evaluate(() => +getComputedStyle(document.querySelector('.stage-canvas')).opacity);
+  await expect.poll(cube, { timeout: 3000 }).toBe(0);
+  await page.waitForTimeout(1500);
+  expect(await cube()).toBe(0);
   // a click right where the name comes home ends it, and doesn't start it over
   await page.mouse.click(700, 220);
   await expect(page.locator('.cut-stage')).toHaveCount(0);
   await expect.poll(shown, { timeout: 6000 }).toEqual([1, 1, 1, 1, 1]);
   await expect(page.locator('.mast-headline')).not.toHaveClass(/is-waiting/);
   await expect(page.locator('.cut-stage')).toHaveCount(0);
+  await expect.poll(cube, { timeout: 4000 }).toBeGreaterThan(0.9);
   expect(await cutting(page)).toBe(0);
   expect(errors).toEqual([]);
 });

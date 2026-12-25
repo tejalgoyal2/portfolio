@@ -35,10 +35,9 @@ export default function CubeStage() {
 
     const offs = [
       onCue('lead', boot),
-      // when the opening's played again it gets out of the way, and watches
-      onCue('gust', () => bus.duck?.(true), true),
-      onCue('cut', () => bus.jolt?.(), true),
-      onCue('cube', () => bus.duck?.(false), true),
+      // when the opening's played again it isn't there, until its turn comes round
+      onCue('gust', () => bus.hide?.(true), true),
+      onCue('cube', () => bus.hide?.(false), true),
     ];
 
     return () => {

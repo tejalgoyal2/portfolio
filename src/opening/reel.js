@@ -1,7 +1,6 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
 import stanceUrl from './stance.webp';
-import turnUrl from './turn.webp';
 import { cue } from '../life/setting';
 import { HOME, letterpress, setName, warmPress } from './letterpress';
 
@@ -22,8 +21,8 @@ let reel = null;
 export function loadReel() {
   warmPress();
   reel ||= (async () => {
-    const [stance, turned] = [stanceUrl, turnUrl].map((src) => Object.assign(new Image(), { src }));
-    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip')))), stance.decode(), turned.decode()]);
+    const stance = Object.assign(new Image(), { src: stanceUrl });
+    const [film, blob] = await Promise.all([import('./film'), fetch(clipUrl).then((r) => (r.ok ? r.blob() : Promise.reject(new Error('no clip')))), stance.decode()]);
     // from memory, so it can't stall halfway
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) });
@@ -31,7 +30,7 @@ export function loadReel() {
       video.oncanplaythrough = yes;
       video.onerror = no;
     });
-    return { film, video, stance, turned };
+    return { film, video, stance };
   })();
   reel.catch(() => (reel = null)); // it can be tried again
   return reel;
@@ -52,17 +51,12 @@ function centred(home) {
 }
 
 export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
-  const { film, video, stance, turned } = await loadReel();
+  const { film, video, stance } = await loadReel();
   // asked for again from the page: the name first goes to where the film finds it
   const again = !from;
   const ghost = again ? centred(home) : null;
   from ||= [...ghost.querySelectorAll('.np-sort')];
   const letters = [...home, ...from];
-  const type = letterpress(home, from);
-  if (!type) {
-    ghost?.remove();
-    return null;
-  }
   const { AT, FPS } = film;
   const root = document.documentElement;
 
@@ -74,14 +68,18 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   const hint = document.createElement('p');
   hint.className = 'reel-skip';
   hint.textContent = 'Click to skip';
-  stage.append(screen, type.canvas, hint);
+  stage.append(screen, hint);
   const hide = (...els) => els.forEach((el) => (el.style.visibility = 'hidden'));
   const unhide = (...els) => els.forEach((el) => (el.style.visibility = 'visible'));
-  hide(type.canvas);
 
   let show;
+  let type = null;
   try {
-    show = film.createFilm({ canvas: screen, video, stance, turned, name: setName(from) });
+    show = film.createFilm({ canvas: screen, video, stance, name: setName(from) });
+    type = letterpress(home, from, show.seen);
+    if (!type) throw new Error('no letters');
+    hide(type.canvas);
+    screen.after(type.canvas);
     await video.play(); // (if it won't, better to know now)
     video.pause();
     video.currentTime = 0;
@@ -89,7 +87,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   } catch {
     // no WebGL, or the browser won't play it by itself
     show?.drop();
-    type.drop();
+    type?.drop();
     ghost?.remove();
     return null;
   }
@@ -125,6 +123,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
 
   let t = 0; // s since the name came apart
   let gone = false; // he's off
+  let shut = false; // and the sword's home
   let open = false;
   let done = false;
   let stopped = false;
@@ -153,6 +152,10 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
     if (again && !gone && f >= AT.go) {
       gone = true;
       cue('cut');
+    }
+    if (again && !shut && f >= AT.click) {
+      shut = true;
+      cue('click');
     }
     root.classList.toggle('is-night', show.render(f)); // (the scrollbar's strip is out of the film's reach)
     if (open) type.draw(t, { crack: 1 });

@@ -136,8 +136,6 @@ html.is-night { background: var(--ink); }
   animation: reel-skip 0.6s 1s ease-out both;
 }
 @keyframes reel-skip { from { opacity: 0; } }
-/* (the cube's in that corner) */
-html.is-replaying .reel-skip { right: auto; left: 50%; translate: -50% 0; }
 
 /* while the loader's plate is flying into the masthead, the real one waits under it */
 html.np-handoff .mast-plate { visibility: hidden; }
@@ -314,9 +312,6 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .replay:is(:hover, :focus-visible) .replay-word::before { translate: -2.5px -1.5px; }
 .replay:is(:hover, :focus-visible) .replay-word::after { translate: 2.5px 1.5px; color: var(--red); }
 .replay:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-/* the cube looks on, over the edge of the page, lit even when the page goes dark */
-html.is-replaying .stage-canvas { z-index: 10002; }
-
 .mast-copy { min-width: 0; }
 .mast-headline {
   font-size: clamp(3.3rem, 7.3vw, 7rem);

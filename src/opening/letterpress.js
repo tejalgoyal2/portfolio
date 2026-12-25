@@ -8,7 +8,8 @@ import { EDGE_FS, FULL_VS, HALF_FS, HALF_VS, LAST, RHO, SKIN_FS, WHOLE_FS, WHOLE
  *
  * The letters are the page's own (`home`: the masthead's), drawn exactly where
  * the page has them. They can start somewhere else (`from`: the same letters at
- * another size, mid-screen, say). If they don't, the halves only open and close.
+ * another size, mid-screen, say), and be `seen` somewhere else again by the time
+ * they come apart. If they don't, the halves only open and close.
  *
  * How they move, and how two halves become one, is in flow.js.
  */
@@ -140,7 +141,7 @@ export function warmPress() {
   spare ||= press();
 }
 
-export function letterpress(home, from = null) {
+export function letterpress(home, from = null, seen = null) {
   const colours = { ink: token('--ink'), paper: token('--paper'), red: token('--red') };
   const made = spare || press();
   spare = null;
@@ -153,11 +154,13 @@ export function letterpress(home, from = null) {
   // the start: the same letters, `scale` times the size, about another middle
   const f = from ? measure(from) : null;
   const start = f ? { x: f.x, y: f.y, scale: f.w / wide } : { x: midX, y: midY, scale: 1 };
-  const put = (v) => start.y + (v - midY) * start.scale; // a height at home, at the start
+  // where they are when they come apart: the film may have moved the page under them (`seen`)
+  const apart = seen ? { x: seen.x(start.x), y: seen.y(start.y), scale: start.scale * seen.scale } : start;
+  const put = (v, at = start) => at.y + (v - midY) * at.scale; // a height at home, at the start
   const room = cap * 0.9;
   const W = window.innerWidth;
-  const top = Math.max(0, Math.floor(Math.min(base - cap - room, put(base - cap) - room * start.scale)));
-  const H = Math.min(window.innerHeight, Math.ceil(Math.max(base + room, put(base) + room * start.scale))) - top;
+  const top = Math.max(0, Math.floor(Math.min(base - cap - room, ...[start, apart].map((at) => put(base - cap, at) - room * at.scale))));
+  const H = Math.min(window.innerHeight, Math.ceil(Math.max(base + room, ...[start, apart].map((at) => put(base, at) + room * at.scale)))) - top;
   const dpr = Math.min(2, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(4.5e6 / (W * H))));
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
@@ -258,14 +261,14 @@ export function letterpress(home, from = null) {
   const drawHalves = set(grid(NX, NY), rows(sharp.cells, [-1, 1]), 3);
   const drawFull = set([-1, -1, 3, -1, -1, 3]);
 
-  const load = (p, t, tex) => {
+  const load = (p, t, tex, at = apart) => {
     gl.useProgram(p.p);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform2f(p.u('S'), W, H);
     gl.uniform2f(p.u('mid'), midX, midY - top);
     gl.uniform2f(p.u('row'), left, right - left);
     gl.uniform3f(p.u('cut'), line.y - top, line.slope, line.x);
-    gl.uniform3f(p.u('from'), start.x, start.y - top, start.scale);
+    gl.uniform3f(p.u('from'), at.x, at.y - top, at.scale);
     gl.uniform1f(p.u('t'), t);
     gl.uniform1f(p.u('cap'), cap);
     gl.uniform1f(p.u('rho'), rho);
@@ -304,7 +307,7 @@ export function letterpress(home, from = null) {
         gl.uniform3f(load(skin, t, field.x).u('ink'), ...ink);
         drawFull();
       }
-      const p = load(loose ? edge : whole, t, letters);
+      const p = load(loose ? edge : whole, t, letters, ride < 0 ? apart : start);
       gl.uniform3f(p.u('ink'), ...ink);
       gl.uniform3f(p.u('red'), ...colours.red);
       if (loose) drawHalves();

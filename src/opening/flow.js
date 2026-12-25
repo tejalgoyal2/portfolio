@@ -66,8 +66,8 @@ d.y+=tail*.055*sin(X*9.-max(past,-.2)*17.);
 vec2 a=from.xy+(at-mid)*from.z,way=at-a;
 vec2 o=mix(a,at,u);
 // the two rows go round each other, not straight
-vec2 side_=vec2(-way.y,way.x);float far=length(mid-from.xy)+1.;side_/=max(length(side_),1.);
-o+=side_*far*(1.-stay)*sin(PI*soft(w*.96))*(side*.13+.1*sin(X*6.28+.6));
+vec2 side_=vec2(-way.y,way.x);float far=min(length(mid-from.xy)+1.,cap*1.7);side_/=max(length(side_),1.);
+o+=side_*far*(1.-stay)*sin(PI*soft(w*.96))*(side*.15+.07*sin(X*3.6+.5));
 gl_Position=on(o+d*cap*k);}`;
 /** Its distances: what adds up to one skin. */
 export const HALF_FS = `${COMMON}

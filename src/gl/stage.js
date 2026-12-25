@@ -124,7 +124,15 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
   window.addEventListener('resize', resize);
 
   // ---- input: the paper-press listener asks us first (src/life/paper.js)
-  bus.cubeAt = (x, y) => (settings.cube ? view.pick(x, y) : null);
+  let hidden = false;
+  bus.cubeAt = (x, y) => (settings.cube && !hidden ? view.pick(x, y) : null);
+  // while the opening's played again there's no cube: not to see, nor to touch
+  bus.hide = (on) => {
+    hidden = on;
+    canvas.classList.toggle('is-ready', !on);
+    if (on) presence.hide();
+    else presence.reveal();
+  };
   // a click twists the face under it clockwise — Shift for anticlockwise —
   // and the twist stays: the solve carries on from wherever you leave it
   bus.twist = (face, back = false) => {
@@ -261,6 +269,7 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
   requestAnimationFrame(() =>
     requestAnimationFrame(async () => {
       await shown;
+      if (hidden) return;
       canvas.classList.add('is-ready');
       presence.reveal();
     })
@@ -295,6 +304,7 @@ export async function startStage(canvas, hitBtn, noteHost, shown = null) {
       view.dispose();
       renderer.dispose();
       bus.cubeAt = null;
+      bus.hide = null;
       bus.twist = null;
       bus.orbit = null;
       bus.release = null;

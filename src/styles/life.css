@@ -64,6 +64,7 @@
   transition: opacity 0.9s var(--ease-set);
 }
 .stage-canvas.is-ready { opacity: 1; }
+.stage-canvas:not(.is-ready) { transition-duration: 0.28s; }
 
 /* the cube's keyboard handle rides over it; invisible until focused */
 .cube-handle {
