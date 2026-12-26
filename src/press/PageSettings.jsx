@@ -10,7 +10,8 @@ import { iconSet } from '../life/iconSet';
  * things on this page you can play with: your pen, how many icons float on the
  * paper, whether a click ripples,
  * whether the cube keeps you company. Nothing here is needed to read the page.
- * Escape, a click elsewhere or the button again closes it.
+ * Escape, a click elsewhere or the button again closes it. It's as wide as it needs to be to
+ * fit on any screen without scrolling: add to the shorter column.
  */
 export default function PageSettings() {
   const [open, setOpen] = useState(false);
@@ -77,6 +78,8 @@ export default function PageSettings() {
       <div id={id} className="rh-panel" role="group" aria-label="Page settings" hidden={!open} data-lenis-prevent>
         <p className="rh-panel-title">Page settings</p>
 
+        <div className="rh-cols">
+        <div>
         {prefs.fine && (
           <fieldset className="rh-opt">
             <legend>Your pen</legend>
@@ -103,12 +106,6 @@ export default function PageSettings() {
               />
               <span>Use my own cursor</span>
             </label>
-            <p className="rh-credit">
-              Drawings by{' '}
-              <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
-                matita-dev/icons
-              </a>
-            </p>
           </fieldset>
         )}
 
@@ -140,10 +137,11 @@ export default function PageSettings() {
           </label>
           <label className="rh-switch">
             <input type="checkbox" checked={s.sound} onChange={(e) => setSetting('sound', e.target.checked)} />
-            <span>Sound for the cube and the sword</span>
+            <span>Sounds</span>
           </label>
         </fieldset>
 
+        </div>
         {/* the little things that do something — ticked off as you come across them */}
         <fieldset className="rh-opt rh-finds">
           <legend>
@@ -160,6 +158,15 @@ export default function PageSettings() {
           </ul>
           {finds.every((f) => isFound(f.key)) && <p className="rh-finds-all">You found everything. Thanks for playing.</p>}
         </fieldset>
+        </div>
+        {prefs.fine && (
+          <p className="rh-credit">
+            Drawings by{' '}
+            <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
+              matita-dev/icons
+            </a>
+          </p>
+        )}
       </div>
     </div>
   );
