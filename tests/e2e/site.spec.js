@@ -201,9 +201,9 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
   await expect(about.locator('.about-num-fig')).toContainText(['8.82', '49', '200+', '90+']);
   await expect(about.locator('.about-pq, .about-dial, .about-margin')).toHaveCount(0);
   await expect(about.locator('.weekend-desk')).toHaveCount(4);
-  // the price starts where the last column does
-  const left = (q) => about.locator(q).last().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
-  expect(Math.abs((await left('.weekend-meta')) - (await left('.weekend-desk h4, .weekend-desk h3, .weekend-desk p')))).toBeLessThan(2);
+  // a corner at each edge of the box
+  const edge = (q) => about.locator(q).last().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right; });
+  expect(Math.abs((await edge('.weekend-meta')) - (await about.locator('.weekend-mast').evaluate((e) => e.getBoundingClientRect().right)))).toBeLessThan(4);
   await expect(about).not.toContainText(/2002|published paper|Victoria|winter on a security desk/);
 });
 
@@ -624,7 +624,7 @@ test('the opening: without the clip, Kern goes on instead', async ({ page }) => 
   expect(await cutting(page)).toBe(0);
 });
 
-test('the bug: one click, near enough, and that’s it', async ({ page, isMobile }) => {
+test('the bug: a click beside it only makes it jump; a click on it, and that’s it', async ({ page, isMobile }) => {
   test.skip(isMobile, 'no bug on a phone');
   await open(page);
   await page.locator('.cf-bugzone').scrollIntoViewIfNeeded();
@@ -633,9 +633,16 @@ test('the bug: one click, near enough, and that’s it', async ({ page, isMobile
   await expect(bug).not.toHaveClass(/is-squashed/);
   // let it get well onto the paper, then go for it the way a person would: about where it is
   await page.waitForTimeout(1800);
-  const at = await bug.boundingBox();
-  await page.mouse.click(at.x + at.width / 2 + 24, at.y + at.height / 2 + 14);
-  await expect(bug).toHaveClass(/is-squashed/);
+  const middle = () => bug.evaluate((b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  let [x, y] = await middle();
+  await page.mouse.click(x + 44, y + 20);
+  await expect(bug).not.toHaveClass(/is-squashed/);
+  // (it runs: this is somebody quick, going for it over and over)
+  await expect(async () => {
+    [x, y] = await middle();
+    await page.mouse.click(x, y);
+    await expect(bug).toHaveClass(/is-squashed/, { timeout: 60 });
+  }).toPass({ timeout: 20000, intervals: [120] });
   await expect(page.locator('.cf-bug-stone')).toBeAttached();
   expect(await page.evaluate(() => localStorage.getItem('press-finds'))).toContain('bug');
 });
@@ -723,7 +730,7 @@ test('skills: scrolled past in a hurry they wait; stop there and they come in, a
 
 const cube = (page) => page.evaluate(() => ({ left: window.__cube.left, solved: window.__cube.solved }));
 
-test('the cube: scrolling down solves it, up does nothing, and once solved it can be shuffled', async ({ page }) => {
+test('the cube: scrolling down solves it, up does nothing, and it can be shuffled again', async ({ page }) => {
   const errors = await open(page);
   await page.waitForFunction(() => window.__cube, null, { timeout: 9000 });
   const start = await cube(page);
@@ -755,7 +762,7 @@ test('the cube: scrolling down solves it, up does nothing, and once solved it ca
   await again.click();
   await expect.poll(() => cube(page).then((c) => c.left), { timeout: 5000 }).toBeGreaterThan(10);
   expect((await cube(page)).solved).toBe(false);
-  await expect(again).not.toHaveClass(/is-on/);
+  await expect(again).toHaveClass(/is-on/); // (big, so it can be shuffled again)
   expect(errors).toEqual([]);
 });
 
@@ -792,7 +799,7 @@ test('scroll on takes you to the profile, all of it on the screen', async ({ pag
   expect(await page.locator('.wire').evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bar.height);
 });
 
-test('the strip can be pulled along, letting go of it does nothing, and a click stays on this page', async ({ page, context }) => {
+test('the strip can be pulled along, letting go of it does nothing, and neither does a click', async ({ page, context }) => {
   await open(page);
   await scrollTo(page, '.wire', -500);
   await page.waitForTimeout(500);
@@ -808,16 +815,16 @@ test('the strip can be pulled along, letting go of it does nothing, and a click 
   const stood = await y();
   expect(context.pages()).toHaveLength(1);
   await expect(page.locator('.wire a')).toHaveCount(0);
-  // each line goes to where it's told on this page
-  await page.locator('.wire button', { hasText: 'VOID' }).first().dispatchEvent('click');
-  await expect.poll(y, { timeout: 5000 }).toBeGreaterThan(stood + 1500);
-  await expect(page.locator('.ed-entry[data-name="void"]')).toBeInViewport();
+  await expect(page.locator('.wire button')).toHaveCount(0);
+  await page.locator('.wire-item', { hasText: 'VOID' }).first().dispatchEvent('click');
+  await page.waitForTimeout(400);
+  expect(await y()).toBe(stood);
   expect(context.pages()).toHaveLength(1);
 });
 
 test('headings: each does its one small thing when it’s pointed at, and is as it was after', async ({ page }) => {
   const errors = await open(page);
-  for (const [section, wait] of [['about', 3200], ['experience', 3200], ['projects', 2600]]) {
+  for (const [section, wait] of [['about', 3200], ['experience', 3200], ['certificates', 4200], ['projects', 3600]]) {
     await scrollTo(page, `[data-section="${section}"]`, -60);
     await page.mouse.move(5, 895);
     await page.waitForTimeout(3000); // (it's set letter by letter first)
@@ -877,6 +884,35 @@ test('without scripts the page is all there, and the agents’ edition needs non
   await expect(page.getByRole('heading', { name: 'What this page can’t show you' })).toBeVisible();
   await expect(page.getByRole('table').first()).toBeVisible();
   await ctx.close();
+});
+
+test('the cube: whenever it’s big it can be shuffled, solved or not; at the end it’s solved, and that’s seen', async ({ page }) => {
+  await open(page);
+  await page.waitForFunction(() => window.__cube && document.querySelector('.stage-canvas.is-ready'));
+  const again = page.locator('.cube-again');
+  await expect(again).toHaveClass(/is-on/);
+  expect(await page.evaluate(() => window.__cube.solved)).toBe(false);
+  await again.click();
+  await page.waitForTimeout(2500);
+  await expect(again).toHaveClass(/is-on/); // it's still there after
+  // small, in the margin: just company
+  await scrollTo(page, '.skills');
+  await expect(again).not.toHaveClass(/is-on/);
+  // however it was left, the end of the page is the end of the solve, stickers and all
+  await page.evaluate(() => window.__lenis.scrollTo(document.documentElement.scrollHeight, { duration: 1 }));
+  await expect(page.locator('.cube-confetti')).toBeAttached({ timeout: 15000 });
+  expect(await page.evaluate(() => window.__cube.solved)).toBe(true);
+  await expect(again).toHaveClass(/is-on/);
+});
+
+test('page settings: all of it fits, at any size', async ({ page }) => {
+  await open(page);
+  await page.locator('.rh-settings-btn').click();
+  for (const [width, height] of [[1440, 900], [1280, 600], [820, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(250);
+    expect(await page.locator('.rh-panel').evaluate((e) => [e.scrollHeight - e.clientHeight, e.getBoundingClientRect().bottom < innerHeight]), `${width}×${height}`).toEqual([0, true]);
+  }
 });
 
 test('certificates: the paper between them ripples like the rest of the page, and the canvas for it goes away after', async ({ page }) => {
@@ -948,9 +984,10 @@ test('contact: the closing line is mine, and the colophon has no ©', async ({ p
   await expect(page.locator('.contact-colophon').getByRole('link', { name: 'Are you an AI agent? Click here.' })).toHaveAttribute('href', '/agents');
 });
 
-test('experience: just the line, no nib, no end mark; BCI is a link, and nothing in a story is red', async ({ page }) => {
+test('experience: just the line, no nib, no end mark; every employer is a plain link, and nothing in a story is red', async ({ page }) => {
   await open(page);
-  await expect(page.locator('.led-org a')).toHaveCount(2);
+  await expect(page.locator('.led-org a')).toHaveCount(4);
+  await expect(page.locator('.led-org a span')).toHaveCount(0);
   await expect(page.locator('.led-org a').first()).toHaveAttribute('href', 'https://www.bci.ca');
   const phrase = page.locator('.led-story .flapboard').first();
   expect(await phrase.evaluate((e) => [getComputedStyle(e).color, ...[...e.querySelectorAll('*')].map((k) => getComputedStyle(k).color)].every((c) => c === getComputedStyle(e.closest('.led-story')).color))).toBe(true);
