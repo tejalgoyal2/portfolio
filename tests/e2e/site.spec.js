@@ -20,8 +20,9 @@ async function open(page, { fresh = false, post } = {}) {
       : r.fulfill(post || { json: { word: 'naps', printed: true } })
   );
   await page.route('**/turnstile/v0/api.js*', (r) =>
-    r.fulfill({ contentType: 'text/javascript', body: 'window.turnstile={render:(el,o)=>{setTimeout(()=>o.callback("tok"),30);return "w"},reset(){}}' })
+    r.fulfill({ contentType: 'text/javascript', body: 'window.turnstile={render(el,o){this.ask=()=>setTimeout(()=>o.callback("tok"),30);this.ask();return "w"},reset(){this.ask()}}' })
   );
+  await page.route('**/api/bide', (r) => r.fulfill({ json: { days: 49 } }));
   // the projects' own sites are never visited from here
   await page.route(/https:\/\/(?!localhost)[^/]*tgoyal\.me\/.*/, (r) => r.abort());
   if (!fresh) await page.addInitScript(() => sessionStorage.setItem('press-loaded', '1'));
@@ -322,7 +323,26 @@ test('stamp sheet: three a day, then it says so and takes no more', async ({ pag
   await page.locator('.grateful-input').fill('naps');
   await page.locator('.grateful-input').press('Enter');
   await expect(page.locator('.grateful-how')).toContainText('Stamped');
-  await expect(page.locator('.grateful-input')).toHaveCount(0);
+  // the form steps aside, and there's no getting at it (it keeps its place, so nothing hops)
+  await expect(page.locator('.grateful-form')).toHaveClass(/is-resting/);
+  await expect(page.locator('.grateful-form')).toHaveAttribute('inert', '');
+  await expect(page.locator('.grateful-sheet')).not.toHaveClass(/is-inked/);
+});
+
+test('stamp sheet: a press that jams gives the word back, and one more go works', async ({ page }) => {
+  await open(page, { post: { status: 503, json: { error: 'try again' } } });
+  await scrollTo(page, '.grateful', -200);
+  await page.waitForTimeout(600);
+  await page.locator('.grateful-input').fill('naps');
+  await page.locator('.grateful-input').press('Enter');
+  await expect(page.locator('.grateful-how')).toContainText('The press jammed. Try again?');
+  await expect(page.locator('.gstamp.is-mine')).toHaveCount(0);
+  await expect(page.locator('.grateful-input')).toHaveValue('naps');
+  expect(await page.evaluate(() => localStorage.getItem('press-letter-day'))).toBeNull();
+  await page.unroute('**/api/gratitude');
+  await page.route('**/api/gratitude', (r) => r.fulfill({ json: { word: 'naps', printed: true, left: 2 } }));
+  await page.locator('.grateful-input').press('Enter');
+  await expect(page.locator('.grateful-how')).toContainText('Stamped');
 });
 
 test('stamp sheet: when the network has stamped today, it says so', async ({ page }) => {
@@ -402,16 +422,27 @@ test('nameplate: back from the bottom, every letter keeps the width it was set a
   expect(await widths()).toEqual(before);
 });
 
-test('also in this edition: the rest are one quiet line each, in two columns, each going where it lives', async ({ page }) => {
+test('more projects: a handful, one quiet line each in two columns; the rest open, and close again', async ({ page }) => {
   await open(page);
   await scrollTo(page, '.edition', -100);
   await page.waitForTimeout(800);
-  const entries = page.locator('.ed-entry');
-  expect(await entries.count()).toBeGreaterThan(6);
+  const shown = page.locator('.ed-entry:visible');
+  await expect(shown).toHaveCount(6);
   await expect(page.locator('.edition .press-stamp, .edition button')).toHaveCount(0);
-  const lefts = await entries.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
+  const lefts = await shown.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
   expect(lefts.length).toBe(2);
+  await page.locator('.cf-also-more').last().click();
+  const all = await page.locator('.ed-entry').count();
+  expect(all).toBeGreaterThan(6);
+  await expect(shown).toHaveCount(all);
   await expect(page.locator('.ed-entry[data-name="claubi"] a.ed-row')).toHaveAttribute('href', 'https://github.com/tejalgoyal2/claubi');
+  // closed from the far end, you're back where the list starts
+  await page.locator('.cf-also-more').last().scrollIntoViewIfNeeded();
+  await page.locator('.cf-also-more').last().click();
+  await expect(shown).toHaveCount(6);
+  const y = await page.locator('.cf-also').evaluate((e) => e.getBoundingClientRect().top);
+  expect(y).toBeGreaterThan(40);
+  expect(y).toBeLessThan(800);
 });
 
 test('the hero headline: red opens under the cursor and nowhere else, the words stay whole, then it closes', async ({ page }) => {
@@ -552,6 +583,28 @@ test('the opening: played again, the sword can be heard: the slash, then it goin
   expect(home.at - slash.at).toBeLessThan(1500);
 });
 
+test('the opening: silent the first time, unless it’s asked for; asking doesn’t skip it', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.heard = [];
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (when, from, len) {
+      if (this.buffer.duration > 2 && len > 0.5) window.heard.push(from);
+      return start.call(this, when, from, len);
+    };
+  });
+  await page.route('**/api/*', (r) => r.fulfill({ json: { open: true, stamps: [] } }));
+  await page.goto('/');
+  const sound = page.locator('.opening-sound');
+  await expect(sound).toHaveText(/Sound off/);
+  await sound.click();
+  await expect(sound).toHaveText(/Sound on/);
+  await expect(page.locator('.press-loader')).toBeAttached();
+  test.skip(!(await page.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028"'))), 'this browser gets Kern');
+  await expect.poll(() => page.evaluate(() => window.heard.length), { timeout: 12000 }).toBe(2);
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 9000 });
+  await expect(sound).toHaveCount(0);
+});
+
 test('the opening: without the clip, Kern goes on instead', async ({ page }) => {
   await page.route('**/*.mp4', (r) => r.abort());
   await open(page, { fresh: true });
@@ -561,21 +614,20 @@ test('the opening: without the clip, Kern goes on instead', async ({ page }) => 
   expect(await cutting(page)).toBe(0);
 });
 
-test('the bug has three lives: it plays dead, it bolts, and then it’s caught', async ({ page, isMobile }) => {
+test('the bug: one click, near enough, and that’s it', async ({ page, isMobile }) => {
   test.skip(isMobile, 'no bug on a phone');
   await open(page);
   await page.locator('.cf-bugzone').scrollIntoViewIfNeeded();
   const bug = page.locator('.cf-bug');
-  const hit = () => bug.evaluate((b) => b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 0, clientY: 0 })));
-  await page.waitForTimeout(600);
-  await hit();
-  await expect(bug).toHaveClass(/is-down/);
-  await page.waitForTimeout(550);
-  await hit();
-  await expect(bug).not.toHaveClass(/is-down|is-squashed/);
-  await page.waitForTimeout(900);
-  await hit();
+  await expect(bug.locator('svg:not(.cf-bug-dash)')).toBeAttached({ timeout: 9000 });
+  await expect(bug).not.toHaveClass(/is-squashed/);
+  // let it get well onto the paper, then go for it the way a person would: about where it is
+  await page.waitForTimeout(1800);
+  const at = await bug.boundingBox();
+  await page.mouse.click(at.x + at.width / 2 + 24, at.y + at.height / 2 + 14);
   await expect(bug).toHaveClass(/is-squashed/);
+  await expect(page.locator('.cf-bug-stone')).toBeAttached();
+  expect(await page.evaluate(() => localStorage.getItem('press-finds'))).toContain('bug');
 });
 
 test('the cursor button is a word until it’s pointed at, then it’s your cursor, never both', async ({ page, isMobile }) => {
@@ -623,8 +675,202 @@ test('skills: pointing at one says what it was used for, in the line that was al
   const top = () => page.evaluate(() => document.querySelector('.skill-index').getBoundingClientRect().top - document.querySelector('.skills').getBoundingClientRect().top);
   const before = await top();
   await page.locator('[data-skill="Kubernetes"]').hover();
-  await expect(page.locator('.skills-instruct')).toContainText('16 workers');
+  // the reels have spun round to it, both of them: what's in the window is the name and what it did
+  const inWindow = () =>
+    page.locator('.reel-window').evaluateAll((ws) => ws.map((w) => { const b = w.getBoundingClientRect(); return [...w.querySelectorAll('li')].filter((l) => { const r = l.getBoundingClientRect(); return Math.abs(r.top - b.top) < 2; }).map((l) => l.textContent).join(); }));
+  await expect.poll(inWindow, { timeout: 4000 }).toEqual(['Kubernetes', expect.stringContaining('16 workers')]);
   expect(Math.abs((await top()) - before)).toBeLessThan(1);
+});
+
+test('skills: scrolled past in a hurry they wait; stop there and they come in, and again the next time', async ({ page }) => {
+  await open(page);
+  const landed = () => page.locator('.skill.is-landed').count();
+  const all = await page.locator('.skill').count();
+  // straight past, without stopping
+  await page.evaluate(() => {
+    const to = document.querySelector('.projects').offsetTop;
+    window.__lenis.scrollTo(to, { duration: 0.7, easing: (t) => t });
+  });
+  await page.waitForTimeout(1500);
+  expect(await landed()).toBe(0);
+  await scrollTo(page, '.skills', -60);
+  await expect.poll(landed, { timeout: 12000 }).toBe(all);
+  // well away, and back: they're put away, and come in once more
+  await page.evaluate(() => window.__lenis.scrollTo(0, { immediate: true }));
+  await expect.poll(landed).toBe(0);
+  await scrollTo(page, '.skills', -60);
+  await expect.poll(landed, { timeout: 9000 }).toBe(all);
+  // left alone, one rolls over by itself; once a few have been tried, none does
+  await page.mouse.move(5, 5);
+  await expect(page.locator('.skill.is-icon')).toHaveCount(1, { timeout: 8000 });
+  for (const s of ['Python', 'Go', 'Rust']) await page.locator(`[data-skill="${s}"]`).hover();
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(1600);
+  await page.evaluate(() => { window.__rolled = 0; new MutationObserver((ms) => ms.forEach((m) => m.target.classList.contains('is-icon') && window.__rolled++)).observe(document.querySelector('.skill-index'), { subtree: true, attributes: true, attributeFilter: ['class'] }); });
+  await page.waitForTimeout(4500);
+  expect(await page.evaluate(() => window.__rolled)).toBe(0);
+});
+
+const cube = (page) => page.evaluate(() => ({ left: window.__cube.left, solved: window.__cube.solved }));
+
+test('the cube: scrolling down solves it, up does nothing, and once solved it can be shuffled', async ({ page }) => {
+  const errors = await open(page);
+  await page.waitForFunction(() => window.__cube, null, { timeout: 9000 });
+  const start = await cube(page);
+  expect(start.solved).toBe(false);
+  const go = async (dy, n) => {
+    for (let i = 0; i < n; i++) {
+      await page.mouse.wheel(0, dy);
+      await page.waitForTimeout(30);
+    }
+    // until it's played whatever that let out
+    let was = -1;
+    await expect.poll(async () => { const { left } = await cube(page); const same = left === was; was = left; return same; }, { intervals: [900], timeout: 20000 }).toBe(true);
+  };
+  await page.mouse.move(700, 500);
+  await go(500, 5);
+  const down = await cube(page);
+  expect(down.left).toBeLessThan(start.left);
+  await go(-500, 5);
+  expect(await cube(page)).toEqual(down);
+  // down and up, down and up: it gets there without ever reaching the end of the page
+  for (let i = 0; i < 9 && !(await cube(page)).solved; i++) {
+    await go(1000, 5);
+    await page.evaluate(() => window.__lenis.scrollTo(0, { immediate: true }));
+  }
+  expect((await cube(page)).solved).toBe(true);
+  const again = page.locator('.cube-again');
+  await expect(again).toHaveClass(/is-on/);
+  await expect(again).toHaveCSS('opacity', '1', { timeout: 4000 });
+  await again.click();
+  await expect.poll(() => cube(page).then((c) => c.left), { timeout: 5000 }).toBeGreaterThan(10);
+  expect((await cube(page)).solved).toBe(false);
+  await expect(again).not.toHaveClass(/is-on/);
+  expect(errors).toEqual([]);
+});
+
+test('the cube: whoever reads to the end sees it solved, big, and staying put beside the page', async ({ page }) => {
+  await open(page);
+  await page.waitForFunction(() => window.__cube, null, { timeout: 9000 });
+  await page.evaluate(() => [...document.querySelectorAll('.rh-list button')].at(-1).click());
+  await expect.poll(() => cube(page).then((c) => c.solved), { timeout: 14000 }).toBe(true);
+  await page.waitForTimeout(2200);
+  const at = () => page.locator('.cube-handle').boundingBox();
+  await scrollTo(page, '.contact-lead', -60);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__lenis.scrollTo(1e6, { immediate: true }));
+  await page.waitForTimeout(500);
+  const b = await at();
+  const sheet = await page.locator('.grateful-sheet').boundingBox();
+  const road = await page.locator('.contact-road').boundingBox();
+  expect(b.width).toBeGreaterThan(250);
+  expect(b.x).toBeGreaterThan(sheet.x + sheet.width - b.width * 0.1);
+  expect(b.y).toBeGreaterThan(50);
+  expect(b.y + b.height).toBeLessThan(road.y + road.height * 0.5);
+  await page.evaluate(() => window.__lenis.scrollTo(scrollY - 150, { immediate: true }));
+  await page.waitForTimeout(400);
+  expect(Math.abs((await at()).y - b.y)).toBeLessThan(12); // (it bobs a little)
+});
+
+test('scroll on takes you to the profile, all of it on the screen', async ({ page }) => {
+  await open(page);
+  await page.getByRole('button', { name: 'Scroll on' }).click();
+  await page.waitForTimeout(2200);
+  const [head, para, bar] = await Promise.all(['.about-headline', '.about-standfirst', '.running-head'].map((q) => page.locator(q).boundingBox()));
+  expect(head.y).toBeGreaterThan(bar.y + bar.height);
+  expect(para.y + para.height).toBeLessThan(900);
+  expect(await page.locator('.wire').evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bar.height);
+});
+
+test('the strip can be pulled along, and letting go of it opens nothing', async ({ page, context }) => {
+  await open(page);
+  await scrollTo(page, '.wire', -500);
+  await page.waitForTimeout(500);
+  const x = () => page.locator('.wire-track').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).e);
+  const [box, was] = [await page.locator('.wire').boundingBox(), await x()];
+  await page.mouse.move(900, box.y + 15);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(900 - i * 30, box.y + 15);
+  await page.mouse.up();
+  expect((await x()) - was).toBeLessThan(-200);
+  await page.waitForTimeout(300);
+  expect(context.pages()).toHaveLength(1);
+  await expect(page.locator('.wire a').first()).toHaveAttribute('href', /^https:/);
+});
+
+test('headings: each does its one small thing when it’s pointed at, and is as it was after', async ({ page }) => {
+  const errors = await open(page);
+  for (const [section, wait] of [['about', 2400], ['experience', 3200]]) {
+    await scrollTo(page, `[data-section="${section}"]`, -60);
+    await page.mouse.move(5, 895);
+    await page.waitForTimeout(3000); // (it's set letter by letter first)
+    const set = page.locator(`[data-section="${section}"] .kh-set`);
+    const before = await set.boundingBox();
+    const moving = () => set.evaluate((e) => e.getAnimations({ subtree: true }).length);
+    expect(await moving()).toBe(0);
+    await set.hover({ position: { x: 20, y: 30 } });
+    expect(await moving()).toBeGreaterThan(0);
+    await page.waitForTimeout(wait);
+    expect(await moving()).toBe(0);
+    expect(await set.boundingBox()).toEqual(before);
+    await expect(set.locator('.kh-pen')).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a browser that keeps nothing, or has no 3D, still gets the whole page', async ({ browser }) => {
+  const without = {
+    storage: () => {
+      for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { get() { throw new DOMException('no', 'SecurityError'); } });
+    },
+    webgl: () => {
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : get.call(this, kind, ...a); };
+    },
+  };
+  await Promise.all(
+    Object.values(without).map(async (init) => {
+      const ctx = await browser.newContext();
+      const page = await ctx.newPage();
+      await page.addInitScript(init);
+      const errors = await open(page, { fresh: true });
+      await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 16000 });
+      await expect(page.locator('[data-section]')).toHaveCount(8);
+      expect(errors).toEqual([]);
+      await ctx.close();
+    })
+  );
+});
+
+test('the opening can’t hold the page up, even if none of it arrives', async ({ page }) => {
+  await page.route(/\/(film|cut)-[\w-]+\.js|\.mp4/, (r) => r.abort());
+  await page.route('**/api/gratitude', (r) => r.fulfill({ json: { open: true, stamps: [] } }));
+  await page.goto('/');
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 9000 });
+  await expect(page.locator('html')).not.toHaveClass(/press-booting/);
+});
+
+test('without scripts the page is all there, and the agents’ edition needs none', async ({ browser }) => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'chainlog' })).toBeVisible();
+  await page.goto('/agents.html');
+  await expect(page.getByRole('heading', { name: 'What this page can’t show you' })).toBeVisible();
+  await expect(page.getByRole('table').first()).toBeVisible();
+  await ctx.close();
+});
+
+test('certificates: anyone who wonders what the pictures are can ask', async ({ page }) => {
+  await open(page);
+  await scrollTo(page, '.certs', -40);
+  const how = page.locator('.how');
+  await how.locator('summary').click();
+  await expect(how.locator('.how-note')).toBeVisible();
+  await expect(how.getByRole('link', { name: '3Blue1Brown' })).toHaveAttribute('href', 'https://www.3blue1brown.com');
+  await page.keyboard.press('Escape');
+  await expect(how.locator('.how-note')).toBeHidden();
 });
 
 test('phone: things to find only lists what a phone can do', async ({ browser }) => {
