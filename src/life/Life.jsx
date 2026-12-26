@@ -34,17 +34,22 @@ export default function Life() {
 
 function DriftCanvas() {
   const ref = useRef(null);
+  const layer = useRef(null);
   useEffect(() => {
     let stop = null;
-    const off = onCue('foot', () => (stop = afterPrint(() => startIconDrift(ref.current))));
+    const off = onCue('foot', () => (stop = afterPrint(() => startIconDrift(ref.current, layer.current))));
     return () => {
       off();
       stop?.();
     };
   }, []);
-  return <canvas ref={ref} className="icon-drift" aria-hidden="true" />;
+  return (
+    <>
+      <div ref={layer} className="drift-layer" aria-hidden="true" />
+      <canvas ref={ref} className="ripples" width="1" height="1" aria-hidden="true" />
+    </>
+  );
 }
-
 
 /**
  * A click on bare paper prints a small registration mark where it landed. The

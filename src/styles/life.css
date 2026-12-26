@@ -6,19 +6,24 @@
  * Every canvas ignores the pointer.
  * ──────────────────────────────────────────────────────────────────────── */
 
-/* ── Drifting icons and the ripples a click sends ────────────────────────── */
-.icon-drift {
-  position: fixed;
-  inset: 0;
+/* ── Drifting icons, and the ripples a click sends (src/life/iconDrift.js) ── */
+/* on the page, so they go with it */
+.drift-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: 0;
   z-index: 4;
   pointer-events: none;
   opacity: 0;
   transition: opacity 1.4s var(--ease-set);
 }
-.icon-drift.is-ready { opacity: 1; }
-.icon-drift.is-blown { opacity: 0; transition-duration: 0.45s; }
+.drift-layer.is-ready { opacity: 1; }
+.drift-layer.is-blown { opacity: 0; transition-duration: 0.45s; }
+.drift-icon { position: absolute; top: 0; left: 0; will-change: transform; }
+.drift-icon svg { display: block; width: 100%; height: 100%; }
+.ripples { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 
 /* ── Registration marks — printed on the paper where you click ─────────────── */
 .reg-layer {
@@ -164,10 +169,10 @@ html.cube-off .cube-notes { visibility: hidden; }
 .car-lamp { fill: var(--red); }
 .car-light { fill: oklch(82% 0.15 85); opacity: 0; }
 .car-beep { fill: none; stroke: var(--red); stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
-/* the one you can play with (the van's got its boulder) */
+/* the ones you can play with */
 .press-car.is-toy { pointer-events: auto; cursor: pointer; }
 .press-car.is-toy::before { content: ''; position: absolute; inset: -10px -12px; }
-.car-board { fill: var(--red); stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
+.car-board { transform-box: fill-box; transform-origin: 50% 50%; fill: var(--red); stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
 .car-pipe { stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; }
 .car-spin circle { fill: var(--ink); stroke: var(--ink); stroke-width: 1; }
 .car-spin path { stroke: var(--paper); stroke-width: 1.1; stroke-linecap: round; }

@@ -81,6 +81,12 @@ export function warmPress() {
   return spare ? built(spare.gl, [spare.whole, spare.half, spare.edge, spare.skin]) : Promise.resolve();
 }
 
+/** It isn't going to be wanted after all. */
+export function scrapPress() {
+  spare?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  spare = null;
+}
+
 /** The letters each by themselves on a sheet, `pad` round each and `q` pixels to one, so neighbours that overlap don't share ink. */
 function lay({ letters, boxes, base, k, font, cap }, pad, q, read = false) {
   const cells = boxes.map((b) => ({ x: b.left - pad, y: base - cap - pad, w: b.width + pad * 2, h: cap * 1.3 + pad * 2 }));

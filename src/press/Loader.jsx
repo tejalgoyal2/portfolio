@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
 import { fontsReady } from '../life/fonts';
 import { cue, openPage } from '../life/setting';
-import { perform, warmType, warmUp } from '../opening';
+import { forgetIt, perform, warmType, warmUp } from '../opening';
 import { prefs } from '../life/prefs';
 import { settings } from '../life/settings';
 import { session } from '../life/store';
@@ -72,7 +72,8 @@ export default function Loader() {
     const finish = (hurry = 1) => {
       if (finishedRef.current) return;
       finishedRef.current = true;
-      act?.stop();
+      if (act) act.stop();
+      else forgetIt();
       detachSkip?.();
       session.set(SESSION_KEY, '1');
 

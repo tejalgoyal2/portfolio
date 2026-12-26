@@ -3,7 +3,7 @@ import clipUrl from './clip.mp4';
 import stanceUrl from './stance.webp';
 import handsUrl from './hands.webp';
 import { cue } from '../life/setting';
-import { HOME, letterpress, setName, warmPress } from './letterpress';
+import { HOME, letterpress, scrapPress, setName, warmPress } from './letterpress';
 
 /**
  * The opening, run: fetches the film (film.js) and everything it's made of, plays
@@ -15,7 +15,9 @@ import { HOME, letterpress, setName, warmPress } from './letterpress';
  * else gets out of the way (`onStage`), and comes back once it's been cut.
  *
  * loadReel() fetches everything it needs, gets it ready while there's nothing to
- * see, and says when it's done (or that it can't be). playReel() has the same shape
+ * see, and says when it's done (or that it can't be). It's a lot to keep, so nothing's
+ * kept: when it's over, or wasn't wanted, putAway() gives all of it back, and standBy()
+ * gets it out again when somebody looks like asking for it. playReel() has the same shape
  * as performCut (cut.js), whose Kern steps in whenever the film can't run.
  */
 const get = (url) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`no ${url}`))));
@@ -62,6 +64,27 @@ export function loadReel() {
   });
 }
 
+let idle = 0;
+/** All of it back: the graphics card's memory, the clip, the pictures. */
+export function putAway() {
+  clearTimeout(idle);
+  scrapPress();
+  const was = reel;
+  reel = null;
+  was?.then(({ video, set }) => {
+    set.release();
+    URL.revokeObjectURL(video.src);
+    video.removeAttribute('src');
+    video.load();
+  }).catch(() => {});
+}
+/** Somebody may be about to ask for it. If they don't, it goes back. */
+export function standBy() {
+  clearTimeout(idle);
+  idle = setTimeout(putAway, 15000);
+  return loadReel();
+}
+
 /** The same letters, the size and place the loader prints them, unseen. */
 function centred(home) {
   const el = document.createElement('div');
@@ -78,6 +101,7 @@ function centred(home) {
 
 export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   const { film, video, set } = await loadReel();
+  clearTimeout(idle);
   // asked for again from the page: the name first goes to where the film finds it
   const again = !from;
   const ghost = again ? centred(home) : null;
@@ -201,13 +225,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
     stage.remove();
     ghost?.remove();
     onEnd?.();
-    if (coarse()) {
-      // a phone has better things to do with the memory: it's made again if it's asked for again
-      set.release();
-      URL.revokeObjectURL(video.src);
-      reel = null;
-    } // and anything else has the letters ready for another go, once there's nothing else going on
-    else (window.requestIdleCallback || setTimeout)(() => warmPress(), { timeout: 4000 });
+    putAway();
   }
   /** Over, wherever it had got to: the name's at home, whole. */
   function skip() {

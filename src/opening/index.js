@@ -1,5 +1,5 @@
 import { warmLetters } from './letterpress';
-import { loadReel, playReel } from './reel';
+import { loadReel, playReel, putAway, standBy } from './reel';
 
 /**
  * The opening act. Two can do it: the clip ('film') and Kern ('kern'). The film
@@ -21,6 +21,10 @@ export function warmUp() {
       .catch(() => {});
   kern().catch(() => {}); // (and somebody's always ready to step in)
 }
+/** It may be asked for again any moment: get it out. (It goes back by itself if it isn't.) */
+export const expectIt = () => suits() && standBy().catch(() => {});
+/** And it won't be: whoever this is has skipped it before it began. */
+export const forgetIt = putAway;
 /** And once the type's in, what depends on that: `home`, the masthead's letters. */
 export const warmType = warmLetters;
 

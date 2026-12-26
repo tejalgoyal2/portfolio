@@ -8,7 +8,7 @@ import { prefs } from '../life/prefs';
 import { session } from '../life/store';
 import { SETTING, cue, onCue } from '../life/setting';
 import { hush, sheathe, slash, warmSound, warmSword } from '../life/sound';
-import { perform } from '../opening';
+import { expectIt, perform } from '../opening';
 import { goTo } from '../life/goTo';
 
 /**
@@ -179,6 +179,16 @@ export default function Hero() {
     };
   }, []);
 
+  // resting on the button, or on the name, is halfway to asking for it again: it's got out ready
+  const mind = useRef(0);
+  const near = {
+    onPointerEnter: () => {
+      clearTimeout(mind.current);
+      if (!prefs.reduced && !again.current) mind.current = setTimeout(expectIt, 160);
+    },
+    onPointerLeave: () => clearTimeout(mind.current),
+  };
+
   return (
     <section ref={rootRef} className="hero" aria-label="Intro" data-ground="paper" data-section="hero">
       <div className="press-container">
@@ -193,7 +203,7 @@ export default function Hero() {
           </div>
           <div className="mast-rule" aria-hidden="true" />
 
-          <h1 className="mast-plate" aria-label="Tejal Goyal" onClick={encore}>
+          <h1 className="mast-plate" aria-label="Tejal Goyal" onClick={encore} {...near}>
             <Nameplate text="TEJAL GOYAL" />
           </h1>
 
@@ -203,7 +213,7 @@ export default function Hero() {
         {/* lead */}
         <div className="mast-lead">
           {!prefs.reduced && (
-            <button type="button" className="replay" onClick={encore} aria-label="Replay the opening">
+            <button type="button" className="replay" onClick={encore} onFocus={near.onPointerEnter} onBlur={near.onPointerLeave} {...near} aria-label="Replay the opening">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path pathLength="1" d="M20.6 12.4a8.6 8.6 0 1 1-2.5-6.5L20.4 8" />
                 <path pathLength="1" d="M20.7 3.2 20.4 8l-4.8-.3" />

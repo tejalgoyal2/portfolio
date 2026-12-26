@@ -4,7 +4,8 @@ import { prefs } from './prefs';
 import { onLayout } from './layout';
 import { measureMask } from './paper';
 import { groundAtDoc } from './ground';
-import { loadSprites, INKS_FOR } from './sprites';
+import { INKS, INKS_FOR, loadSprites } from './sprites';
+import { iconSet } from './iconSet';
 import { settings, onSettings } from './settings';
 import { scroll } from './scroll';
 
@@ -27,13 +28,15 @@ import { scroll } from './scroll';
  * How many icons there are follows Page settings (src/life/settings.js), and
  * ripples can be switched off there.
  *
- * One fixed canvas, redrawn each frame while anything is moving fast (a
- * ripple, sparks, an icon swaying back, the page scrolling) and at 30 fps
- * while the icons only drift. Paused while the tab is hidden. Reduced motion:
- * the icons sit still and there are no ripples.
+ * The icons are small elements printed on the page itself, so scrolling takes them along
+ * with no work at all, and drifting costs a transform each, 30 times a second. Only a
+ * ripple and its sparks need a canvas: one as big as the screen, made when the first is
+ * dropped and given back when the last has died away. (It used to be there all the time,
+ * for the icons: 33 MB, for seven doodles.) Paused while the tab is hidden. Reduced
+ * motion: the icons sit still and there are no ripples.
  */
 
-const PX = 40; // css px the sprites are rasterised at
+const PX = 40; // css px the sparks are rasterised at
 const PAD = 12; // clearance kept from text, on top of the icon's radius
 const SPACING = 150; // icons keep at least this far apart
 const RIPPLE = { speed: 330, wave: 40, reach: 420, crests: 4, push: 210 };
@@ -57,31 +60,55 @@ function springBack(o, dt) {
 }
 const RING_INK = { paper: [213, 30, 34], ink: [254, 67, 62], red: [244, 240, 230] };
 
-export function startIconDrift(canvas) {
+export function startIconDrift(canvas, layer) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   let dpr = 1;
   let W = 0;
   let H = 0;
-  let sprites = null;
+  let sprites = null; // for the sparks
+  let doodles = null; // for the icons: [svg, …]
   let mask = []; // text boxes in document coordinates, sorted by y
   let docH = 0;
   const icons = [];
   const ripples = [];
   let clock = 0;
-  let lastDrawKey = '';
-  let lastDrawY = NaN;
   let sinceDraw = 0;
+  let open = false; // there's a canvas to draw on
+  let dry = 0; // s since there was anything on it
 
   const resize = () => {
-    // faint doodles and soft rings don't need a full retina buffer: 1.5× is
-    // crisp enough and almost halves the canvas's memory on a 2× screen
+    // soft rings don't need a full retina buffer: 1.5× is crisp enough and
+    // almost halves the canvas's memory on a 2× screen
     dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    W = document.documentElement.clientWidth;
+    W = document.body.clientWidth;
     H = window.innerHeight;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    lastDrawKey = '';
+    if (open) wet();
+  };
+  const wet = () => {
+    open = true;
+    dry = 0;
+    const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)];
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.visibility = 'visible';
+  };
+  const wipe = () => {
+    open = false;
+    canvas.width = canvas.height = 1;
+    canvas.style.visibility = 'hidden';
+  };
+  wipe();
+
+  // ---- an icon, as an element: written to only when something about it changes
+  const dress = (ic) => {
+    const ink = (INKS_FOR[groundAtDoc(ic.y)] || INKS_FOR.paper)[ic.accent ? 1 : 0];
+    if (ink !== ic.ink) ic.el.style.color = INKS[(ic.ink = ink)];
+    const alpha = (Math.max(0, ic.alpha) * ic.peak).toFixed(3);
+    if (alpha !== ic.shown) ic.el.style.opacity = ic.shown = alpha;
+    const at = `translate3d(${(ic.x + ic.ox - ic.r).toFixed(1)}px,${(ic.y + ic.oy - ic.r).toFixed(1)}px,0) rotate(${(ic.a + ic.rock).toFixed(3)}rad)`;
+    if (at !== ic.at) ic.el.style.transform = ic.at = at;
   };
   const measure = () => {
     resize();
@@ -116,13 +143,17 @@ export function startIconDrift(canvas) {
       const r = size / 2;
       if (!free(x, y, r)) continue;
       if (icons.some((o) => Math.hypot(o.x - x, o.y - y) < SPACING)) continue;
+      const el = document.createElement('span');
+      el.className = 'drift-icon';
+      el.style.width = el.style.height = `${size.toFixed(1)}px`;
+      el.style.opacity = 0;
+      el.innerHTML = doodles[(Math.random() * doodles.length) | 0];
+      layer.append(el);
       icons.push({
+        el,
         x,
         y,
         r,
-        size,
-        sprite: (Math.random() * sprites.count) | 0,
-        img: null,
         accent: Math.random() < 0.16,
         dir: Math.random() * Math.PI * 2,
         speed: 6 + Math.random() * 8,
@@ -233,7 +264,9 @@ export function startIconDrift(canvas) {
       const ic = icons[k];
       const y = ic.y - sy0;
       const gone = ic.x < -120 || ic.x > W + 120 || y < -160 || y > H + 160;
-      if (gone || ic.alpha <= 0) icons.splice(k, 1);
+      if (!gone && ic.alpha > 0) continue;
+      ic.el.remove();
+      icons.splice(k, 1);
     }
     let alive = icons.filter((ic) => !ic.dying).length;
     let spawns = alive < target() - 3 ? 3 : 1;
@@ -287,8 +320,8 @@ export function startIconDrift(canvas) {
     drawRipples(sy0);
     for (const sp of sparks) {
       const inks = INKS_FOR[sp.ground] || INKS_FOR.paper;
-      const img = (sp.img = sprites.get(sp.sprite, inks[sp.accent ? 1 : 0]) || sp.img);
-      if (!img) continue;
+      const img = (sp.img ||= sprites?.get((sp.nth * sprites.count) | 0, inks[sp.accent ? 1 : 0]));
+      if (!img) continue; // (it's being made)
       // in quick, out slow
       const t = sp.age / sp.life;
       ctx.globalAlpha = Math.min(1, sp.age / 0.08) * (1 - t) ** 1.6 * 0.6;
@@ -299,47 +332,30 @@ export function startIconDrift(canvas) {
       ctx.drawImage(img, -s / 2, -s / 2, s, s);
       ctx.restore();
     }
-    for (const ic of icons) {
-      const inks = INKS_FOR[groundAtDoc(ic.y)] || INKS_FOR.paper;
-      // a new ink is made the first time it's needed; until then the old one stands in
-      const img = (ic.img = sprites.get(ic.sprite, inks[ic.accent ? 1 : 0]) || ic.img);
-      if (!img) continue;
-      ctx.globalAlpha = Math.max(0, ic.alpha) * ic.peak;
-      ctx.save();
-      ctx.translate(ic.x + ic.ox, ic.y + ic.oy - sy0);
-      ctx.rotate(ic.a + ic.rock);
-      ctx.drawImage(img, -ic.size / 2, -ic.size / 2, ic.size, ic.size);
-      ctx.restore();
-    }
     ctx.globalAlpha = 1;
   }
 
   const tick = (time, deltaMs) => {
-    if (!sprites || document.hidden) return;
+    if (!doodles || document.hidden) return;
     const dt = Math.min(0.05, deltaMs / 1000);
-    clock += dt;
-    step(dt);
-    if (prefs.reduced) {
-      // still icons: repaint only when the page has moved
-      const key = `${Math.round(scroll.y)}|${icons.length}`;
-      if (key === lastDrawKey) return;
-      lastDrawKey = key;
-    }
     // only drifting: a slow wander reads the same at 30 fps, for half the work
     sinceDraw += dt;
-    const busy =
-      ripples.length > 0 ||
-      sparks.length > 0 ||
-      scroll.y !== lastDrawY ||
-      icons.some((ic) => ic.alpha < 1 || Math.abs(ic.ox) + Math.abs(ic.oy) > 0.3 || Math.abs(ic.rock) > 0.004);
+    const splash = ripples.length > 0 || sparks.length > 0;
+    const busy = splash || icons.some((ic) => ic.alpha < 1 || Math.abs(ic.ox) + Math.abs(ic.oy) > 0.3 || Math.abs(ic.rock) > 0.004);
     if (!busy && sinceDraw < 1 / 30 - 0.002) return;
+    clock += sinceDraw;
+    step(sinceDraw);
     sinceDraw = 0;
-    lastDrawY = scroll.y;
+    icons.forEach(dress);
+    if (splash) wet();
+    if (!open) return;
     draw();
+    if (!splash && (dry += dt) > 1) wipe();
   };
 
   const onPress = (e) => {
-    if (prefs.reduced || !settings.ripples || !sprites) return;
+    if (prefs.reduced || !settings.ripples) return;
+    loadSprites(Math.round(PX * Math.min(window.devicePixelRatio || 1, 2))).then((s) => (sprites ||= s));
     const { x, y, ground } = e.detail;
     const docY = y + window.scrollY;
     ripples.push({ x, y: docY, t0: clock, ground, R: 0, prev: 0 });
@@ -359,7 +375,7 @@ export function startIconDrift(canvas) {
         size: 16 + Math.random() * 7,
         a: Math.random() * Math.PI * 2,
         av: (Math.random() - 0.5) * 9,
-        sprite: (Math.random() * sprites.count) | 0,
+        nth: Math.random(),
         img: null,
         accent: Math.random() < 0.4,
         ground,
@@ -380,8 +396,8 @@ export function startIconDrift(canvas) {
     });
   // when the opening's played again they go with everything else, and float back in last
   const calm = [
-    onCue('gust', () => (blow(420)(), canvas.classList.add('is-blown')), true),
-    onCue('foot', () => canvas.classList.remove('is-blown'), true),
+    onCue('gust', () => (blow(420)(), layer.classList.add('is-blown')), true),
+    onCue('foot', () => layer.classList.remove('is-blown'), true),
   ];
   window.addEventListener('life:press', onPress);
   // fewer or more icons, from Page settings: the extras drift off or float in
@@ -394,12 +410,12 @@ export function startIconDrift(canvas) {
   let cancelled = false;
   const offLayout = onLayout(measure);
   window.addEventListener('resize', resize);
-  loadSprites(Math.round(PX * Math.min(window.devicePixelRatio || 1, 2))).then((s) => {
-    if (cancelled || !s) return;
-    sprites = s;
+  iconSet().then(({ ICONS }) => {
+    if (cancelled || !ICONS.length) return;
+    doodles = ICONS;
     measure();
-    for (let k = 0; k < target(); k++) spawn(true);
-    canvas.classList.add('is-ready');
+    for (let k = 0; k < target(); k++) spawn(!prefs.reduced);
+    layer.classList.add('is-ready');
   });
   gsap.ticker.add(tick);
 
@@ -411,5 +427,6 @@ export function startIconDrift(canvas) {
     window.removeEventListener('resize', resize);
     offSettings();
     offLayout();
+    icons.forEach((ic) => ic.el.remove());
   };
 }

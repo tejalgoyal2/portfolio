@@ -94,7 +94,7 @@ export function startBanners(root = document) {
     const offLayout = onLayout(measure);
 
     let on = false;
-    const io = new IntersectionObserver(([e]) => (on = e.isIntersecting));
+    const io = new IntersectionObserver(([e]) => el.classList.toggle('is-up', (on = e.isIntersecting)));
     io.observe(section);
     let lastV = 0;
     let breeze = 0; // smoothed push from the cursor
