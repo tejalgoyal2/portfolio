@@ -10,7 +10,7 @@
  * them. Plain type, set with care; nothing to click.
  */
 const DESKS = [
-  { desk: 'Sports', lead: 'I played badminton at state level.', more: 'I’ve also run the TC10K.' },
+  { desk: 'Sports', lead: 'I played badminton at state level.', more: 'I’ve also run the TC10K, slowly.' },
   { desk: 'Puzzles', lead: 'I solve Rubik’s cubes for speed.', more: 'The one on this page solves itself as you scroll down.' },
   { desk: 'Kitchen', lead: 'I bake a banana bread I’m proud of.', more: 'Brownies, too.' },
   { desk: 'Community', lead: 'My brother and I started an NGO.', more: 'It has planted 1,000+ trees so far.' },
@@ -24,7 +24,7 @@ export default function OffTheClock() {
         <h3 className="weekend-title" id="weekend-title">
           The Weekend Edition
         </h3>
-        <span className="weekend-meta weekend-meta--end">Price: one brownie</span>
+        <span className="weekend-meta weekend-meta--end">Back on Monday</span>
       </header>
       <div className="weekend-desks">
         {DESKS.map(({ desk, lead, more }) => (

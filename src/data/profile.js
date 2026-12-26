@@ -22,7 +22,7 @@ export const PROFILE = {
   ],
   numbers: numbers().map(([fig, label, of = ""]) => [fig + of, label]),
   offTheClock: [
-    ["Sports", "I played badminton at state level.", "I’ve also run the TC10K."],
+    ["Sports", "I played badminton at state level.", "I’ve also run the TC10K, slowly."],
     ["Puzzles", "I solve Rubik’s cubes for speed.", "The one on this page solves itself as you scroll down."],
     ["Kitchen", "I bake a banana bread I’m proud of.", "Brownies, too."],
     ["Community", "My brother and I started an NGO.", "It has planted 1,000+ trees so far."],
