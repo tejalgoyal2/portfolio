@@ -210,7 +210,6 @@ export default function Experience() {
                   {entry.url ? (
                     <a href={entry.url} target="_blank" rel="noopener noreferrer">
                       {entry.org}
-                      <span aria-hidden="true">↗</span>
                     </a>
                   ) : (
                     entry.org

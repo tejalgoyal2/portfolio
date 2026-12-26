@@ -24,7 +24,7 @@ export const EXPERIENCE = [
     ],
   },
   {
-    role: "Teaching Assistant", org: "University of Victoria",
+    role: "Teaching Assistant", org: "University of Victoria", url: "https://www.uvic.ca",
     period: "Jan – Dec 2025", from: "2025-01", to: "2025-12",
     story: "Weekly labs for first-year engineers on the Raspberry Pi Pico W: sensors, circuits, and the first time their own code made something blink. Then a term-long design project, with a dozen teams to get across the line.",
     figures: [
@@ -33,7 +33,7 @@ export const EXPERIENCE = [
     ],
   },
   {
-    role: "Federated Learning Research Intern", org: "Indian Institute of Technology Ropar",
+    role: "Federated Learning Research Intern", org: "Indian Institute of Technology Ropar", url: "https://www.iitrpr.ac.in/",
     period: "Jan – Jul 2024", from: "2024-01", to: "2024-07",
     story: "Federated learning trains one model across many devices without anyone’s data leaving theirs. I worked with PhD researchers to rebuild 8+ algorithms from research papers in PyTorch, set up the server we all trained on, and wrote a tool for splitting data that became the lab’s standard.",
     figures: [
