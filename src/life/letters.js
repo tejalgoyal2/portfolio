@@ -80,34 +80,3 @@ export function actor(char, parts = 1) {
     },
   };
 }
-
-/** A stroke of a pen that's pressed harder in some places than others: `pts` [x, y, how thick], as far as `upTo` (0 to 1). */
-export function brush(pts, upTo) {
-  const last = upTo * (pts.length - 1);
-  const n = Math.floor(last);
-  if (last < 0.6) return '';
-  const line = pts.slice(0, n + 1);
-  if (last > n) line.push(pts[n].map((v, i) => mix(v, pts[n + 1][i], last - n)));
-  const [left, right] = [[], []];
-  line.forEach(([x, y, w], i) => {
-    const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const [nx, ny] = [((a[1] - b[1]) / l) * w * 0.5, ((b[0] - a[0]) / l) * w * 0.5];
-    left.push([x + nx, y + ny]);
-    right.unshift([x - nx, y - ny]);
-  });
-  const p = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-  const ew = line.at(-1)[2];
-  const r = (ew / 2).toFixed(1);
-  const r0 = (line[0][2] / 2).toFixed(1);
-  return `M${left.map(p).join('L')}A${r} ${r} 0 0 0 ${p(right[0])}L${right.slice(1).map(p).join('L')}A${r0} ${r0} 0 0 0 ${p(left[0])}Z`;
-}
-
-/** Points along a cubic, for a brush. */
-export const along = ([a, b, c, d], n, thick) =>
-  Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    const u = 1 - t;
-    const at = (k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k];
-    return [at(0), at(1), thick(t)];
-  });

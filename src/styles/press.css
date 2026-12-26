@@ -265,7 +265,8 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 .kh-pen path { stroke-dasharray: 1; stroke-dashoffset: 1; }
 /* a letter that's acting something out is drawn over itself (src/life/letters.js) */
 .kh-actor { position: absolute; z-index: 1; overflow: visible; pointer-events: none; fill: currentColor; }
-.kh-actor .kh-mark { fill: var(--red); }
+.kh-actor .kh-band { fill: none; stroke: var(--red); stroke-width: 42; stroke-linecap: round; stroke-linejoin: round; }
+.kh-actor .kh-stone { fill: var(--paper); stroke: var(--ink); stroke-width: 28; }
 .kh-char.is-acting { color: transparent; }
 [data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
 [data-ground='red'] .kh-pen { stroke: var(--paper); }
@@ -492,12 +493,9 @@ button.press-stamp {
   color: var(--paper);
   opacity: 0.82;
 }
-button.wire-item { appearance: none; margin: 0; padding-inline: 0; line-height: inherit; border: 0; background: none; cursor: inherit; transition: opacity 0.2s, color 0.2s; }
-button.wire-item:hover { opacity: 1; color: oklch(72% 0.19 27); }
 /* a tape: take hold of it and pull */
 .wire { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .wire.is-held { cursor: grabbing; }
-.wire.is-held button { pointer-events: none; }
 .wire-item--pen {
   font-family: var(--font-pen);
   font-size: 1.45rem;
@@ -754,8 +752,8 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
   position: absolute;
   top: calc(100% + 10px);
   right: 0;
-  width: 20rem;
-  padding: 1rem 1.1rem 0.9rem;
+  width: min(35rem, calc(100vw - 16px));
+  padding: 0.9rem 1.2rem 0.8rem;
   color: var(--ink);
   background: var(--paper);
   border: 1.5px solid var(--ink);
@@ -766,7 +764,9 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
   animation: rh-panel-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .rh-panel[hidden] { display: none; }
-.rh-panel { max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; }
+.rh-panel { max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; }
+.rh-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.8rem; }
+@media (max-width: 620px) { .rh-cols { grid-template-columns: 1fr; row-gap: 1.1rem; } }
 /* things to find: a checklist that ticks itself */
 .rh-finds ul { list-style: none; margin: 0; padding: 0; }
 .rh-finds li {
@@ -824,7 +824,8 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
 .rh-opt { margin: 0 0 0.9rem; padding: 0; border: 0; }
 .rh-opt legend { margin-bottom: 0.5rem; padding: 0; font-size: 0.6rem; opacity: 0.7; }
 .rh-pens { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; margin-bottom: 0.55rem; }
-.rh-credit { margin: 0.5rem 0 0; font-size: 0.8em; opacity: 0.75; }
+.rh-cols .rh-opt:last-child { margin-bottom: 0; }
+.rh-credit { margin: 0.7rem 0 0; font-size: 0.55rem; opacity: 0.75; }
 .rh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .rh-pen-pick {
   display: grid;
@@ -957,7 +958,7 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
   .rh-list button { display: flex; width: 100%; padding: 0.7rem 0.9rem; font-size: 0.72rem; opacity: 0.8; transition: none; }
   .rh-list .is-current button,
   .running-head[data-ground="red"] .rh-list .is-current button { color: var(--paper); background: var(--red); opacity: 1; }
-  .rh-panel { right: 8px; width: min(20rem, calc(100vw - 24px)); }
+  .rh-panel { right: 8px; width: min(35rem, calc(100vw - 24px)); }
   .rh-settings-btn { padding: 0 14px; }
 }
 @media (prefers-reduced-motion: reduce) {

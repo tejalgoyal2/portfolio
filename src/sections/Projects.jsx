@@ -88,7 +88,7 @@ export default function Projects() {
           <Bug />
           <header className="cf-head" data-depart="lift">
             <span className="kicker">Projects</span>
-            <KineticHeadline as="h2" font="impact" className="cf-headline" play="shrug">
+            <KineticHeadline as="h2" font="impact" className="cf-headline" play="sling">
               {'What I’ve built,\nand why'}
             </KineticHeadline>
           </header>
