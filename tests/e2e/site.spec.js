@@ -193,6 +193,7 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
   await expect(about.locator('.about-standfirst')).toContainText('The best way I’ve found to find out');
   await expect(about.locator('.about-body')).toHaveCount(0);
   await expect(about.locator('a.about-link')).toHaveCount(5);
+  await expect(about.locator('a.about-link .about-link-arrow')).toHaveText(Array(5).fill('↗'));
   const sudoku = about.locator('a.about-link').last();
   await expect(sudoku).toHaveAttribute('href', 'https://sudoku.tgoyal.me');
   await expect(sudoku).toHaveAttribute('target', '_blank');
@@ -200,6 +201,9 @@ test('profile: one paragraph with pitwall, bide, type, dime and the Sudoku linke
   await expect(about.locator('.about-num-fig')).toContainText(['8.82', '49', '200+', '90+']);
   await expect(about.locator('.about-pq, .about-dial, .about-margin')).toHaveCount(0);
   await expect(about.locator('.weekend-desk')).toHaveCount(4);
+  // the price starts where the last column does
+  const left = (q) => about.locator(q).last().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().left; });
+  expect(Math.abs((await left('.weekend-meta')) - (await left('.weekend-desk h4, .weekend-desk h3, .weekend-desk p')))).toBeLessThan(2);
   await expect(about).not.toContainText(/2002|published paper|Victoria|winter on a security desk/);
 });
 
@@ -383,6 +387,11 @@ test('the car: pointing at it winks the lights, shows the note and counts as fou
   await page.locator('.car-hit').hover({ force: true });
   await expect(page.locator('.car-note')).toHaveClass(/is-on/);
   expect(await page.evaluate(() => localStorage.getItem('press-finds') || '')).toContain('car');
+  // clicked, it spins round once, smoking, and the page under it doesn't ripple
+  await page.locator('.car-hit').click({ force: true });
+  await expect(page.locator('.car-smoke').first()).toBeAttached();
+  expect(await page.locator('.ripples').evaluate((c) => c.width)).toBe(1);
+  await expect(page.locator('.car-smoke')).toHaveCount(0, { timeout: 5000 });
   expect(errors).toEqual([]);
 });
 
@@ -422,24 +431,25 @@ test('nameplate: back from the bottom, every letter keeps the width it was set a
   expect(await widths()).toEqual(before);
 });
 
-test('more projects: a handful, one quiet line each in two columns; the rest open, and close again', async ({ page }) => {
+test('more projects: the best four, one quiet line each in two columns; the rest open, and close again', async ({ page }) => {
   await open(page);
   await scrollTo(page, '.edition', -100);
   await page.waitForTimeout(800);
   const shown = page.locator('.ed-entry:visible');
-  await expect(shown).toHaveCount(6);
+  await expect(shown).toHaveCount(4);
+  expect(await shown.evaluateAll((els) => els.map((e) => e.dataset.name))).toEqual(['void', 'clearance', 'wiki', 'semgrep-try']);
   await expect(page.locator('.edition .press-stamp, .edition button')).toHaveCount(0);
   const lefts = await shown.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().left)))]);
   expect(lefts.length).toBe(2);
   await page.locator('.cf-also-more').last().click();
   const all = await page.locator('.ed-entry').count();
-  expect(all).toBeGreaterThan(6);
+  expect(all).toBeGreaterThan(4);
   await expect(shown).toHaveCount(all);
   await expect(page.locator('.ed-entry[data-name="claubi"] a.ed-row')).toHaveAttribute('href', 'https://github.com/tejalgoyal2/claubi');
   // closed from the far end, you're back where the list starts
   await page.locator('.cf-also-more').last().scrollIntoViewIfNeeded();
   await page.locator('.cf-also-more').last().click();
-  await expect(shown).toHaveCount(6);
+  await expect(shown).toHaveCount(4);
   const y = await page.locator('.cf-also').evaluate((e) => e.getBoundingClientRect().top);
   expect(y).toBeGreaterThan(40);
   expect(y).toBeLessThan(800);
@@ -675,7 +685,7 @@ test('skills: pointing at one says what it was used for, in the line that was al
   const top = () => page.evaluate(() => document.querySelector('.skill-index').getBoundingClientRect().top - document.querySelector('.skills').getBoundingClientRect().top);
   const before = await top();
   await page.locator('[data-skill="Kubernetes"]').hover();
-  // the reels have spun round to it, both of them: what's in the window is the name and what it did
+  // what's in the two windows is its name and what it did
   const inWindow = () =>
     page.locator('.reel-window').evaluateAll((ws) => ws.map((w) => { const b = w.getBoundingClientRect(); return [...w.querySelectorAll('li')].filter((l) => { const r = l.getBoundingClientRect(); return Math.abs(r.top - b.top) < 2; }).map((l) => l.textContent).join(); }));
   await expect.poll(inWindow, { timeout: 4000 }).toEqual(['Kubernetes', expect.stringContaining('16 workers')]);
@@ -782,7 +792,7 @@ test('scroll on takes you to the profile, all of it on the screen', async ({ pag
   expect(await page.locator('.wire').evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(bar.height);
 });
 
-test('the strip can be pulled along, and letting go of it opens nothing', async ({ page, context }) => {
+test('the strip can be pulled along, letting go of it does nothing, and a click stays on this page', async ({ page, context }) => {
   await open(page);
   await scrollTo(page, '.wire', -500);
   await page.waitForTimeout(500);
@@ -794,19 +804,26 @@ test('the strip can be pulled along, and letting go of it opens nothing', async 
   await page.mouse.up();
   expect((await x()) - was).toBeLessThan(-200);
   await page.waitForTimeout(300);
+  const y = () => page.evaluate(() => Math.round(scrollY));
+  const stood = await y();
   expect(context.pages()).toHaveLength(1);
-  await expect(page.locator('.wire a').first()).toHaveAttribute('href', /^https:/);
+  await expect(page.locator('.wire a')).toHaveCount(0);
+  // each line goes to where it's told on this page
+  await page.locator('.wire button', { hasText: 'VOID' }).first().dispatchEvent('click');
+  await expect.poll(y, { timeout: 5000 }).toBeGreaterThan(stood + 1500);
+  await expect(page.locator('.ed-entry[data-name="void"]')).toBeInViewport();
+  expect(context.pages()).toHaveLength(1);
 });
 
 test('headings: each does its one small thing when it’s pointed at, and is as it was after', async ({ page }) => {
   const errors = await open(page);
-  for (const [section, wait] of [['about', 2400], ['experience', 3200]]) {
+  for (const [section, wait] of [['about', 3200], ['experience', 3200], ['projects', 2600]]) {
     await scrollTo(page, `[data-section="${section}"]`, -60);
     await page.mouse.move(5, 895);
     await page.waitForTimeout(3000); // (it's set letter by letter first)
     const set = page.locator(`[data-section="${section}"] .kh-set`);
     const before = await set.boundingBox();
-    const moving = () => set.evaluate((e) => e.getAnimations({ subtree: true }).length);
+    const moving = () => set.evaluate((e) => e.getAnimations({ subtree: true }).length + e.querySelectorAll('.is-acting').length);
     expect(await moving()).toBe(0);
     await set.hover({ position: { x: 20, y: 30 } });
     expect(await moving()).toBeGreaterThan(0);
@@ -862,12 +879,34 @@ test('without scripts the page is all there, and the agents’ edition needs non
   await ctx.close();
 });
 
+test('certificates: the paper between them ripples like the rest of the page, and the canvas for it goes away after', async ({ page }) => {
+  await open(page);
+  await scrollTo(page, '.certs-body', -60);
+  const canvas = () => page.locator('.ripples').evaluate((c) => c.width);
+  await page.waitForTimeout(800);
+  expect(await canvas()).toBe(1);
+  const at = await page.locator('.board').boundingBox();
+  await page.mouse.click(at.x + at.width + 30, at.y + 160);
+  await expect.poll(canvas).toBeGreaterThan(1000);
+  await expect.poll(canvas, { timeout: 9000 }).toBe(1);
+  await page.locator('.certs-body button').nth(2).click();
+  await page.waitForTimeout(200);
+  expect(await canvas()).toBe(1);
+});
+
 test('certificates: anyone who wonders what the pictures are can ask', async ({ page }) => {
   await open(page);
   await scrollTo(page, '.certs', -40);
   const how = page.locator('.how');
   await how.locator('summary').click();
+  expect(await how.locator('.how-eye g').evaluate((g) => g.getAnimations().length)).toBe(1); // a blink
   await expect(how.locator('.how-note')).toBeVisible();
+  // the number in the equation changes by itself, and the wave with it
+  const said = () => how.locator('.how-label mn').textContent();
+  const drawn = () => how.locator('.how-wave .wave').getAttribute('d');
+  const [was, wave] = [await said(), await drawn()];
+  await expect.poll(said, { timeout: 5000 }).not.toBe(was);
+  expect(await drawn()).not.toBe(wave);
   await expect(how.getByRole('link', { name: '3Blue1Brown' })).toHaveAttribute('href', 'https://www.3blue1brown.com');
   await page.keyboard.press('Escape');
   await expect(how.locator('.how-note')).toBeHidden();
@@ -906,10 +945,15 @@ test('contact: the closing line is mine, and the colophon has no ©', async ({ p
   await expect(page.locator('.contact-sub')).toContainText('love to hear about it');
   await expect(page.locator('.contact-colophon')).toContainText('broken by me (and Claude)');
   await expect(page.locator('.contact-colophon')).not.toContainText('©');
+  await expect(page.locator('.contact-colophon').getByRole('link', { name: 'Are you an AI agent? Click here.' })).toHaveAttribute('href', '/agents');
 });
 
-test('experience: just the line, no nib, no end mark', async ({ page }) => {
+test('experience: just the line, no nib, no end mark; BCI is a link, and nothing in a story is red', async ({ page }) => {
   await open(page);
+  await expect(page.locator('.led-org a')).toHaveCount(2);
+  await expect(page.locator('.led-org a').first()).toHaveAttribute('href', 'https://www.bci.ca');
+  const phrase = page.locator('.led-story .flapboard').first();
+  expect(await phrase.evaluate((e) => [getComputedStyle(e).color, ...[...e.querySelectorAll('*')].map((k) => getComputedStyle(k).color)].every((c) => c === getComputedStyle(e.closest('.led-story')).color))).toBe(true);
   await expect(page.locator('.led-nib, .led-end')).toHaveCount(0);
   await expect(page.locator('.led-ink path')).toHaveCount(1);
 });
@@ -920,6 +964,8 @@ test('phone width: no sideways scroll, and the tiles still turn', async ({ brows
   const errors = await open(page);
   // nothing wider than the page (with the scrollbar's room kept, it can be a little narrower)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  // and nothing to read runs off the edge of it
+  expect(await page.evaluate(() => [...document.querySelectorAll('main :is(p, h2, h3, dt, dd)')].filter((e) => !e.closest('.opdesk-strip, .wire, [aria-hidden]') && e.offsetWidth > innerWidth).map((e) => e.className))).toEqual([]);
   await scrollTo(page, '.cf-front .tile:nth-child(3)');
   const tile = page.locator('.tile').nth(2);
   await tile.locator('.tile-name').tap();
