@@ -4,65 +4,65 @@ import { prefs } from './prefs';
 /**
  * Solid letters with red inside. Right under the cursor, and only there, the
  * ink of the headline splits into fine lines, the way a banknote is engraved;
- * what shows between them is red, never paper, so the words stay whole.
+ * what shows between them is red, never paper, so the words stay whole. The
+ * lines flow round the cursor like something liquid. Leave them alone and they
+ * flow back, thicken, and close into plain solid type. It enters the same way: thin lines first, from the
+ * left, filling in until the words are there.
  *
- * The lines are strings, not water: they part round the cursor, and as soon as it's
- * gone by they spring back, go a hair past, and are solid type again, all in about a
- * third of a second. (They used to flow. It was too much: Tejal, 2026-12-25.) The
- * headline enters the same way: thin lines first, from the left, filling in until the
- * words are there.
+ * It's a real (small) fluid: the cursor pushes a velocity field, kept free of
+ * sources and sinks so it swirls instead of spreading, and the field carries a
+ * map of where each bit of ink came from. The letters are drawn through that
+ * map, so nothing is a picture being warped twice: at rest the map is zero and
+ * the letters are exactly the page's own.
  *
- * Every string is a row of points on springs, a little tied to the ones beside it, so a
- * pluck runs along it a short way and dies. How far each is out, how fast it's going and
- * how far the ink there has opened are one small texture, worked out from itself a few
- * times a frame; the letters are drawn through it. At rest it's all zero and the letters
- * are exactly the page's own.
- *
- * At rest there's no canvas at all: the real text shows, nothing runs, and what the
- * canvas held is given back. No WebGL2 or reduced motion: it's simply a headline.
+ * At rest there's no canvas to speak of: the real text shows, nothing runs, and a moment
+ * later its memory goes back (20 MB of it). The canvas takes over only while the ink is
+ * moving. (Tejal likes this one. Taut strings were tried instead for a day: no.) No WebGL2 or reduced
+ * motion: it's simply a headline.
  *
  * startEngrave(el) → { ready(), enter(), leave(), stop() } or null. `el` holds .eng-set (the text).
- *
- * To make it tighter or looser: STIFF (how quickly they come back), LOOSE (0 rings for
- * ever, 1 never goes past) and PART (how far they open, in lines).
  */
-const PAD_X = 30; // room round the words for the lines to swing out into, CSS px
-const PAD_Y = 30;
-const CELL = [6, 3]; // one point of a string, CSS px: along it, and across
+const PAD_X = 70; // room round the words for the lines to swing out into, CSS px
+const PAD_Y = 56;
+const CELL = 5; // one cell of the velocity field, CSS px
+const MAP_CELL = 2;
+const JACOBI = 16;
 const REACH = 40; // how close to the words the cursor starts to count
-const STIFF = 34; // rad/s
-const LOOSE = 0.42;
-const PART = 0.8;
-const TIE = 260; // px/s: how fast a pluck runs along a string
-const STEPS = 3; // to a frame
-const SETTLE = 0.9; // s after the cursor's gone that everything is flat again
-const ENTER = 1.2; // s
+const SETTLE = 2.4; // s after the last push that everything is flat again
+const ENTER = 1.3; // s
 
 const VS = `#version 300 es
 in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
 const HEAD = `#version 300 es
 precision highp float;in vec2 uv;out vec4 o;uniform vec2 S;`;
 const FS = {
-  // x: how far this bit of string is out, y: how fast it's going, z: how far it's opened
-  string: `uniform sampler2D m;uniform vec2 cur,was,e;uniform float dt,on,part,drag;
-void main(){vec4 a=texture(m,uv);vec2 x=uv*S;
-// the way the cursor came, so a quick one plucks every string on it
-vec2 ab=cur-was;float h=clamp(dot(x-was,ab)/max(dot(ab,ab),1e-4),0.,1.);vec2 c=x-was-ab*h;
-float near=on*exp(-dot(c,c)/900.);
-float aim=part*near*clamp(c.y/7.,-1.,1.);
-float bend=texture(m,uv+vec2(e.x,0)).x+texture(m,uv-vec2(e.x,0)).x-2.*a.x;
-float f=${(STIFF * STIFF).toFixed(1)}*(aim-a.x)+${((TIE * TIE) / (CELL[0] * CELL[0])).toFixed(1)}*bend;
-float v=(a.y+f*dt+drag*near*dt)*exp(-${(2 * LOOSE * STIFF).toFixed(1)}*dt);
-float want=min(1.,near*1.5);
-o=vec4(a.x+v*dt,v,a.z+(want-a.z)*(1.-exp(-(want>a.z?26.:8.5)*dt)),1);}`,
-  draw: `uniform sampler2D t,m;uniform vec2 box;uniform float enter,gauge;uniform vec3 ink,red;
-void main(){vec4 a=texture(m,uv);vec2 x=uv*S;
-float s=smoothstep(.04,.75,a.z);
-// the letters give a little with the strings they're cut from
-float k=texture(t,uv-vec2(0,a.x*.22/S.y)).r;
-float y=(x.y-a.x)/gauge;
+  splat: `uniform sampler2D v;uniform vec2 a,b,f;uniform float r;
+void main(){vec2 x=uv*S,ab=b-a;float h=clamp(dot(x-a,ab)/max(dot(ab,ab),1e-4),0.,1.);
+float d=length(x-a-ab*h);o=texture(v,uv)+vec4(f*exp(-d*d/(r*r)),0,0);}`,
+  div: `uniform sampler2D v;uniform vec2 e;
+void main(){o=vec4(.5*(texture(v,uv+vec2(e.x,0)).x-texture(v,uv-vec2(e.x,0)).x+texture(v,uv+vec2(0,e.y)).y-texture(v,uv-vec2(0,e.y)).y));}`,
+  jacobi: `uniform sampler2D q,d;uniform vec2 e;
+void main(){o=vec4((texture(q,uv+vec2(e.x,0)).x+texture(q,uv-vec2(e.x,0)).x+texture(q,uv+vec2(0,e.y)).x+texture(q,uv-vec2(0,e.y)).x-texture(d,uv).x)*.25);}`,
+  project: `uniform sampler2D q,v;uniform vec2 e;
+void main(){vec2 u=texture(v,uv).xy-.5*vec2(texture(q,uv+vec2(e.x,0)).x-texture(q,uv-vec2(e.x,0)).x,texture(q,uv+vec2(0,e.y)).x-texture(q,uv-vec2(0,e.y)).x);
+vec2 w=smoothstep(vec2(0),vec2(.05),uv)*smoothstep(vec2(0),vec2(.05),1.-uv);o=vec4(u*w.x*w.y,0,0);}`,
+  advect: `uniform sampler2D v;uniform float dt;
+void main(){vec2 u=texture(v,uv).xy;o=vec4(texture(v,uv-u*dt/S).xy*exp(-3.4*dt),0,0);}`,
+  // xy: how far the ink here has come; z: how far it's opened into lines
+  map: `uniform sampler2D m,v;uniform vec2 cur;uniform float dt,on;
+void main(){vec2 u=texture(v,uv).xy;vec4 a=texture(m,uv-u*dt/S);
+vec2 d=(a.xy-u*dt)*exp(-3.4*dt);float c=length(uv*S-cur);
+float near=on*exp(-c*c/3000.);
+float z=a.z*exp(-3.2*dt);
+z+=(max(z,near)-z)*(1.-exp(-7.*dt));o=vec4(d,z,1);}`,
+  draw: `uniform sampler2D t,m;uniform vec2 cur,box;uniform float on,enter,gauge;uniform vec3 ink,red;
+void main(){vec4 a=texture(m,uv);vec2 x=uv*S;float c=length(x-cur);
+float s=smoothstep(.02,.8,a.z);
+float k=texture(t,uv+a.xy*.32/S).a;
+// the lines: an even ruling, carried by the flow and lifted over the cursor
+float y=(x.y+a.y*.62+a.x*.10-on*gauge*3.4*exp(-c*c/5600.))/gauge;
 float f=abs(fract(y)-.5)*2.;
-float w=mix(1.25,.36,s);
+float w=mix(1.25,.2,s);
 // coming in: from nothing to hairlines to solid, left to right
 float p=clamp(enter*1.9-(x.x-box.x)/box.y*.9,0.,1.);
 w=mix(-.25,w,p*p*(3.-2.*p));
@@ -130,9 +130,10 @@ export function startEngrave(el) {
   let W = 0;
   let H = 0;
   let gauge = 6;
-  let dpr = 1;
-  let words = null; // the letters, as a texture: how much ink, nothing else
-  let field = null; // the strings: now, and a moment ago
+  let full = [1, 1]; // the canvas's size when there's something on it
+  let asleep = 0;
+  let words = null; // the letters, as a texture
+  let field = null; // the fluid's textures
   let ink = [0, 0, 0];
   let red = [1, 0, 0];
 
@@ -140,15 +141,6 @@ export function startEngrave(el) {
     const x = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, x);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
-    soft();
-    const f = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    return { x, f, w, h };
-  };
-  const soft = () => {
     for (const [k, v] of [
       [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
       [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
@@ -156,19 +148,26 @@ export function startEngrave(el) {
       [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
     ])
       gl.texParameteri(gl.TEXTURE_2D, k, v);
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, x, 0);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    return { x, f, w, h };
   };
   const drop = (s) => {
     gl.deleteTexture(s.x);
     gl.deleteFramebuffer(s.f);
   };
-  // the canvas is only as big as the headline while there's something on it
+
   const open = () => {
-    if (canvas.width > 1) return;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    clearTimeout(asleep);
+    if (canvas.width === full[0]) return;
+    [canvas.width, canvas.height] = full;
   };
   const shut = () => {
-    canvas.width = canvas.height = 1;
+    clearTimeout(asleep);
+    asleep = setTimeout(() => !live && (canvas.width = canvas.height = 1), 1500);
   };
 
   /** The page's own letters, drawn exactly where the page has them. */
@@ -176,10 +175,10 @@ export function startEngrave(el) {
     const box = el.getBoundingClientRect();
     W = Math.ceil(box.width) + PAD_X * 2;
     H = Math.ceil(box.height) + PAD_Y * 2;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)];
-    if (canvas.width > 1) shut();
-    if (live) open();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    full = [Math.round(W * dpr), Math.round(H * dpr)];
+    open();
+    if (!live) shut();
     Object.assign(canvas.style, { left: `${-PAD_X}px`, top: `${-PAD_Y}px`, width: `${W}px`, height: `${H}px` });
 
     const cs = getComputedStyle(set);
@@ -188,10 +187,10 @@ export function startEngrave(el) {
     ink = rgb(getComputedStyle(el).color);
     red = rgb(cs.getPropertyValue('--red'));
     const t = document.createElement('canvas');
-    t.width = w;
-    t.height = h;
-    const g = t.getContext('2d', { willReadFrequently: true });
-    g.scale(w / W, h / H);
+    t.width = canvas.width;
+    t.height = canvas.height;
+    const g = t.getContext('2d');
+    g.scale(canvas.width / W, canvas.height / H);
     g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
     const up = cs.textTransform === 'uppercase';
     const rise = g.measureText('H').fontBoundingBoxAscent;
@@ -209,22 +208,22 @@ export function startEngrave(el) {
     if (words) gl.deleteTexture(words);
     words = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, words);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, w, h);
-    soft();
-    // a strip at a time: all at once, the browser puts by 16 MB to carry it and keeps it
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    for (let y = 0; y < h; y += 64) {
-      const rows = Math.min(64, h - y);
-      const from = g.getImageData(0, y, w, rows).data;
-      const strip = new Uint8Array(w * rows);
-      for (let r = 0; r < rows; r++) for (let x = 0, a = r * w * 4 + 3, b = (rows - 1 - r) * w; x < w; x++, a += 4) strip[b + x] = from[a];
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, h - y - rows, w, rows, gl.RED, gl.UNSIGNED_BYTE, strip);
-    }
-    t.width = t.height = 0;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, t);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
-    field?.forEach(drop);
-    const [fw, fh] = [Math.ceil(W / CELL[0]), Math.ceil(H / CELL[1])];
-    field = [surface(fw, fh), surface(fw, fh)];
+    if (field) Object.values(field).forEach((s) => (Array.isArray(s) ? s.forEach(drop) : drop(s)));
+    const [vw, vh] = [Math.ceil(W / CELL), Math.ceil(H / CELL)];
+    const [mw, mh] = [Math.ceil(W / MAP_CELL), Math.ceil(H / MAP_CELL)];
+    field = {
+      v: [surface(vw, vh), surface(vw, vh)],
+      q: [surface(vw, vh), surface(vw, vh)],
+      m: [surface(mw, mh), surface(mw, mh)],
+      d: surface(vw, vh),
+    };
   }
 
   function pass(name, to, uniforms) {
@@ -247,22 +246,25 @@ export function startEngrave(el) {
     gl.viewport(0, 0, to ? to.w : canvas.width, to ? to.h : canvas.height);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  /** A pass that writes one of the paired surfaces from the other. */
+  const turn = (key, name, uniforms) => {
+    pass(name, field[key][1], uniforms);
+    field[key].reverse();
+  };
 
   // --- the cursor, in canvas px with y up
   const at = { x: 0, y: 0, px: 0, py: 0, on: 0, here: false };
   let live = false;
   let idle = 0;
-  let empty = 0; // the timer that gives the canvas's memory back
   const entering = { t: 1 };
   let tween = null;
 
   const wake = () => {
     idle = 0;
     if (live) return;
-    clearTimeout(empty);
     if (!field) setType();
-    open();
     live = true;
+    open();
     el.classList.add('is-engraving');
     gsap.ticker.add(tick);
   };
@@ -270,30 +272,36 @@ export function startEngrave(el) {
     live = false;
     gsap.ticker.remove(tick);
     el.classList.remove('is-engraving');
-    // flat again: start the next pluck from clean strings
-    for (const s of field) {
+    // flat again: start the next push from clean surfaces
+    for (const s of [...field.v, ...field.q, ...field.m]) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, s.f);
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
-    empty = setTimeout(shut, 1500);
+    shut();
   };
 
   function tick(time, ms) {
     const dt = Math.min(0.033, Math.max(0.004, ms / 1000));
     idle = at.here ? 0 : idle + dt;
-    at.on += ((at.here ? 1 : 0) - at.on) * (1 - Math.exp(-(at.here ? 22 : 16) * dt));
-    // up and down it carries them along a little; sideways it only goes by
-    const drag = Math.max(-9000, Math.min(9000, ((at.y - at.py) / dt) * 5));
-    const e = [CELL[0] / W, CELL[1] / H];
-    for (let i = 0; i < STEPS; i++) {
-      const [a, b] = [i / STEPS, (i + 1) / STEPS];
-      const on = (k) => [at.px + (at.x - at.px) * k, at.py + (at.y - at.py) * k];
-      pass('string', field[1], { m: field[0].x, was: on(a), cur: on(b), on: at.on, e, dt: dt / STEPS, part: PART * gauge, drag });
-      field.reverse();
+    at.on += ((at.here ? 1 : 0) - at.on) * (1 - Math.exp(-6 * dt));
+    const dx = at.x - at.px;
+    const dy = at.y - at.py;
+    const v = field.v;
+    const e = [CELL / W, CELL / H];
+    if (at.here && dx * dx + dy * dy > 0.2) {
+      // a push the size of the cursor's own speed, held to something the letters can take
+      const speed = Math.hypot(dx, dy) / dt;
+      const f = (0.17 * Math.min(1, 1000 / speed)) / dt;
+      turn('v', 'splat', { v: v[0].x, a: [at.px, at.py], b: [at.x, at.y], f: [dx * f, dy * f], r: Math.max(20, gauge * 4.4) });
     }
     at.px = at.x;
     at.py = at.y;
-    pass('draw', null, { t: words, m: field[0].x, enter: entering.t, gauge, box: [PAD_X, W - PAD_X * 2], ink, red });
+    pass('div', field.d, { v: field.v[0].x, e });
+    for (let i = 0; i < JACOBI; i++) turn('q', 'jacobi', { q: field.q[0].x, d: field.d.x, e });
+    turn('v', 'project', { q: field.q[0].x, v: field.v[0].x, e });
+    turn('v', 'advect', { v: field.v[0].x, dt });
+    turn('m', 'map', { m: field.m[0].x, v: field.v[0].x, cur: [at.x, at.y], on: at.on, dt });
+    pass('draw', null, { t: words, m: field.m[0].x, cur: [at.x, at.y], on: at.on, enter: entering.t, gauge, box: [PAD_X, W - PAD_X * 2], ink, red });
     if (idle > SETTLE && entering.t === 1) rest();
   }
 
@@ -338,9 +346,9 @@ export function startEngrave(el) {
 
   function stop() {
     tween?.kill();
+    clearTimeout(asleep);
     entering.t = 1;
     live = false;
-    clearTimeout(empty);
     gsap.ticker.remove(tick);
     el.classList.remove('is-engraving', 'is-waiting');
     resized.disconnect();
@@ -358,7 +366,6 @@ export function startEngrave(el) {
     ready() {
       if (field) return;
       setType();
-      open();
       entering.t = 0;
       tick(0, 16);
       entering.t = 1;
