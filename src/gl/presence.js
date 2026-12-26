@@ -141,7 +141,7 @@ export function createPresence(view, hitBtn) {
     glideX = Math.max(-1600, Math.min(1600, vx));
     glideY = Math.max(-1600, Math.min(1600, vy));
   }
-  const state = { x: 0, y: 0, r: 0, seen: false };
+  const state = { x: 0, y: 0, r: 0, seen: false, big: 0 };
 
   // the jelly: a squash along each of the cube's own axes, on a quick bouncy spring
   const sq = [0, 0, 0];
@@ -211,6 +211,7 @@ export function createPresence(view, hitBtn) {
     const out = clamp(away.value, 0, 1.1) * (W - dockX.value + ds * 0.6);
     let cx = lerp(sx, dockX.value + out, t);
     let cy = lerp(sy, dockY.value, t) + float * (1 - t * 0.6);
+    let big = slot ? 1 - t : 0; // how far it's grown towards one of its two spots on the page
     // the finale: out of the margin and into its spot in Let's talk
     if (finale) {
       const fy = finale.y + finale.h / 2 - scroll.y;
@@ -221,6 +222,7 @@ export function createPresence(view, hitBtn) {
         // it comes up the page with its spot as far as the middle of the screen, and stops
         cy = lerp(cy, (stays ? Math.max(fy, H * 0.5) : fy) + float * 0.6, u);
         size = lerp(size, finale.w, u);
+        big = Math.max(big, u);
       }
     }
     const rad = Math.max(0, size / 2);
@@ -273,10 +275,11 @@ export function createPresence(view, hitBtn) {
     state.x = cx;
     state.y = cy;
     state.r = rad;
+    state.big = big;
     state.near = near;
     state.hopping = hopping;
-    // on screen and not tucked away past the edge: notes about it may show
-    state.seen = !hidden && rad > 8 && away.value < 0.3 && cx > -rad * 0.3 && cx < W + rad * 0.3 && cy > -rad * 0.3 && cy < H + rad * 0.3;
+    // more of it on the screen than off, wherever it's meant to be: that's all there is to it
+    state.seen = !hidden && rad > 8 && cx > 0 && cx < W && cy > 0 && cy < H;
 
     // ---- the keyboard handle rides over the cube (transform only)
     if (hitBtn) {
@@ -298,11 +301,14 @@ export function createPresence(view, hitBtn) {
   const lastStop = () => (finale ? finale.y + finale.h / 2 - vh() / 2 : Infinity);
 
   /** The solve completes: a hop and one full turn, settling back. */
+  let party = null;
   function celebrate() {
     if (prefs.reduced) return;
+    party?.kill(); // (solved again while it was still showing off)
     gsap.fromTo(spin, { v: 0 }, { v: Math.PI * 2, duration: 1.6, ease: 'power3.inOut', overwrite: true });
     hopping = true;
-    gsap.timeline({ overwrite: true, onComplete: () => (hopping = false), onInterrupt: () => (hopping = false) })
+    party = gsap
+      .timeline({ onComplete: () => (hopping = false) })
       .to(pop, { v: 1.14, duration: 0.35, ease: 'power2.out' })
       .to(pop, { v: 1, duration: 1.1, ease: 'elastic.out(1, 0.45)' });
   }

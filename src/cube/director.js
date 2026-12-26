@@ -11,12 +11,18 @@
 //   twist's opposite goes on the front (or, if it was the next move anyway, comes off), so
 //   whatever anybody does to it, scrolling on still solves it, without a solver;
 // - once it's solved it stays solved, until it's twisted or shuffled;
-// - shuffle plays the next start backwards from solved, fast, and that's a new plan;
+// - it can be shuffled however it stands. Solved, that's the next start played backwards,
+//   fast. Mixed up already, it's a dozen turns at random, and where the plan has got long,
+//   the first of it: turns that look just as random and leave less to do;
+// - the last turn waits until somebody can see it (`hold`): there's something to see;
 // - reduced motion: everything applies instantly.
 //
 // Move kinds: 'solve' | 'visitor' | 'shuffle'
 // ActiveMove { move, kind, duration, elapsed }   Committed { move, kind, solved? }
-import { CubeState, FACE_AXIS, invertMove, invertSequence } from './model.js';
+import { CubeState, FACES, FACE_AXIS, invertMove, invertSequence } from './model.js';
+
+const DEAL = 12; // turns at random in a shuffle
+const KEEP = 14; // of the plan it had
 
 const opposite = (a, b) => a !== b && FACE_AXIS[a].axis === FACE_AXIS[b].axis;
 
@@ -39,6 +45,7 @@ export class Director {
    * opts.minDuration   the fastest a move plays with a few waiting
    * opts.catchUp       with more than this many waiting, it hurries
    * opts.rushDuration  the fastest it may hurry
+   * opts.random        0 to 1, for the shuffles
    * opts.instant       reduced motion: moves apply instantly
    */
   constructor(solves, opts = {}) {
@@ -51,10 +58,14 @@ export class Director {
     this.played = 0;
     this.clicks = [];
     this.shuffling = [];
+    this.mixing = false;
+    /** Nobody would see it: leave the last turn for when they would. */
+    this.hold = false;
     /** Twists the visitor has made. */
     this.twists = 0;
     this.active = null;
     this.instant = opts.instant ?? false;
+    this.random = opts.random ?? Math.random;
 
     this.base = opts.baseDuration ?? 0.5;
     this.min = opts.minDuration ?? 0.26;
@@ -64,7 +75,7 @@ export class Director {
   }
 
   get solved() {
-    return !this.plan.length && !this.shuffling.length && this.active?.kind !== 'shuffle';
+    return !this.plan.length && !this.mixing;
   }
 
   /** Moves left that scrolling hasn't let out yet. */
@@ -90,13 +101,29 @@ export class Director {
     this.clicks.push({ face, turns });
   }
 
-  /** Mix it up again (only a solved one can be). */
+  /** Mix it up, whatever state it's in. (Once at a time.) */
   shuffle() {
-    if (!this.solved || this.active || this.clicks.length) return false;
-    this.which = (this.which + 1) % this.solves.length;
-    this.shuffling = invertSequence(this.solves[this.which]);
-    this.due = 0;
+    if (this.mixing) return false;
+    this.mixing = true;
     return true;
+  }
+
+  /** The turns of a shuffle, from how it stands now. */
+  deal() {
+    this.due = 0;
+    if (!this.plan.length) {
+      this.which = (this.which + 1) % this.solves.length;
+      return invertSequence(this.solves[this.which]);
+    }
+    const turns = this.plan.slice(0, Math.max(0, this.plan.length - KEEP));
+    // (never the same face twice running, nor the one the plan starts with: those undo each other)
+    let last = this.plan[turns.length]?.face;
+    for (let i = 0; i < DEAL; i++) {
+      const faces = FACES.filter((f) => f !== last && !(last && opposite(f, last)));
+      last = faces[Math.floor(this.random() * faces.length)];
+      turns.push({ face: last, turns: this.random() < 0.5 ? 1 : 3 });
+    }
+    return turns;
   }
 
   /** 0..1 progress of the move in flight. */
@@ -106,7 +133,7 @@ export class Director {
 
   /** Moves waiting to be played. */
   get waiting() {
-    return this.shuffling.length + this.clicks.length + Math.min(this.plan.length, Math.floor(this.due));
+    return (this.mixing ? Math.max(1, this.shuffling.length) : 0) + this.clicks.length + Math.min(this.plan.length, Math.floor(this.due));
   }
 
   tick(dt) {
@@ -134,6 +161,7 @@ export class Director {
 
   next() {
     const go = (move, kind, duration) => ({ move, kind, duration: this.instant ? 0 : duration, elapsed: 0 });
+    if (this.mixing && !this.shuffling.length && !this.clicks.length) this.shuffling = this.deal();
     if (this.shuffling.length) return go(this.shuffling[0], 'shuffle', 0.072);
     const waiting = this.waiting;
     // few waiting: a little quicker each. Many (a jump down the page): it hurries, quickest
@@ -142,6 +170,7 @@ export class Director {
     // your own twists are quick (and click home with a little overshoot, in the view)
     if (this.clicks.length) return go(this.clicks.shift(), 'visitor', Math.max(0.22, pace * 0.62));
     if (!this.plan.length || this.due < 1) return null;
+    if (this.hold && this.plan.length === 1 && !this.instant) return null;
     return go(this.plan[0], 'solve', waiting > this.catchUp ? Math.max(this.rushMin, this.base / (1 + 0.5 * (waiting - 1))) : pace);
   }
 
@@ -151,7 +180,9 @@ export class Director {
     const c = { move: a.move, kind: a.kind };
     if (a.kind === 'shuffle') {
       this.shuffling.shift();
-      if (!this.shuffling.length) this.plan = [...this.solves[this.which]];
+      this.plan = mend(this.plan, a.move);
+      if (!this.shuffling.length) this.mixing = false;
+      this.due = 0;
       return c;
     }
     if (a.kind === 'solve') {

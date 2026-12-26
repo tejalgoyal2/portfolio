@@ -8,7 +8,8 @@ import { onCue } from '../life/setting';
  * What it is: a Rubik's cube that keeps the reader company. It starts mixed up on the front
  * page, waits in the margin, and is solved, a turn at a time, by scrolling down. Up does
  * nothing. In Let's talk it's big again and stays put while the page goes by behind it.
- * Solved, it offers to be shuffled.
+ * Whenever it's big there's a button under it to shuffle it, solved or not. The last turn
+ * is never played where nobody can see it, so there's always the hop and the stickers.
  *
  * Where things are:
  *   src/cube/solve.js      the solves (add one: node scripts/cube/starts.mjs finds them)
@@ -76,7 +77,7 @@ export default function CubeStage() {
         ref={hitRef}
         type="button"
         className="cube-handle"
-        aria-label="Rubik's cube. It solves itself as you scroll down. Press U, D, F, B, R or L to turn a face, or S to shuffle it once it's solved."
+        aria-label="Rubik's cube. It solves itself as you scroll down. Press U, D, F, B, R or L to turn a face, or S to shuffle it."
       />
       <button ref={againRef} type="button" className="cube-again" tabIndex={-1} data-ui>
         <svg viewBox="0 0 24 24" aria-hidden="true">

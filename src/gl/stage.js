@@ -2,8 +2,8 @@
 // off; it pauses when the tab is hidden, and it's drawn from the shared gsap.ticker, never
 // a second rAF. Scrolling down lets the moves of the solve out, evenly enough that anyone
 // who reads to the end sees it finish in Let's talk; scrolling up does nothing, so going
-// back and forth gets it there sooner. When it's solved, a small button by it mixes it up
-// again. It only draws when something on screen changed, by enough to see: a turn in
+// back and forth gets it there sooner. Whenever it's big, on the front page and in Let's
+// talk, there's a small button under it that mixes it up, solved or not. It only draws when something on screen changed, by enough to see: a turn in
 // flight, the cube moving (its slow turn, the float, a drag), the canvas moving. A cube
 // tucked away off screen costs next to nothing.
 import { gsap } from 'gsap';
@@ -38,8 +38,11 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   // the page may load part way down: it's got as far as it would have, and nobody has to watch it
   let y = scroll.y || window.scrollY;
   const all = director.plan.length;
-  director.arrive(Math.min(all, Math.floor((all * y) / Math.max(1, Math.min(presence.lastStop(), scroll.max || 1)))));
-  director.roll(0.45); // (so the first one's quick to come)
+  // the end of the way: its spot in Let's talk, or the foot of the page if that comes first
+  const end = () => Math.min(presence.lastStop(), Math.max(1, scroll.max) - 4);
+  // (all but the last turn: that one's always seen)
+  director.arrive(Math.min(all - 1, Math.floor((all * y) / Math.max(1, end()))));
+  director.roll(scroll.max && y >= end() ? all : 0.45); // (so the first one's quick to come)
 
   // The canvas is only as big as a box round the cube (not the whole screen), and rides to
   // it: a fraction of the pixels of a full-screen one. It's one of two sizes, for the cube in
@@ -126,11 +129,11 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   hitBtn?.addEventListener('keydown', onKey);
   again?.addEventListener('click', shuffle);
 
-  // the button that mixes it up: by the cube, and only once it's solved
+  // the button that mixes it up: under the cube, whenever it's big enough to play with
   let offered = false;
   let offeredAt = '';
   const offer = (st) => {
-    const on = director.solved && !director.active && st.seen;
+    const on = !hidden && st.seen && st.big > (offered ? 0.4 : 0.5);
     if (on !== offered) {
       offered = on;
       again?.classList.toggle('is-on', on);
@@ -183,9 +186,12 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   const frame = (time, deltaMs) => {
     if (document.hidden) return;
     const dt = Math.min(deltaMs / 1000, 0.1);
-    // only ever by going down
-    if (scroll.y > y + 0.5 && !hidden) director.roll((scroll.y - y) / pace());
+    // only ever by going down; and whoever gets to the end sees it done, whatever's left
+    if (scroll.y > y + 0.5 && !hidden) director.roll(scroll.max && scroll.y >= end() ? director.plan.length : (scroll.y - y) / pace());
     y = scroll.y;
+    // the last turn's worth seeing, so it waits till it can be: not off the edge, not switched
+    // off, not in the middle of a long jump down the page
+    director.hold = hidden || !settings.cube || !solid.alive() || !presence.state.seen || Math.abs(scroll.v) > 1500;
     const done = director.tick(dt);
     if (done.length) laidOut = false;
     // switched off in Page settings: the solve keeps time, nothing is drawn

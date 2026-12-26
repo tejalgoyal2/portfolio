@@ -14,6 +14,7 @@
   left: 0;
   width: 100%;
   height: 0;
+  overflow-x: clip; /* (one that floats off the edge isn't more page to scroll to) */
   z-index: 4;
   pointer-events: none;
   opacity: 0;
@@ -118,7 +119,7 @@ html.cube-off .cube-handle,
 html.cube-off .cube-again,
 html.cube-off .cube-notes { visibility: hidden; }
 
-/* once it's solved: mix it up again. It rides just under the cube (src/gl/stage.js) */
+/* mix it up again: it rides just under the cube, whenever that's big (src/gl/stage.js) */
 .cube-again {
   position: fixed;
   top: 0;
@@ -142,7 +143,7 @@ html.cube-off .cube-notes { visibility: hidden; }
   visibility: hidden;
   transition: opacity 0.35s, visibility 0.35s;
 }
-.cube-again.is-on { opacity: 1; visibility: visible; transition-delay: 0.9s; }
+.cube-again.is-on { opacity: 1; visibility: visible; transition-delay: 0.25s; }
 .cube-again svg { width: 1.4em; height: 1.4em; fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: scale 0.4s var(--ease-stamp); }
 .cube-again:hover svg { scale: 1.2; }
 .cube-again:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }

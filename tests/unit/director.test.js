@@ -130,19 +130,50 @@ describe('the cube in somebody’s hands', () => {
     expect(d.plan).toEqual([invertMove({ face: 'U', turns: 1 })]);
   });
 
-  it('shuffles only when it’s solved, to a new start each time, and solves from there', () => {
+  it('shuffled from solved, it’s a new start each time, and solves from there', () => {
     const d = new Director(SOLVES);
-    expect(d.shuffle()).toBe(false);
     const seen = [];
     for (let i = 0; i < SOLVES.length; i++) {
       d.roll(99);
       settle(d);
       expect(d.shuffle()).toBe(true);
+      expect(d.shuffle()).toBe(false); // (one at a time)
       expect(d.solved).toBe(false);
       settle(d);
       seen.push(formatMoves(d.plan));
     }
     expect(new Set(seen).size).toBe(SOLVES.length);
+  });
+
+  it('shuffled as often as you like, however it stands, there’s always a way back, and never a long one', () => {
+    const d = new Director(SOLVES, { random: () => rnd(1000) / 1000 });
+    for (let go = 0; go < 120; go++) {
+      const what = rnd(4);
+      if (what === 0) d.click(FACES[rnd(6)], rnd(2) ? 1 : 3);
+      else if (what === 1) d.roll(rnd(8));
+      else d.shuffle();
+      if (rnd(2)) d.tick(rnd(200) / 100); // (sometimes the next thing happens in the middle of it)
+      else settle(d);
+      if (d.mixing || d.active || d.clicks.length) continue;
+      expect(d.state.clone().applyAll(d.plan).isSolved(), `go ${go}`).toBe(true);
+    }
+    d.shuffle();
+    settle(d);
+    expect(d.plan.length).toBeLessThanOrEqual(26);
+    d.roll(99);
+    expect(settle(d).filter((c) => c.solved)).toHaveLength(1);
+    expect(d.solved).toBe(true);
+  });
+
+  it('the last turn waits until it can be seen', () => {
+    const d = new Director(SOLVES);
+    d.hold = true;
+    d.roll(99);
+    for (let i = 0; i < 2000; i++) d.tick(1 / 60);
+    expect(d.plan).toHaveLength(1);
+    expect(d.solved).toBe(false);
+    d.hold = false;
+    expect(settle(d).at(-1).solved).toBe(true);
   });
 
   it('reduced motion: everything’s done at once', () => {
