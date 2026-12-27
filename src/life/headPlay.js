@@ -13,8 +13,8 @@ import { actor, between, clamp01, inkOf, mix, run, thud, track } from './letters
  *   roll     how: the o climbs onto the w and rolls off the far side, and there it is: hwo.
  *            A moment, and it jumps back where it belongs
  *   hammer   what I build with: the I swings over and knocks BUILD in
- *   check    homework: the second O is jelly. It spreads into a box, shoving R and K along, and
- *            gets ticked in red pen
+ *   check    homework: the first O is jelly. It spreads into a box and wobbles there, the rest of
+ *            the word is bumped along by it, and it gets ticked in red pen
  *   sling    why: the Y shrugs, and there's a slingshot. It fires pebbles at nothing in particular
  *   tally    counted: a tally, stroke by stroke, and on it goes
  *   duck     behind: something goes by behind the line, and the letters dip under it in turn
@@ -141,38 +141,70 @@ const PLAYS = {
   check(root) {
     const w = word(root, 'homework');
     const all = letters(w);
-    const [o, ...after] = [all[5], all[6], all[7]];
+    const [o, ...after] = all.slice(1);
     const { base, size } = inkOf(o);
-    const a = actor(o);
     // the O itself (Anton's) at 0, and at 1 as wide as it's tall, near enough, with square
-    // shoulders. It never gets any taller. `sag`: how far its sides belly out
+    // shoulders. It never gets any taller. `sag`: how far its sides belly out; `slump`: how far
+    // its top's been left behind by its foot
     const [L, B, TOP] = [31, -8, 867];
-    const GROW = 330;
-    const shape = (k, sag) => {
+    const room = ((document.documentElement.clientWidth - all.at(-1).getBoundingClientRect().right - 8) / size) * 1000;
+    const GROW = Math.max(150, Math.min(330, room * 0.8)); // (it goes past, and comes back)
+    const shape = (k, sag, slump) => {
       const e = clamp01(k);
       const R = 455 + GROW * k;
       const [cx, cy, ct] = [mix(212, 120, e), mix(242, 120, e), mix(224, 120, e)]; // a corner: how far along, and up, and down
-      const out = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+      const out = (x, y) => `${(x + (slump * (y - B)) / (TOP - B)).toFixed(1)} ${y.toFixed(1)}`;
       const [l, r, lo, hi] = [mix(203, L + 118, e), mix(284, R - 118, e), mix(150, B + 118, e), mix(709, TOP - 118, e)];
       const [ix, iy, it] = [mix(41, 40, e), mix(75, 40, e), mix(64, 40, e)];
       const mid = (TOP + B) / 2;
       return (
         `M${out(L + cx, B)}Q${out(L + cx * 0.51, B)} ${out(L + cx * 0.26, B + cy * 0.256)}Q${out(L, B + cy * 0.517)} ${out(L, B + cy)}` +
-        `Q${out(L - sag, mid)} ${out(L, TOP - ct)}Q${out(L, TOP - ct * 0.51)} ${out(L + cx * 0.255, TOP - ct * 0.254)}Q${out(L + cx * 0.51, TOP)} ${out(L + cx, TOP)}` +
+        `Q${out(L - sag * 0.35, mid)} ${out(L, TOP - ct)}Q${out(L, TOP - ct * 0.51)} ${out(L + cx * 0.255, TOP - ct * 0.254)}Q${out(L + cx * 0.51, TOP)} ${out(L + cx, TOP)}` +
         `L${out(R - cx, TOP)}Q${out(R - cx * 0.51, TOP)} ${out(R - cx * 0.255, TOP - ct * 0.254)}Q${out(R, TOP - ct * 0.51)} ${out(R, TOP - ct)}` +
         `Q${out(R + sag, mid)} ${out(R, B + cy)}Q${out(R, B + cy * 0.517)} ${out(R - cx * 0.255, B + cy * 0.256)}Q${out(R - cx * 0.51, B)} ${out(R - cx, B)}Z` +
         `M${out(r - ix, lo)}Q${out(r, lo)} ${out(r, lo + iy)}Q${out(r + sag * 0.8, mid)} ${out(r, hi - it)}Q${out(r, hi)} ${out(r - ix, hi)}` +
-        `L${out(l + ix, hi)}Q${out(l, hi)} ${out(l, hi - it)}Q${out(l - sag * 0.8, mid)} ${out(l, lo + iy)}Q${out(l, lo + iy * 0.47)} ${out(l + ix * 0.22, lo + iy * 0.24)}Q${out(l + ix * 0.46, lo)} ${out(l + ix, lo)}Z`
+        `L${out(l + ix, hi)}Q${out(l, hi)} ${out(l, hi - it)}Q${out(l - sag * 0.3, mid)} ${out(l, lo + iy)}Q${out(l, lo + iy * 0.47)} ${out(l + ix * 0.22, lo + iy * 0.24)}Q${out(l + ix * 0.46, lo)} ${out(l + ix, lo)}Z`
       );
     };
-    // it wobbles into place, and out of it
-    const jelly = (t, long) => (t <= 0 ? 0 : 1 - Math.exp(-t / long) * (Math.cos(t / (long * 0.52)) + 0.52 * Math.sin(t / (long * 0.52))));
-    const [GO, TICK, SHUT, END] = [130, 640, 2250, 3050];
-    const wide = (t) => {
-      if (t < GO) return -0.13 * Math.sin(((Math.max(0, t) / GO) * Math.PI) / 2);
-      if (t < SHUT) return mix(-0.13, 1, jelly(t - GO, 118));
-      return 1 - jelly(t - SHUT, 104) * between(t, SHUT, SHUT + 40);
-    };
+    const [GO, TICK, SHUT, END] = [120, 980, 2700, 3900];
+    // All of it's worked out beforehand, a few ms at a time: jelly on a spring, and then a row of
+    // loose letters. Each one stands where it is till the one before it runs into it (there's a
+    // little air between them, so it goes down the row), is pushed along, leans away from the
+    // push, and rocks back upright. When the jelly shrinks they're drawn in after it
+    const DT = 0.004;
+    const N = Math.ceil(END / 1000 / DT);
+    const AIR = 9; // the least there is between two of them, less than they started with
+    const film = [];
+    let [k, kv, slump, sv] = [0, 0, 0, 0];
+    const row = after.map(() => ({ x: 0, v: 0, lean: 0, lv: 0 }));
+    for (let i = 0; i <= N; i++) {
+      const t = i * DT * 1000;
+      film.push({ k, sag: clamp01(Math.abs(kv) / 9) * Math.sign(kv) * 58, slump, row: row.map(({ x, lean }) => [x, lean]) });
+      const to = t < GO ? -0.14 : t < SHUT ? 1 : 0;
+      const ka = 270 * (to - k) - 9.6 * kv;
+      kv += ka * DT;
+      k += kv * DT;
+      sv += (-420 * slump - 9 * sv - 26 * ka) * DT;
+      slump += sv * DT;
+      row.forEach((l, n) => {
+        const edge = n ? row[n - 1].x : GROW * k;
+        const speed = n ? row[n - 1].v : GROW * kv;
+        const next = row[n + 1];
+        l.v += (760 * (edge - l.x) + (next ? 330 * (next.x - l.x) : 0) - 30 * l.v) * DT;
+        l.x += l.v * DT;
+        if (l.x < edge - AIR) {
+          l.x = edge - AIR;
+          l.v = Math.max(l.v, speed);
+        }
+        l.lv += (560 * (Math.max(-5, Math.min(7, l.v * 0.0042)) - l.lean) - 17 * l.lv) * DT;
+        l.lean += l.lv * DT;
+      });
+    }
+    const at = (t) => film[Math.min(N, Math.round(t / 1000 / DT))];
+    // (let go of for good over the last of it, so nothing jumps when it's the real letters again)
+    const ends = (t) => 1 - between(t, END - 260, END);
+
+    const a = actor(o);
     let marks = [];
     const wait = setTimeout(() => {
       marks = pen(w, ['M6 31C12 38 17 47 20 55C27 33 38 13 53 -3'], {
@@ -183,23 +215,19 @@ const PLAYS = {
         stay: SHUT - TICK - 400 - 60 - 330,
       });
     }, TICK);
-    // what's to the right of it is shoved along, tips with the shove, and swings back upright
-    const shoved = after.map((l, k) => {
-      const { base: foot } = inkOf(l);
-      l.style.transformOrigin = `${k ? 40 : 30}% ${foot.toFixed(1)}px`;
+    const shoved = after.map((l, n) => {
+      l.style.transformOrigin = `38% ${inkOf(l).base.toFixed(1)}px`;
       return track(l, END, (t) => {
-        const s = t - k * 26;
-        const push = wide(s);
-        const lean = Math.max(-9, Math.min(11, 20 * (wide(s) - wide(s - 80)))) * (k ? 0.8 : 1);
-        return `translateX(${((GROW * push * size) / 1000).toFixed(2)}px) rotate(${lean.toFixed(2)}deg)`;
+        const [x, lean] = at(t).row[n];
+        return `translateX(${((x * ends(t) * size) / 1000).toFixed(2)}px) rotate(${(lean * ends(t)).toFixed(2)}deg)`;
       });
     });
     return [
       run(
         END,
         (t) => {
-          const k = wide(t);
-          a.paths[0].setAttribute('d', shape(k, 150 * (k - wide(t - 45))));
+          const f = at(t);
+          a.paths[0].setAttribute('d', shape(f.k * ends(t), f.sag * ends(t), Math.max(-34, Math.min(34, f.slump)) * ends(t)));
         },
         () => {
           clearTimeout(wait);
