@@ -1,66 +1,79 @@
 /* ── The duck (src/press/Duck.jsx): it comes with it, last of all ─────────── */
-.duck { position: fixed; left: 0; bottom: 0; z-index: 9050; pointer-events: none; transition: opacity 0.3s; }
+.duck { position: fixed; left: 0; bottom: 0; z-index: 9050; --dk: 56px; pointer-events: none; transition: opacity 0.3s; }
 .duck.is-away { opacity: 0; visibility: hidden; }
-.dk { position: absolute; left: 0; bottom: 8px; width: 58px; height: 51px; padding: 0; background: none; border: 0; pointer-events: auto; cursor: pointer; }
+.dk { position: absolute; left: 0; bottom: 8px; width: var(--dk); height: calc(var(--dk) * 1.2); padding: 0; background: none; border: 0; pointer-events: auto; cursor: pointer; }
 .dk:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; border-radius: 4px; }
-.dk svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.18s ease-in-out; }
-.dk svg * { transform-box: view-box; stroke-linecap: round; stroke-linejoin: round; }
-.dk-body, .dk-wing { fill: oklch(97.5% 0.012 85); stroke: var(--ink); stroke-width: 2; }
-.dk-wing { fill: oklch(92% 0.02 82); transform-origin: 20px 34px; }
-.dk-tuft { fill: none; stroke: var(--ink); stroke-width: 1.8; }
-.dk-eye { transform-origin: 46.3px 15.3px; }
-.dk-eye circle { fill: var(--ink); }
-.dk-beak { fill: oklch(84% 0.17 88); stroke: var(--ink); stroke-width: 1.8; }
-.dk-beak--low { fill: oklch(74% 0.16 70); transform-origin: 52px 20px; }
-.dk-leg { fill: none; stroke: oklch(74% 0.16 70); stroke-width: 3; transform-origin: 25px 46px; }
-.dk-leg--b { transform-origin: 32.5px 46px; }
-.dk-all { transform-origin: 31px 46px; }
-/* a light edge, so it isn't lost on the dark spreads */
-.dk svg { filter: drop-shadow(0 0 0.8px oklch(96% 0.014 85 / 0.9)); }
-.dk.is-walking .dk-all { animation: dk-waddle 0.52s ease-in-out infinite; }
-.dk.is-walking .dk-leg { animation: dk-step 0.52s ease-in-out infinite; }
-.dk.is-walking .dk-leg--b { animation-delay: -0.26s; }
-@keyframes dk-waddle { 0%, 100% { transform: rotate(-4.5deg); } 50% { transform: rotate(4.5deg) translateY(-1px); } }
-@keyframes dk-step { 0%, 100% { transform: rotate(16deg); } 50% { transform: rotate(-16deg) translateY(-1.5px); } }
-.dk:hover .dk-wing { animation: dk-flap 0.32s ease-in-out 2; }
-@keyframes dk-flap { 50% { transform: rotate(-26deg); } }
-.dk.is-asleep .dk-eye { transform: scaleY(0.12); }
-.dk.is-asleep .dk-all { transform: translateY(4px); transition: transform 0.5s; }
-.dk.is-asleep .dk-legs { transform: scaleY(0.4); transform-origin: 0 54px; }
-.dk-z { position: absolute; left: 62%; top: -8px; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; line-height: 1; color: var(--red); opacity: 0; }
+/* (the light edge is so it isn't lost on the dark spreads) */
+.dk svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.18s ease-in-out; filter: drop-shadow(0 0 0.7px oklch(96% 0.014 85 / 0.9)); }
+.dk svg * { transform-box: view-box; }
+.dk-line, .dk-leg { fill: none; stroke: var(--ink); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+.dk-body { fill: oklch(98.5% 0.008 85); }
+.dk-beak { fill: oklch(85% 0.165 88); }
+.dk-leg { stroke: oklch(74% 0.155 75); stroke-width: 3.2; }
+.dk-eye { fill: var(--ink); }
+/* where each part turns, in the drawing's own numbers */
+.dk-all { transform-origin: 40px 90px; }
+.dk-wing { transform-origin: 37px 72px; }
+.dk-eye { transform-origin: 56px 17.3px; }
+.dk-beak--low { transform-origin: 65px 25px; }
+.dk-leg { transform-origin: 33.5px 88px; }
+.dk-leg--b { transform-origin: 47px 88px; }
+.dk.is-walking .dk-all { animation: dk-waddle 0.56s ease-in-out infinite; }
+.dk.is-walking .dk-leg { animation: dk-step 0.56s ease-in-out infinite; }
+.dk.is-walking .dk-leg--b { animation-delay: -0.28s; }
+@keyframes dk-waddle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-1px); } }
+@keyframes dk-step { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-20deg) translateY(-2px); } }
+.dk:hover .dk-wing { animation: dk-flap 0.24s ease-in-out 2; }
+@keyframes dk-flap { 50% { transform: translateY(-5px) scaleY(-1.2); } }
+.dk-all, .dk-leg { transition: transform 0.5s; }
+.dk.is-asleep .dk-eye { transform: scaleY(0.16) scaleX(1.5); }
+.dk.is-asleep .dk-all { transform: translateY(11px); }
+.dk.is-asleep .dk-leg { transform: scaleY(0.25) translateY(40px); }
+.dk-z { position: absolute; left: 74%; top: -6px; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; line-height: 1; color: var(--red); opacity: 0; }
 .dk.is-asleep .dk-z { animation: dk-z 2.2s ease-in-out infinite; }
-@keyframes dk-z { 0% { opacity: 0; transform: translate(0, 6px) scale(0.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -16px) scale(1.15); } }
+@keyframes dk-z { 0% { opacity: 0; transform: translate(0, 10px) scale(0.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -14px) scale(1.15); } }
+
+/* a thought: a few round things, each a bit bigger than the last, and then what it thought */
+.dk-puffs i, .dk-say i, .dk-chat, .dk-say > span { background: var(--paper); border: 1.8px solid var(--ink); }
+.dk-puffs { position: absolute; bottom: calc(var(--dk) * 1.2 + 11px); }
+.dk-puffs i, .dk-say i { position: absolute; border-radius: 52% 48% 55% 45% / 49% 54% 46% 51%; animation: dk-pop 0.32s var(--ease-stamp) backwards; }
+.dk-puffs i:nth-child(1) { left: 0; bottom: 0; width: 6px; height: 6px; }
+.dk-puffs i:nth-child(2) { left: 5px; bottom: 10px; width: 10px; height: 9px; rotate: 20deg; animation-delay: 0.08s; }
+.dk-puffs i:nth-child(3) { left: 13px; bottom: 23px; width: 16px; height: 14px; rotate: -14deg; animation-delay: 0.16s; }
+@keyframes dk-pop { from { opacity: 0; transform: scale(0); } }
+.is-thinking .dk-puffs i { animation: dk-pop 0.32s var(--ease-stamp) backwards, dk-hum 1s ease-in-out 0.5s infinite; }
+.is-thinking .dk-puffs i:nth-child(2) { animation-delay: 0.08s, 0.66s; }
+.is-thinking .dk-puffs i:nth-child(3) { animation-delay: 0.16s, 0.82s; }
+@keyframes dk-hum { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-2px) scale(1.22); } }
 
 /* what it says out loud */
-.dk-say { position: absolute; left: 44px; bottom: 26px; padding: 0.2rem 0.7rem 0.3rem; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--ink); background: var(--paper); border: 1.8px solid var(--ink); border-radius: 18px 225px 22px 255px / 225px 18px 255px 22px; opacity: 0; transform: translateY(6px) scale(0.9); transform-origin: 0 100%; transition: opacity 0.25s, transform 0.35s var(--ease-stamp); }
+.dk-say { position: absolute; bottom: calc(var(--dk) * 0.98); opacity: 0; transform: translate(-6px, 6px) scale(0.9); transform-origin: 0 100%; transition: opacity 0.25s, transform 0.35s var(--ease-stamp); }
 .dk-say.is-on { opacity: 1; transform: none; }
+.dk-say i { animation: none; }
+.dk-say i:nth-child(1) { left: 2px; bottom: -1px; width: 6px; height: 6px; }
+.dk-say i:nth-child(2) { left: 9px; bottom: 5px; width: 9px; height: 8px; rotate: 16deg; }
+.dk-say > span { display: block; margin: 0 0 13px 18px; padding: 0.2rem 0.8rem 0.3rem; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--ink); border-radius: 18px 22px 20px 17px / 17px 20px 16px 21px; }
 
-/* the support desk */
-.dk-chat { position: absolute; left: 14px; bottom: 72px; display: grid; grid-template-rows: auto 1fr auto auto; width: min(20.5rem, calc(100vw - 28px)); height: min(23rem, calc(100dvh - 140px)); color: var(--ink); background: var(--paper); border: 1.8px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 oklch(20% 0.018 60 / 0.9); pointer-events: auto; animation: dk-in 0.3s var(--ease-set); }
-@keyframes dk-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
-.dk-chat { transform-origin: 2rem 100%; }
-.dk-chat header { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.5rem 0.5rem 0.9rem; border-bottom: 1.5px solid var(--ink); }
-.dk-chat header p { margin: 0; font-family: var(--font-read); font-size: 1.05rem; }
-.dk-chat header b { font-weight: 600; }
-.dk-chat header span { margin-left: 0.4em; font-style: italic; color: var(--ink-soft); }
-.dk-chat header button { width: 2.1rem; height: 2.1rem; font-size: 1.5rem; line-height: 1; color: inherit; background: none; border: 0; cursor: pointer; }
-.dk-chat ul { display: flex; flex-direction: column; gap: 0.45rem; margin: 0; padding: 0.8rem 0.9rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
-.dk-chat ul > :first-child { margin-top: auto; }
-.dk-chat li { align-self: flex-start; max-width: 85%; padding: 0.35rem 0.7rem 0.4rem; font-family: var(--font-read); font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; background: var(--paper-deep); border-radius: 12px 12px 12px 3px; animation: dk-in 0.22s var(--ease-set); }
-.dk-chat li.is-me { align-self: flex-end; color: var(--paper); background: var(--ink); border-radius: 12px 12px 3px 12px; }
-.dk-chat .is-typing { display: flex; gap: 4px; padding: 0.75rem 0.8rem; }
-.dk-chat .is-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-soft); animation: dk-dot 0.9s ease-in-out infinite; }
-.dk-chat .is-typing i:nth-child(2) { animation-delay: 0.13s; }
-.dk-chat .is-typing i:nth-child(3) { animation-delay: 0.26s; }
-@keyframes dk-dot { 0%, 60%, 100% { transform: none; opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
-.dk-chat form { display: flex; border-top: 1.5px solid var(--ink); }
-.dk-chat input { flex: 1; min-width: 0; padding: 0.65rem 0.9rem; font-family: var(--font-read); font-size: 1rem; color: inherit; background: none; border: 0; outline: none; }
+/* its head, from the inside */
+.dk-chat { position: absolute; left: 12px; bottom: calc(var(--dk) * 1.2 + 52px); display: flex; flex-direction: column; width: min(19rem, calc(100vw - 24px)); max-height: min(22rem, calc(100dvh - var(--dk) * 1.2 - 130px)); color: var(--ink); border-radius: 26px 30px 24px 28px / 28px 24px 30px 25px; pointer-events: auto; animation: dk-in 0.34s var(--ease-stamp) 0.2s backwards; transform-origin: 3rem 100%; }
+@keyframes dk-in { from { opacity: 0; transform: translateY(8px) scale(0.86); } }
+.dk-chat header { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.6rem 0 1.05rem; }
+.dk-chat header span { display: block; }
+.dk-brain { display: block; width: 32px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.is-thinking .dk-brain { animation: dk-mull 0.5s ease-in-out infinite; }
+@keyframes dk-mull { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg) scale(1.06); } }
+.dk-chat header button { width: 2rem; height: 2rem; font-size: 1.35rem; line-height: 1; color: var(--ink-soft); background: none; border: 0; cursor: pointer; }
+.dk-chat header button:hover { color: var(--ink); }
+.dk-chat ul { display: flex; flex-direction: column; gap: 0.5rem; min-height: 2.6rem; margin: 0; padding: 0.35rem 1.1rem 0.7rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; }
+.dk-chat li { align-self: flex-start; max-width: 92%; font-family: var(--font-pen); font-size: 1.4rem; font-weight: 600; line-height: 1.12; text-wrap: pretty; overflow-wrap: anywhere; animation: dk-line-in 0.25s var(--ease-set); }
+.dk-chat li.is-me { align-self: flex-end; max-width: 82%; text-align: right; font-family: var(--font-read); font-size: 1.02rem; font-weight: 400; line-height: 1.3; color: var(--ink-soft); }
+@keyframes dk-line-in { from { opacity: 0; transform: translateY(5px); } }
+.dk-chat form { display: flex; align-items: center; margin: 0 1.1rem; border-top: 1px solid color-mix(in oklch, var(--ink) 18%, transparent); }
+.dk-chat input { flex: 1; min-width: 0; padding: 0.6rem 0 0.75rem; font-family: var(--font-read); font-size: 1rem; color: inherit; background: none; border: 0; outline: none; }
 .dk-chat input::placeholder { color: var(--ink-ghost); }
-.dk-chat form button { padding: 0 0.95rem; font-family: var(--font-data); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper); background: var(--red); border: 0; cursor: pointer; }
-.dk-chat form button:hover { background: var(--red-deep, oklch(46% 0.19 28)); }
-.dk-chat button:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
-.dk-chat input:focus-visible { box-shadow: inset 0 -2px 0 var(--red); }
-.dk-chat form button:focus-visible { outline-color: var(--paper); }
-.dk-note { margin: 0; padding: 0.35rem 0.9rem 0.45rem; font-family: var(--font-read); font-size: 0.85rem; color: var(--ink-soft); border-top: 1px solid color-mix(in oklch, var(--ink) 16%, transparent); }
-@media (max-width: 720px) { .dk { width: 48px; height: 42px; } .dk-chat { left: 12px; bottom: 62px; } }
-@media (prefers-reduced-motion: reduce) { .dk *, .dk-chat, .dk-chat * { animation: none !important; transition: none !important; } }
+.dk-chat form button { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; margin-right: -0.5rem; padding: 0; color: var(--ink-soft); background: none; border: 0; cursor: pointer; transition: color 0.2s, transform 0.2s var(--ease-stamp); }
+.dk-chat form button svg { width: 21px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dk-chat form button:hover { color: var(--red); transform: translateX(-2px); }
+.dk-chat button:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; border-radius: 6px; }
+@media (max-width: 720px) { .duck { --dk: 46px; } }
+@media (prefers-reduced-motion: reduce) { .dk *, .dk-puffs i, .dk-chat, .dk-chat * { animation: none !important; transition: none !important; } }
