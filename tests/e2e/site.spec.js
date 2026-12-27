@@ -982,24 +982,40 @@ test('contact: the email is spelled out, and only put together when it’s wante
   await expect(mail).toHaveAttribute('href', /^mailto:.+@.+\..+/);
 });
 
-test('the duck: it has its say, never sends any of it anywhere, and can be sent away', async ({ page }) => {
+test('the duck: it asks your name and remembers it, sends nothing anywhere, and can be sent away', async ({ page }) => {
   const errors = await open(page);
   const duck = page.locator('.dk');
   await expect(duck).toBeInViewport({ ratio: 1, timeout: 12000 }); // it walks in
   const asked = [];
   page.on('request', (r) => asked.push(r.url()));
   await duck.click({ force: true });
-  const chat = page.getByRole('dialog', { name: 'Chat with the duck' });
-  await expect(chat.locator('li:not(.is-typing)')).toHaveCount(1); // it says hello
-  for (const [i, text] of ['can you fix my bug', '<b>hi</b>'].entries()) {
+  const chat = page.getByRole('dialog', { name: 'The duck’s brain' });
+  const its = chat.locator('li:not(.is-me)');
+  await expect(its).toHaveCount(1); // who are you?
+  for (const [i, text] of ['i’m Sam', 'can you fix my bug?', '<b>hi</b>'].entries()) {
     await chat.getByRole('textbox').fill(text);
-    await page.keyboard.press('Enter');
+    if (i % 2) await chat.getByRole('button', { name: 'Send' }).click();
+    else await page.keyboard.press('Enter');
     await expect(chat.locator('li.is-me').last()).toHaveText(text);
-    await expect(chat.locator('li:not(.is-typing)')).toHaveCount(3 + i * 2, { timeout: 4000 });
+    await expect(its).toHaveCount(2 + i, { timeout: 5000 });
+    if (!i) await expect(its.last()).toContainText('Sam');
   }
   expect(asked).toEqual([]);
   await page.keyboard.press('Escape');
   await expect(chat).toHaveCount(0);
+
+  // three days later
+  await page.evaluate(() => {
+    localStorage.setItem('press-duck', JSON.stringify({ ...JSON.parse(localStorage.getItem('press-duck')), last: Date.now() - 3.2 * 864e5 }));
+    sessionStorage.removeItem('press-duck');
+  });
+  await page.reload();
+  await expect(duck).toBeInViewport({ ratio: 1, timeout: 12000 });
+  await duck.click({ force: true });
+  await expect(its.first()).toContainText('Sam');
+  await expect(its.first()).toContainText('3 days');
+  await page.keyboard.press('Escape');
+
   await page.locator('.rh-settings-btn').click();
   await expect(page.locator('.rh-finds li.is-found')).toContainText(['Talk to the duck']);
   await page.locator('.rh-panel').getByText('The duck', { exact: true }).click();
