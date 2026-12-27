@@ -23,6 +23,7 @@ export const FINDS = [
   { key: 'boulder', label: 'Get the van to toss the boulder', here: () => !prefs.reduced },
   { key: 'sheet', label: 'Leave a stamp on the sheet' },
   { key: 'car', label: 'Find the car' },
+  { key: 'duck', label: 'Talk to the duck' },
   { key: 'solved', label: 'See the cube solved' },
 ];
 

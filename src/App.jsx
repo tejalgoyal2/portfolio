@@ -5,25 +5,19 @@ import { startArrivals } from './life/arrive';
 import { startBanners } from './life/banners';
 import { afterPrint } from './life/idle';
 import { startFonts } from './life/fonts';
+import { useRest, whole } from './life/whole';
+import { watchPace } from './life/pace';
 import Loader from './press/Loader';
 import PaperBackdrop from './press/PaperBackdrop';
 import PressCursor from './press/PressCursor';
 import PressImpacts from './press/PressImpacts';
 import PressTicker from './press/PressTicker';
-import Seam from './press/Seam';
-import Ridge from './press/Ridge';
 import Life from './life/Life';
 import CubeStage from './gl/CubeStage';
 import Safe from './press/Safe';
 import Contents from './press/Contents';
+import DuckSoon from './press/DuckSoon';
 import Hero from './sections/Hero';
-import About from './sections/About';
-import Skills from './sections/Skills';
-import Certificates from './sections/Certificates';
-import Projects from './sections/Projects';
-import Experience from './sections/Experience';
-import Blog from './sections/Blog';
-import Contact from './sections/Contact';
 
 /**
  * App root. usePressScroll wires the single Lenis↔GSAP loop that every section
@@ -40,29 +34,21 @@ import Contact from './sections/Contact';
  *
  * Each of them is on its own (Safe): if one breaks, it's left out and the page goes on.
  * Every section's file starts with a note for whoever works on it next.
+ *
+ * The front page is here; everything after it is in src/rest.jsx, and joins it a section at a
+ * time while the opening's on (src/life/whole.js).
  */
 // (the running head before the cube, so the first Tab is the page's contents)
-const EXTRAS = [PressCursor, PressImpacts, Life, Contents, CubeStage];
-const PAGE = [
-  <Hero />,
-  <PressTicker />,
-  <About />,
-  <Skills />,
-  <Certificates />,
-  <Projects />,
-  <Ridge />,
-  <Experience />,
-  <Blog />,
-  <Seam variant="ink-red" />,
-  <Contact />,
-];
+const EXTRAS = [PressCursor, PressImpacts, Life, Contents, CubeStage, DuckSoon];
 
-export default function App() {
+export default function App({ rest = null }) {
   usePressScroll();
+  const sections = useRest(rest);
   // the first frame is set in the fonts' stand-ins; the faces come after it
   useEffect(startFonts, []);
   // after every section has mounted and the loader has lifted: paragraphs
   // marked data-ink ink in by line, and blocks arrive and leave as you scroll
+  useEffect(() => afterPrint(watchPace), []);
   useEffect(
     () =>
       afterPrint(() => {
@@ -74,7 +60,7 @@ export default function App() {
           stopArrivals();
           stopBanners();
         };
-      }),
+      }, whole),
     []
   );
 
@@ -91,8 +77,14 @@ export default function App() {
       ))}
 
       <main id="top">
-        {PAGE.map((part, i) => (
-          <Safe key={i}>{part}</Safe>
+        <Safe>
+          <Hero />
+        </Safe>
+        <Safe>
+          <PressTicker />
+        </Safe>
+        {sections.map((part) => (
+          <Safe key={part.key}>{part}</Safe>
         ))}
       </main>
     </>

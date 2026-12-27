@@ -3,7 +3,7 @@ import { local, parsed } from './store';
 /**
  * Page settings the visitor can play with (the panel in the running head):
  * how many icons float on the paper, whether a click ripples, whether the cube
- * keeps you company, whether the cube makes a sound. The cursor lives in ./nib.js. Remembered on this device —
+ * keeps you company, whether the cube makes a sound, whether the duck's about. The cursor lives in ./nib.js. Remembered on this device —
  * per-viewer conveniences, so plain localStorage, and the page works the same
  * without it.
  */
@@ -14,7 +14,7 @@ export const DRIFT_LEVELS = [
   { v: 3, label: 'Plenty' },
   { v: 6, label: 'A flood' },
 ];
-const DEFAULTS = { drift: 1, ripples: true, cube: true, sound: true };
+const DEFAULTS = { drift: 1, ripples: true, cube: true, sound: true, duck: true };
 
 export const settings = { ...DEFAULTS, ...parsed(local, KEY, {}) };
 

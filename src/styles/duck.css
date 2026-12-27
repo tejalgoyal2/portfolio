@@ -1,0 +1,66 @@
+/* ── The duck (src/press/Duck.jsx): it comes with it, last of all ─────────── */
+.duck { position: fixed; left: 0; bottom: 0; z-index: 9050; pointer-events: none; transition: opacity 0.3s; }
+.duck.is-away { opacity: 0; visibility: hidden; }
+.dk { position: absolute; left: 0; bottom: 8px; width: 58px; height: 51px; padding: 0; background: none; border: 0; pointer-events: auto; cursor: pointer; }
+.dk:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; border-radius: 4px; }
+.dk svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform 0.18s ease-in-out; }
+.dk svg * { transform-box: view-box; stroke-linecap: round; stroke-linejoin: round; }
+.dk-body, .dk-wing { fill: oklch(97.5% 0.012 85); stroke: var(--ink); stroke-width: 2; }
+.dk-wing { fill: oklch(92% 0.02 82); transform-origin: 20px 34px; }
+.dk-tuft { fill: none; stroke: var(--ink); stroke-width: 1.8; }
+.dk-eye { transform-origin: 46.3px 15.3px; }
+.dk-eye circle { fill: var(--ink); }
+.dk-beak { fill: oklch(84% 0.17 88); stroke: var(--ink); stroke-width: 1.8; }
+.dk-beak--low { fill: oklch(74% 0.16 70); transform-origin: 52px 20px; }
+.dk-leg { fill: none; stroke: oklch(74% 0.16 70); stroke-width: 3; transform-origin: 25px 46px; }
+.dk-leg--b { transform-origin: 32.5px 46px; }
+.dk-all { transform-origin: 31px 46px; }
+/* a light edge, so it isn't lost on the dark spreads */
+.dk svg { filter: drop-shadow(0 0 0.8px oklch(96% 0.014 85 / 0.9)); }
+.dk.is-walking .dk-all { animation: dk-waddle 0.52s ease-in-out infinite; }
+.dk.is-walking .dk-leg { animation: dk-step 0.52s ease-in-out infinite; }
+.dk.is-walking .dk-leg--b { animation-delay: -0.26s; }
+@keyframes dk-waddle { 0%, 100% { transform: rotate(-4.5deg); } 50% { transform: rotate(4.5deg) translateY(-1px); } }
+@keyframes dk-step { 0%, 100% { transform: rotate(16deg); } 50% { transform: rotate(-16deg) translateY(-1.5px); } }
+.dk:hover .dk-wing { animation: dk-flap 0.32s ease-in-out 2; }
+@keyframes dk-flap { 50% { transform: rotate(-26deg); } }
+.dk.is-asleep .dk-eye { transform: scaleY(0.12); }
+.dk.is-asleep .dk-all { transform: translateY(4px); transition: transform 0.5s; }
+.dk.is-asleep .dk-legs { transform: scaleY(0.4); transform-origin: 0 54px; }
+.dk-z { position: absolute; left: 62%; top: -8px; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; line-height: 1; color: var(--red); opacity: 0; }
+.dk.is-asleep .dk-z { animation: dk-z 2.2s ease-in-out infinite; }
+@keyframes dk-z { 0% { opacity: 0; transform: translate(0, 6px) scale(0.6); } 35% { opacity: 1; } 100% { opacity: 0; transform: translate(12px, -16px) scale(1.15); } }
+
+/* what it says out loud */
+.dk-say { position: absolute; left: 44px; bottom: 26px; padding: 0.2rem 0.7rem 0.3rem; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; line-height: 1.1; white-space: nowrap; color: var(--ink); background: var(--paper); border: 1.8px solid var(--ink); border-radius: 18px 225px 22px 255px / 225px 18px 255px 22px; opacity: 0; transform: translateY(6px) scale(0.9); transform-origin: 0 100%; transition: opacity 0.25s, transform 0.35s var(--ease-stamp); }
+.dk-say.is-on { opacity: 1; transform: none; }
+
+/* the support desk */
+.dk-chat { position: absolute; left: 14px; bottom: 72px; display: grid; grid-template-rows: auto 1fr auto auto; width: min(20.5rem, calc(100vw - 28px)); height: min(23rem, calc(100dvh - 140px)); color: var(--ink); background: var(--paper); border: 1.8px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 oklch(20% 0.018 60 / 0.9); pointer-events: auto; animation: dk-in 0.3s var(--ease-set); }
+@keyframes dk-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
+.dk-chat { transform-origin: 2rem 100%; }
+.dk-chat header { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0.5rem 0.5rem 0.9rem; border-bottom: 1.5px solid var(--ink); }
+.dk-chat header p { margin: 0; font-family: var(--font-read); font-size: 1.05rem; }
+.dk-chat header b { font-weight: 600; }
+.dk-chat header span { margin-left: 0.4em; font-style: italic; color: var(--ink-soft); }
+.dk-chat header button { width: 2.1rem; height: 2.1rem; font-size: 1.5rem; line-height: 1; color: inherit; background: none; border: 0; cursor: pointer; }
+.dk-chat ul { display: flex; flex-direction: column; gap: 0.45rem; margin: 0; padding: 0.8rem 0.9rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+.dk-chat ul > :first-child { margin-top: auto; }
+.dk-chat li { align-self: flex-start; max-width: 85%; padding: 0.35rem 0.7rem 0.4rem; font-family: var(--font-read); font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; background: var(--paper-deep); border-radius: 12px 12px 12px 3px; animation: dk-in 0.22s var(--ease-set); }
+.dk-chat li.is-me { align-self: flex-end; color: var(--paper); background: var(--ink); border-radius: 12px 12px 3px 12px; }
+.dk-chat .is-typing { display: flex; gap: 4px; padding: 0.75rem 0.8rem; }
+.dk-chat .is-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-soft); animation: dk-dot 0.9s ease-in-out infinite; }
+.dk-chat .is-typing i:nth-child(2) { animation-delay: 0.13s; }
+.dk-chat .is-typing i:nth-child(3) { animation-delay: 0.26s; }
+@keyframes dk-dot { 0%, 60%, 100% { transform: none; opacity: 0.5; } 30% { transform: translateY(-4px); opacity: 1; } }
+.dk-chat form { display: flex; border-top: 1.5px solid var(--ink); }
+.dk-chat input { flex: 1; min-width: 0; padding: 0.65rem 0.9rem; font-family: var(--font-read); font-size: 1rem; color: inherit; background: none; border: 0; outline: none; }
+.dk-chat input::placeholder { color: var(--ink-ghost); }
+.dk-chat form button { padding: 0 0.95rem; font-family: var(--font-data); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper); background: var(--red); border: 0; cursor: pointer; }
+.dk-chat form button:hover { background: var(--red-deep, oklch(46% 0.19 28)); }
+.dk-chat button:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
+.dk-chat input:focus-visible { box-shadow: inset 0 -2px 0 var(--red); }
+.dk-chat form button:focus-visible { outline-color: var(--paper); }
+.dk-note { margin: 0; padding: 0.35rem 0.9rem 0.45rem; font-family: var(--font-read); font-size: 0.85rem; color: var(--ink-soft); border-top: 1px solid color-mix(in oklch, var(--ink) 16%, transparent); }
+@media (max-width: 720px) { .dk { width: 48px; height: 42px; } .dk-chat { left: 12px; bottom: 62px; } }
+@media (prefers-reduced-motion: reduce) { .dk *, .dk-chat, .dk-chat * { animation: none !important; transition: none !important; } }
