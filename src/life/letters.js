@@ -19,7 +19,10 @@ export function inkOf(el) {
   return { size, base, top: base - m.actualBoundingBoxAscent, bottom: base + m.actualBoundingBoxDescent, across: m.actualBoundingBoxRight + m.actualBoundingBoxLeft, wide: el.offsetWidth };
 }
 
-/** `fn(ms so far)` every frame for `ms`, then `end()`. Like an animation: it's `finished`, or it's cancelled. */
+/**
+ * `fn(ms so far)` every frame for `ms`, or until it returns true, then `end()`. Like an
+ * animation: it's `finished`, or it's cancelled.
+ */
 export function run(ms, fn, end) {
   let at = 0;
   let settle;
@@ -31,7 +34,7 @@ export function run(ms, fn, end) {
   };
   const tick = (_, dt) => {
     at = Math.min(ms, at + Math.min(50, dt));
-    fn(at);
+    if (fn(at) === true) at = ms;
     if (at === ms) over(settle.yes);
   };
   fn(0);

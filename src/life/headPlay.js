@@ -2,24 +2,28 @@ import { prefs } from './prefs';
 import { actor, between, clamp01, inkOf, mix, run, thud, track } from './letters';
 
 /**
- * One small thing each headline does when it's pointed at (or tapped): a letter or a
- * word in it acts out what it says, once, and everything's back where it was. Nothing
- * happens by itself, nothing follows the cursor, and no two are the same.
+ * One small thing each headline does while it's pointed at (or when it's tapped): a letter or
+ * a word in it acts out what it says, again and again for as long as somebody's there, and
+ * then everything's back where it was. Click and it throws off a few bits of its own, too.
+ * Nothing happens by itself, nothing needs to know where the cursor is (only that it's on the
+ * headline), and no two are the same.
  *
  *   headPlay(root, 'roll')   → the undo
  *
  *   roll     how: the o climbs onto the w and rolls off the far side, and there it is: hwo.
  *            A moment, and it jumps back where it belongs
  *   hammer   what I build with: the I swings over and knocks BUILD in
- *   check    homework: the first O drops into a checkbox, and gets ticked in red pen
- *   sling    why: the Y's a slingshot. It fires a pebble at nothing in particular
- *   tally    counted: a tally, stroke by stroke
+ *   check    homework: the second O is jelly. It spreads into a box, shoving R and K along, and
+ *            gets ticked in red pen
+ *   sling    why: the Y shrugs, and there's a slingshot. It fires pebbles at nothing in particular
+ *   tally    counted: a tally, stroke by stroke, and on it goes
  *   duck     behind: something goes by behind the line, and the letters dip under it in turn
  *   quote    let's talk: somebody opens a quotation, and closes it
  *
- * To add one: a function of the headline's words that starts some animations and returns
- * them (anything with a `finished` and a `cancel`). Transforms and opacity only, or a
- * letter drawn as a shape (letters.js), which is still only one letter.
+ * To add one: a function of the headline and `at` ({ turn: how many times it's been round,
+ * over(): is somebody still there, clicks(): how many since you last asked }) that starts some
+ * animations and returns them (anything with a `finished` and a `cancel`). Transforms and
+ * opacity only, or a letter drawn as a shape (letters.js), which is still only one letter.
  */
 const EASE = { set: 'cubic-bezier(0.16, 1, 0.3, 1)', drop: 'cubic-bezier(0.34, 1.56, 0.64, 1)', in: 'cubic-bezier(0.5, 0, 0.9, 0.4)', both: 'cubic-bezier(0.6, 0, 0.35, 1)' };
 
@@ -27,7 +31,7 @@ const word = (root, text) => [...root.querySelectorAll('.kh-word')].find((w) => 
 const letters = (w) => [...w.querySelectorAll('.kh-char')];
 
 /** Something written on the headline in pen: it draws itself, stays a moment, and fades. */
-function pen(on, d, { box, style, each = 160, gap = 60, stay = 1500 }) {
+function pen(on, d, { box, style, each = 160, gap = 60, stay = 1500, kept = false }) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'kh-pen');
   svg.setAttribute('viewBox', box);
@@ -35,9 +39,10 @@ function pen(on, d, { box, style, each = 160, gap = 60, stay = 1500 }) {
   svg.innerHTML = d.map((p) => `<path pathLength="1" d="${p}"/>`).join('');
   on.append(svg);
   const drawn = d.length * (each + gap);
-  [...svg.children].forEach((p, i) =>
+  const strokes = [...svg.children].map((p, i) =>
     p.animate([{ strokeDashoffset: 1, opacity: 0 }, { strokeDashoffset: 0.98, opacity: 1, offset: 0.02 }, { strokeDashoffset: 0, opacity: 1 }], { duration: each, delay: i * (each + gap), easing: 'ease-out', fill: 'both' })
   );
+  if (kept) return strokes; // (whoever drew it sees to it)
   const fade = svg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: drawn + stay, fill: 'both' });
   fade.onfinish = () => svg.remove();
   return [fade];
@@ -135,57 +140,66 @@ const PLAYS = {
   },
   check(root) {
     const w = word(root, 'homework');
-    const [, o, ...after] = letters(w);
-    const { base } = inkOf(o);
+    const all = letters(w);
+    const [o, ...after] = [all[5], all[6], all[7]];
+    const { base, size } = inkOf(o);
     const a = actor(o);
-    // the O itself (Anton's) at 0, and at 1 a box: as wide as ever, thinner walls, squarer
-    // corners. `top` is how tall it stands
-    const [L, R, B] = [31, 455, -8];
-    const box = (top, e) => {
-      const [cx, cy, ct] = [mix(212, 58, e), mix(242, 58, e), mix(224, 58, e)]; // a corner: how far along, and up, and down
+    // the O itself (Anton's) at 0, and at 1 as wide as it's tall, near enough, with square
+    // shoulders. It never gets any taller. `sag`: how far its sides belly out
+    const [L, B, TOP] = [31, -8, 867];
+    const GROW = 330;
+    const shape = (k, sag) => {
+      const e = clamp01(k);
+      const R = 455 + GROW * k;
+      const [cx, cy, ct] = [mix(212, 120, e), mix(242, 120, e), mix(224, 120, e)]; // a corner: how far along, and up, and down
       const out = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-      const [l, r, lo, hi] = [mix(203, L + 74, e), mix(284, R - 74, e), mix(150, B + 74, e), top - mix(158, 74, e)];
-      const [ix, iy, it] = [mix(41, 18, e), mix(75, 18, e), mix(64, 18, e)];
+      const [l, r, lo, hi] = [mix(203, L + 118, e), mix(284, R - 118, e), mix(150, B + 118, e), mix(709, TOP - 118, e)];
+      const [ix, iy, it] = [mix(41, 40, e), mix(75, 40, e), mix(64, 40, e)];
+      const mid = (TOP + B) / 2;
       return (
         `M${out(L + cx, B)}Q${out(L + cx * 0.51, B)} ${out(L + cx * 0.26, B + cy * 0.256)}Q${out(L, B + cy * 0.517)} ${out(L, B + cy)}` +
-        `L${out(L, top - ct)}Q${out(L, top - ct * 0.51)} ${out(L + cx * 0.255, top - ct * 0.254)}Q${out(L + cx * 0.51, top)} ${out(L + cx, top)}` +
-        `L${out(R - cx, top)}Q${out(R - cx * 0.51, top)} ${out(R - cx * 0.255, top - ct * 0.254)}Q${out(R, top - ct * 0.51)} ${out(R, top - ct)}` +
-        `L${out(R, B + cy)}Q${out(R, B + cy * 0.517)} ${out(R - cx * 0.255, B + cy * 0.256)}Q${out(R - cx * 0.51, B)} ${out(R - cx, B)}Z` +
-        `M${out(r - ix, lo)}Q${out(r, lo)} ${out(r, lo + iy)}L${out(r, hi - it)}Q${out(r, hi)} ${out(r - ix, hi)}` +
-        `L${out(l + ix, hi)}Q${out(l, hi)} ${out(l, hi - it)}L${out(l, lo + iy)}Q${out(l, lo + iy * 0.47)} ${out(l + ix * 0.22, lo + iy * 0.24)}Q${out(l + ix * 0.46, lo)} ${out(l + ix, lo)}Z`
+        `Q${out(L - sag, mid)} ${out(L, TOP - ct)}Q${out(L, TOP - ct * 0.51)} ${out(L + cx * 0.255, TOP - ct * 0.254)}Q${out(L + cx * 0.51, TOP)} ${out(L + cx, TOP)}` +
+        `L${out(R - cx, TOP)}Q${out(R - cx * 0.51, TOP)} ${out(R - cx * 0.255, TOP - ct * 0.254)}Q${out(R, TOP - ct * 0.51)} ${out(R, TOP - ct)}` +
+        `Q${out(R + sag, mid)} ${out(R, B + cy)}Q${out(R, B + cy * 0.517)} ${out(R - cx * 0.255, B + cy * 0.256)}Q${out(R - cx * 0.51, B)} ${out(R - cx, B)}Z` +
+        `M${out(r - ix, lo)}Q${out(r, lo)} ${out(r, lo + iy)}Q${out(r + sag * 0.8, mid)} ${out(r, hi - it)}Q${out(r, hi)} ${out(r - ix, hi)}` +
+        `L${out(l + ix, hi)}Q${out(l, hi)} ${out(l, hi - it)}Q${out(l - sag * 0.8, mid)} ${out(l, lo + iy)}Q${out(l, lo + iy * 0.47)} ${out(l + ix * 0.22, lo + iy * 0.24)}Q${out(l + ix * 0.46, lo)} ${out(l + ix, lo)}Z`
       );
     };
-    const spring = (t, k) => (t <= 0 ? 0 : 1 - Math.exp(-t / k) * (Math.cos(t / (k * 0.72)) + 0.72 * Math.sin(t / (k * 0.72))));
-    const [TALL, SQUARE] = [867, 416];
-    const [DROP, TICK, SHUT, END] = [150, 560, 2680, 3400];
+    // it wobbles into place, and out of it
+    const jelly = (t, long) => (t <= 0 ? 0 : 1 - Math.exp(-t / long) * (Math.cos(t / (long * 0.52)) + 0.52 * Math.sin(t / (long * 0.52))));
+    const [GO, TICK, SHUT, END] = [130, 640, 2250, 3050];
+    const wide = (t) => {
+      if (t < GO) return -0.13 * Math.sin(((Math.max(0, t) / GO) * Math.PI) / 2);
+      if (t < SHUT) return mix(-0.13, 1, jelly(t - GO, 118));
+      return 1 - jelly(t - SHUT, 104) * between(t, SHUT, SHUT + 40);
+    };
     let marks = [];
     const wait = setTimeout(() => {
       marks = pen(w, ['M6 31C12 38 17 47 20 55C27 33 38 13 53 -3'], {
         box: '0 0 68 60',
         // its elbow in the bottom of the box, and out over the top of it
-        style: { left: `calc(${o.offsetLeft}px + 0.045em)`, top: `calc(${(o.offsetTop + base).toFixed(1)}px - 0.585em)`, width: '0.6em' },
-        each: 420,
-        stay: SHUT - TICK - 420 - 60 - 380,
+        style: { left: `calc(${o.offsetLeft}px + 0.11em)`, top: `calc(${(o.offsetTop + base).toFixed(1)}px - 0.83em)`, width: '0.86em' },
+        each: 400,
+        stay: SHUT - TICK - 400 - 60 - 330,
       });
     }, TICK);
-    // it lands, and the ones beside it feel that; and again, less, when it stands up
-    const bump = (delay, how) =>
-      after.map((l, k) =>
-        l.animate([{ transform: 'translateY(0)', easing: 'ease-out' }, { transform: `translateY(${-how * 0.8 ** k}em)`, offset: 0.36, easing: 'ease-in' }, { transform: 'translateY(0)', offset: 0.78 }, { transform: `translateY(${-how * 0.18 * 0.8 ** k}em)`, offset: 0.88 }, { transform: 'translateY(0)' }], {
-          duration: 380,
-          delay: delay + k * 38,
-        })
-      );
+    // what's to the right of it is shoved along, tips with the shove, and swings back upright
+    const shoved = after.map((l, k) => {
+      const { base: foot } = inkOf(l);
+      l.style.transformOrigin = `${k ? 40 : 30}% ${foot.toFixed(1)}px`;
+      return track(l, END, (t) => {
+        const s = t - k * 26;
+        const push = wide(s);
+        const lean = Math.max(-9, Math.min(11, 20 * (wide(s) - wide(s - 80)))) * (k ? 0.8 : 1);
+        return `translateX(${((GROW * push * size) / 1000).toFixed(2)}px) rotate(${lean.toFixed(2)}deg)`;
+      });
+    });
     return [
       run(
         END,
         (t) => {
-          // up on its toes, down with a bounce; later a crouch, and up again
-          const down = t < DROP ? -0.075 * Math.sin(((t / DROP) * Math.PI) / 2) : mix(-0.075, 1, spring(t - DROP, 86));
-          const s = t - SHUT;
-          const now = s < 0 ? down : s < 130 ? 1 + 0.1 * Math.sin(((s / 130) * Math.PI) / 2) : mix(1.1, 0, spring(s - 130, 92));
-          const e = s < 0 ? between(t, DROP, DROP + 210) : 1 - between(s, 110, 330);
-          a.paths[0].setAttribute('d', box(mix(TALL, SQUARE, now), e));
+          const k = wide(t);
+          a.paths[0].setAttribute('d', shape(k, 150 * (k - wide(t - 45))));
         },
         () => {
           clearTimeout(wait);
@@ -194,56 +208,63 @@ const PLAYS = {
           a.leave();
         }
       ),
-      ...bump(DROP + 120, 0.045),
-      ...bump(SHUT + 230, 0.022),
+      ...shoved,
     ];
   },
-  sling(root) {
+  sling(root, at) {
     const y = letters(word(root, 'why'))[2];
-    const a = actor(y, 3);
-    const [body, stone, band] = a.paths;
-    stone.setAttribute('class', 'kh-stone');
-    stone.setAttribute('d', 'M-74 -18C-69 -61 -23 -77 20 -69C61 -61 82 -26 74 15C67 56 28 74 -18 69C-59 64 -79 26 -74 -18Z');
+    const STONES = 6;
+    // back to front: the band, the stones, and the Y before all of it
+    const a = actor(y, STONES + 2);
+    const [band, ...rest] = a.paths;
+    const body = rest.pop();
     band.setAttribute('class', 'kh-band');
-    // the Y itself (Anton's), its arms able to open. `o`: how far, 0 to 1. `lean` in degrees, about its foot
-    const shape = (o, lean, give) => {
-      const [c, s] = [Math.cos((lean * Math.PI) / 180), Math.sin((lean * Math.PI) / 180)];
-      // (it takes a small step clear of the H first)
-      const at = (x, h) => [223 + 96 * o + (x - 223) * c - h * s, h * c + (x - 223) * s];
-      const p = (x, h) => at(x, h).map((v) => v.toFixed(1)).join(' ');
-      // (the hands are drawn after the pouch a little, being what holds it)
+    rest.forEach((p) => {
+      p.setAttribute('class', 'kh-stone');
+      p.setAttribute('d', 'M-74 -18C-69 -61 -23 -77 20 -69C61 -61 82 -26 74 15C67 56 28 74 -18 69C-59 64 -79 26 -74 -18Z');
+      p.style.opacity = 0;
+    });
+    const stones = rest.map((el) => ({ el, t: Infinity }));
+    // the Y itself (Anton's), and at 1 a shrug: elbows in, forearms out, palms up. That's what
+    // makes a slingshot of it. `pull`: how far the band's drawn, which its hands feel
+    const pose = (s, pull) => {
+      const step = 112 * s; // (it takes a small step clear of the H)
+      const lift = 14 * s;
+      const p = (x, h) => `${(x + step).toFixed(1)} ${(h + lift).toFixed(1)}`;
       const arm = (k) => {
-        const X = (x, much) => 223 + k * x + give[0] * much;
-        const H = (h, much) => h + give[1] * much;
+        const give = [-26 * pull, -20 * pull];
+        const X = (x, much = 0) => 223 + k * x + give[0] * much;
+        const H = (h, much = 0) => h + give[1] * much;
+        const out = 128 * s;
         return {
-          pit: p(X(81, 0), 283),
-          elbow: p(X(149.5 + 40 * o, 0.3), H(571, 0.3)),
-          far: p(X(218 + 62 * o, 1), H(859, 1)),
-          near: p(X(48 + 86 * o, 1), H(859 + 6 * o, 1)),
-          crook: p(X(24 + 40 * o, 0.5), H(713.5 - 24 * o, 0.5)),
-          hand: at(X(133 + 74 * o, 1), H(822, 1)),
+          pit: p(X(81), 283 + 30 * s),
+          elbow: p(X(149.5 + out * 1.12, 0.3), H(571 - 188 * s, 0.3)),
+          far: p(X(218 + out, 1), H(859 - 124 * s, 1)),
+          near: p(X(48 + out * 0.9, 1), H(859 - 40 * s, 1)),
+          crook: p(X(24 + out * 0.52, 0.4), H(713.5 - 130 * s, 0.4)),
+          palm: [X(133 + out * 0.95, 1) + step, H(859 - 104 * s, 1) + lift],
         };
       };
       const [l, r] = [arm(-1), arm(1)];
-      const neck = p(223, 568 - 34 * o);
-      return { d: `M${p(142, 0)}L${l.pit}Q${l.elbow} ${l.far}L${l.near}Q${l.crook} ${neck}Q${r.crook} ${r.near}L${r.far}Q${r.elbow} ${r.pit}L${p(304, 0)}Z`, hands: [l.hand, r.hand] };
+      const neck = p(223, 568 - 34 * s);
+      body.setAttribute('d', `M${p(142, 0)}L${l.pit}Q${l.elbow} ${l.far}L${l.near}Q${l.crook} ${neck}Q${r.crook} ${r.near}L${r.far}Q${r.elbow} ${r.pit}L${p(304, 0)}Z`);
+      return [l.palm, r.palm];
     };
     const px = a.size / 1000;
     const paper = root.closest('.press-container')?.getBoundingClientRect() ?? root.getBoundingClientRect();
     const room = Math.max(300, (paper.right - a.svg.getBoundingClientRect().left) / px - 330);
-    const [PULL, LET, OFF] = [430, 540, 42]; // drawn back by; let go; and off it, ms after that
-    const BACK = [-262, -262]; // where the pouch is pulled to, from between the hands
-    // up over the line above, and down somewhere on the bare paper
-    const far = room * (0.42 + Math.random() * 0.5);
-    const rise = 640 + Math.random() * 280;
-    const flight = 660 + Math.min(420, far * 0.1);
-    let from = [223, 822];
-    const drop = from[1] - 46;
-    const g = ((Math.sqrt(2 * rise) + Math.sqrt(2 * (rise + drop))) / flight) ** 2;
-    const [vx, vy] = [far / flight, Math.sqrt(2 * g * rise)];
-    const hop = 2 * Math.sqrt((2 * 120) / g); // it bounces once
-    const END = LET + OFF + flight + hop + 420;
-    const fly = (t) => {
+    const BACK = [-262, -430]; // where the pouch is drawn to, from between the hands: down under its arm
+    const OFF = 42; // ms from letting go to leaving the band
+    /** Where this one's going: up over the line above, and down somewhere on the bare paper. */
+    const aim = (stone, from) => {
+      const far = room * (0.36 + Math.random() * 0.56);
+      const rise = 560 + Math.random() * 380;
+      const drop = from[1] - 46;
+      const flight = 660 + Math.min(420, far * 0.1);
+      const g = ((Math.sqrt(2 * rise) + Math.sqrt(2 * (rise + drop))) / flight) ** 2;
+      Object.assign(stone, { t: 0, from, vx: far / flight, vy: Math.sqrt(2 * g * rise), g, flight, far, hop: 2 * Math.sqrt((2 * 120) / g) }); // (it bounces once)
+    };
+    const spot = ({ t, from, vx, vy, g, flight, far, hop }) => {
       if (t < flight) return [from[0] + vx * t, from[1] + vy * t - (g * t * t) / 2, vx, vy - g * t];
       const s = t - flight;
       const x = from[0] + far;
@@ -251,45 +272,99 @@ const PLAYS = {
       const roll = clamp01((s - hop) / 380);
       return [x + vx * 0.36 * hop + 90 * roll * (2 - roll), 46, 0, 0];
     };
+    const put = (el, x, y, [wx, wy], long, spin, size, seen) => {
+      const dir = (Math.atan2(wy, wx) * 180) / Math.PI;
+      el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${dir.toFixed(1)}) scale(${(size * (1 + long)).toFixed(3)} ${(size * (1 - long * 0.6)).toFixed(3)}) rotate(${(spin - dir).toFixed(1)})`);
+      el.style.opacity = seen;
+    };
+    // up with its arms; then load, draw, let go, as long as somebody's there or has asked for more
+    const RISE = 300;
+    let was = 0;
+    let s = 0; // the shrug
+    let mood = 'up';
+    let since = 0; // ms into it
+    let owed = 1; // shots
+    let pull = 420; // ms this one takes to draw
+    let loaded = null;
+    let q = 0; // how far it's drawn
+    let freed = -1e4; // when the last one went
     return [
       run(
-        END,
+        Infinity,
         (t) => {
-          const s = t - LET;
-          // drawn back slow and slower, a tremble at the end of it; let go, it twangs
-          const q = s < 0 ? 1 - (1 - clamp01(t / PULL)) ** 2.6 + (t > PULL ? 0.014 * Math.sin(t / 9) : 0) : Math.exp(-s / 95) * Math.cos(s / 24);
-          const lean = s < 0 ? 5.5 * q : 6 * Math.exp(-s / 120) * Math.cos(s / 52);
-          const o = between(t, 0, 210) * (1 - between(t, LET + 620, LET + 900));
-          const y = shape(o, lean, [BACK[0] * 0.13 * Math.max(-0.4, q), BACK[1] * 0.07 * Math.max(-0.4, q)]);
-          body.setAttribute('d', y.d);
-          const [l, r] = y.hands;
+          const dt = t - was;
+          was = t;
+          since += dt;
+          owed = Math.min(5, owed + at.clicks());
+          const spring = (u, k) => (u <= 0 ? 0 : 1 - Math.exp(-u / k) * (Math.cos(u / (k * 0.95)) + 0.95 * Math.sin(u / (k * 0.95))));
+          if (mood === 'up') {
+            s = spring(since - 80, 62) - 0.16 * Math.sin(clamp01(since / 120) * Math.PI);
+            if (since > RISE) (mood = 'ready'), (since = 0);
+          } else if (mood !== 'down') s += (1 - s) * Math.min(1, dt / 70);
+          if (mood === 'ready' && since > (owed > 1 ? 0 : 150)) {
+            if (owed || at.over()) {
+              loaded = stones.find((x) => x !== loaded && x.t === Infinity) || stones[0];
+              pull = owed > 1 ? 170 : 420;
+              owed = Math.max(0, owed - 1);
+              (mood = 'draw'), (since = 0);
+            } else if (stones.every((x) => x.t === Infinity)) (mood = 'down'), (since = 0);
+          }
+          if (mood === 'draw') {
+            // slow and slower, and a tremble at the end of it
+            q = 1 - (1 - clamp01(since / pull)) ** 2.6 + (since > pull ? 0.012 * Math.sin(since / 9) : 0);
+            if (since > pull + (pull > 200 ? 120 : 20)) (mood = 'off'), (since = 0), (freed = t);
+          } else q = Math.exp(-(t - freed) / 95) * Math.cos((t - freed) / 24); // let go, it twangs
+          if (mood === 'down') s = 1 - spring(since, 78);
+
+          const hands = pose(s, Math.max(-0.4, q));
+          const [l, r] = hands;
           const mid = [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2];
           const pouch = [mid[0] + BACK[0] * q, mid[1] + BACK[1] * q];
+          const full = mood === 'draw' || (mood === 'off' && since < OFF);
           // tight round the back of the stone while it's loaded, and a loose string after
-          const via = s < OFF ? `L${pouch.map((v) => (v - 34 * Math.max(0, q)).toFixed(1)).join(' ')}L` : `Q${pouch.map((v, i) => (v * 2 - (l[i] + r[i]) / 2).toFixed(1)).join(' ')} `;
-          band.setAttribute('d', `M${l.map((v) => v.toFixed(1)).join(' ')}${via}${r.map((v) => v.toFixed(1)).join(' ')}`);
-          band.style.opacity = between(t, 0, 110) * (1 - between(t, LET + 560, LET + 760));
-          let [sx, sy, wx, wy] = [...pouch, 0, 0];
-          if (s > 0 && s < OFF) {
+          const n = (v) => v.map((x) => x.toFixed(1)).join(' ');
+          band.setAttribute('d', `M${n(l)}${full ? `L${n([pouch[0] - 30, pouch[1] - 44])}L` : `Q${n([pouch[0] * 2 - mid[0], pouch[1] * 2 - mid[1]])} `}${n(r)}`);
+          band.style.opacity = clamp01((s - 0.45) * 3);
+
+          if (mood === 'draw') put(loaded.el, ...pouch, [1, 0], 0, 0, between(since, 0, Math.min(150, pull)), 1);
+          else if (mood === 'off') {
             // with the pouch, as far as the hands
-            const u = (s / OFF) ** 1.6;
-            [sx, sy] = [mix(mid[0] + BACK[0], mid[0], u), mix(mid[1] + BACK[1], mid[1], u)];
-            from = [mid[0], mid[1]];
-            [wx, wy] = [-BACK[0], -BACK[1]];
-          } else if (s >= OFF) [sx, sy, wx, wy] = fly(s - OFF);
-          const dir = (Math.atan2(wy, wx) * 180) / Math.PI;
-          const long = s > 0 ? 0.42 * Math.exp(-s / 210) : 0;
-          const spin = s > OFF ? -Math.min(s - OFF, flight + hop) * 0.62 : 0;
-          const grow = between(t, 40, 190);
-          stone.setAttribute('transform', `translate(${sx.toFixed(1)} ${sy.toFixed(1)}) rotate(${dir.toFixed(1)}) scale(${(grow * (1 + long)).toFixed(3)} ${(grow * (1 - long * 0.6)).toFixed(3)}) rotate(${(spin - dir).toFixed(1)})`);
-          stone.style.opacity = 1 - between(t, END - 260, END);
+            const u = clamp01(since / OFF) ** 1.6;
+            put(loaded.el, mix(mid[0] + BACK[0], mid[0], u), mix(mid[1] + BACK[1], mid[1], u), [-BACK[0], -BACK[1]], 0.42, 0, 1, 1);
+            if (since >= OFF) aim(loaded, mid), (mood = 'ready'), (since = 0);
+          }
+          for (const x of stones) {
+            if (x.t === Infinity) continue;
+            x.t += dt;
+            const all = x.flight + x.hop + 420;
+            if (x.t > all) {
+              x.t = Infinity;
+              x.el.style.opacity = 0;
+              continue;
+            }
+            const [sx, sy, wx, wy] = spot(x);
+            put(x.el, sx, sy, [wx, wy], 0.42 * Math.exp(-(x.t + OFF) / 210), -Math.min(x.t, x.flight + x.hop) * 0.62, 1, 1 - between(x.t, all - 260, all));
+          }
+          return mood === 'down' && since > 520;
         },
         () => a.leave()
       ),
     ];
   },
-  tally: (root) =>
-    pen(word(root, 'counted'), ['M8 5C7 20 9 36 7 52', 'M20 4C21 20 18 37 20 53', 'M32 6C31 22 33 36 31 51', 'M44 4C45 20 42 38 44 54', 'M0 42C18 34 34 24 53 12'], { box: '0 0 54 58', style: { left: 'calc(100% + 0.3em)', top: '0.14em', width: '0.78em' }, each: 130, gap: 90 }),
+  tally(root, at) {
+    const w = word(root, 'counted');
+    const em = parseFloat(getComputedStyle(w).fontSize);
+    const fits = Math.floor((window.innerWidth - w.getBoundingClientRect().right - 0.3 * em) / (0.98 * em));
+    const nth = at.turn % Math.max(1, Math.min(6, fits)); // (as many fives as there's room for, and then a clean start)
+    if (!nth) wipe(w, 260);
+    return pen(w, ['M8 5C7 20 9 36 7 52', 'M20 4C21 20 18 37 20 53', 'M32 6C31 22 33 36 31 51', 'M44 4C45 20 42 38 44 54', 'M0 42C18 34 34 24 53 12'], {
+      box: '0 0 54 58',
+      style: { left: `calc(100% + ${(0.3 + nth * 0.98).toFixed(2)}em)`, top: '0.14em', width: '0.78em' },
+      each: 130,
+      gap: 90,
+      kept: true,
+    });
+  },
   duck(root) {
     const w = word(root, 'behind');
     // (only while they're down: a headline that's always cut off at the line would lose its tails)
@@ -317,29 +392,100 @@ const PLAYS = {
   },
 };
 
+/** What's written on it goes. */
+const wipe = (on, ms) =>
+  on.querySelectorAll('.kh-pen').forEach((e) => {
+    e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'both' }).onfinish = () => e.remove();
+  });
+
+// ms between one go and the next, while somebody's there (a hammer doesn't hang about)
+const REST = { roll: 420, hammer: 180, check: 380, sling: 0, tally: 120, duck: 320, quote: 420 };
+
+// what a click throws off it: letters, or a small drawing
+const draw = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const BITS = {
+  roll: ['h', 'o', 'w', '?'],
+  hammer: [draw('M7 3h10M12 3v14M10.500 17 12 21l1.500-4'), draw('M12 3l7.800 4.500v9L12 21l-7.800-4.500v-9ZM12 8.600a3.400 3.400 0 1 0 0 6.800 3.400 3.400 0 1 0 0-6.800')],
+  check: [draw('M4 13c2 2 3.600 4.300 4.600 6.400C11 12.800 15 7.200 20.500 3.500'), 'A+', draw('M4 13c2 2 3.600 4.300 4.600 6.400C11 12.800 15 7.200 20.500 3.500')],
+  tally: [draw('M12 3.500c.6 5.500-.5 11 0 17'), draw('M8.500 4c.5 5.500-.4 11 0 16.500M15.500 3.500c.4 5.500-.5 11 0 17'), '+1'],
+  duck: [draw('M6 3h8.500L18.500 7v14H6ZM14 3v4.500h4.500M9 12h6M9 16h5')],
+  quote: ['hi', 'hey', '“', '”', '!'],
+};
+const MOST = 18; // in the air at once
+let flying = 0;
+function toss(root, kind, e) {
+  const bits = BITS[kind];
+  if (!bits) return;
+  const box = root.getBoundingClientRect();
+  for (let i = 0; i < 3 && flying < MOST; i++) {
+    const el = document.createElement('span');
+    el.className = 'kh-bit';
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = bits[(Math.random() * bits.length) | 0];
+    Object.assign(el.style, { left: `${e.clientX - box.left}px`, top: `${e.clientY - box.top}px` });
+    root.append(el);
+    flying++;
+    const [vx, vy, turn, size] = [(i - 1) * 120 + (Math.random() - 0.5) * 130, -270 - Math.random() * 130, (Math.random() - 0.5) * 300, 0.8 + Math.random() * 0.5];
+    const n = 16;
+    const life = 0.95;
+    const frames = Array.from({ length: n + 1 }, (_, k) => {
+      const t = (k / n) * life;
+      return {
+        transform: `translate(-50%, -50%) translate(${(vx * t).toFixed(1)}px, ${(vy * t + 430 * t * t).toFixed(1)}px) rotate(${(turn * t).toFixed(1)}deg) scale(${(size * Math.min(1, 0.3 + k / 3)).toFixed(2)})`,
+        opacity: k > n * 0.6 ? 1 - (k - n * 0.6) / (n * 0.4) : 1,
+      };
+    });
+    el.animate(frames, { duration: life * 1000 }).finished.catch(() => {}).then(() => (el.remove(), flying--));
+  }
+}
+
 export function headPlay(root, kind) {
   const play = PLAYS[kind];
   const set = root?.querySelector('.kh-set');
   if (!play || !set) return () => {};
   let going = [];
   let busy = false;
+  let here = false; // somebody's on it
+  let clicks = 0;
+  let gone = false;
+  const at = { turn: 0, over: () => here, clicks: () => [clicks, (clicks = 0)][0] };
   const go = async () => {
-    if (busy || prefs.reduced) return;
+    if (busy || gone || prefs.reduced) return;
     busy = true;
+    at.turn = 0;
     try {
-      going = play(root);
-      await Promise.all(going.map((a) => a.finished));
+      do {
+        going = play(root, at);
+        await Promise.all(going.map((a) => a.finished));
+        at.turn++;
+        if (here) await new Promise((r) => setTimeout(r, REST[kind]));
+      } while (here && !gone && !document.hidden);
     } catch {
       /* cancelled, or a word that isn't there any more: the headline's as it was */
     }
+    if (kind === 'tally') setTimeout(() => !busy && wipe(root, 400), 900);
     const w = kind === 'duck' && word(root, 'behind');
     if (w) w.style.clipPath = '';
     busy = false;
+    if (here && clicks && !gone) go();
   };
-  set.addEventListener('pointerenter', go);
+  const enter = () => ((here = true), go());
+  const leave = () => (here = false);
+  const click = (e) => {
+    if (prefs.reduced) return;
+    clicks++;
+    toss(root, kind, e);
+    go();
+  };
+  set.addEventListener('pointerenter', enter);
+  set.addEventListener('pointerleave', leave);
+  set.addEventListener('click', click);
   return () => {
-    set.removeEventListener('pointerenter', go);
+    gone = true;
+    set.removeEventListener('pointerenter', enter);
+    set.removeEventListener('pointerleave', leave);
+    set.removeEventListener('click', click);
     going.forEach((a) => a.cancel());
-    root.querySelectorAll('.kh-pen').forEach((e) => e.remove());
+    root.querySelectorAll('.kh-pen, .kh-bit').forEach((e) => e.remove());
   };
 }
