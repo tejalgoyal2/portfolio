@@ -1,3 +1,4 @@
+import githubIcon from '../life/brands/github.svg?url';
 import { useEffect, useId, useRef, useState } from 'react';
 import { NIBS, SYSTEM, nib, setNib, onNib } from '../life/nib';
 import { DRIFT_LEVELS, settings, setSetting, onSettings } from '../life/settings';
@@ -164,16 +165,15 @@ export default function PageSettings() {
         </fieldset>
         </div>
         <p className="rh-credit">
-          <a href="https://github.com/tejalgoyal2/portfolio" target="_blank" rel="noopener noreferrer">
-            Source code on GitHub
+          <a href="https://github.com/tejalgoyal2/portfolio" target="_blank" rel="noopener noreferrer" aria-label="Source code, on GitHub">
+            <i style={{ '--mark': `url("${githubIcon}")` }} />
+            Source code
           </a>
           {prefs.fine && (
-            <span>
-              Drawings by{' '}
-              <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
-                matita-dev/icons
-              </a>
-            </span>
+            <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer" aria-label="Matita icons, on GitHub">
+              <i style={{ '--mark': `url("${githubIcon}")` }} />
+              Matita icons
+            </a>
           )}
         </p>
       </div>

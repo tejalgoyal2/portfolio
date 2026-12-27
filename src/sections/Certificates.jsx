@@ -19,8 +19,9 @@ import How from '../certs/How';
  * Where things are: Board.jsx is the big drawing, Thumb.jsx a small one, Row.jsx a subject,
  * curves.js the math, paint.js puts it on a canvas.
  * Rules: every curve is worked out here, never a stored picture. It has to be plain to anybody
- * that these are graphs, so keep a few that everybody knows, and leave the red button that
- * says so (How.jsx) by the heading: as a small link on the far side, nobody ever saw it. The facts are short, checked and
+ * that these are graphs, so keep a few that everybody knows, and leave the question
+ * about them (How.jsx) right after the sentence: on the far side of the page nobody ever saw
+ * it, and as a red button it shouted. Just a line of text with an eye by it. The facts are short, checked and
  * linked. All of it fits one screen on a desktop.
  *
  * Certificates and awards, each drawn by an equation of its own. Each subject

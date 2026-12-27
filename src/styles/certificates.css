@@ -9,7 +9,7 @@
 }
 .certs-head { margin-bottom: clamp(1.75rem, 3vw, 2.75rem); }
 .certs-head .kicker { display: block; margin-bottom: 0.8rem; }
-.certs-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1.4rem; margin-top: 0.9rem; }
+.certs-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin-top: 0.9rem; }
 .certs-deck { margin: 0; text-wrap: pretty; font-family: var(--font-read); font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink-soft); }
 
 .certs-body { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 7fr); gap: clamp(2.5rem, 5vw, 5rem); align-items: start; }
@@ -42,12 +42,12 @@
 /* what they are, for anyone who asks (How.jsx): an eye, and a note under it */
 .certs-head { position: relative; z-index: 3; }
 .how { font-family: var(--font-read); }
-.how summary { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.3rem 0.95rem 0.34rem 0.75rem; font-size: 1.1rem; font-weight: 500; line-height: 1.3; color: var(--paper); background: var(--red); border-radius: 99px; cursor: pointer; list-style: none; transition: background-color 0.2s, scale 0.35s var(--ease-stamp); }
+.how summary { display: flex; align-items: center; width: fit-content; gap: 0.35em; font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink); cursor: pointer; list-style: none; }
 .how summary::-webkit-details-marker { display: none; }
-.how summary:hover { background: var(--red-deep, oklch(46% 0.19 28)); scale: 1.03; }
-.how[open] summary { background: var(--ink); }
-.how summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-.how-eye { width: 1.5em; height: 1.5em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.how summary > span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; transition: text-underline-offset 0.2s; }
+.how summary:hover > span { text-underline-offset: 0.12em; text-decoration-thickness: 2px; }
+.how summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; border-radius: 2px; }
+.how-eye { width: 1.3em; height: 1.3em; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .how-eye g { transform-box: fill-box; transform-origin: 50% 50%; }
 .how-eye circle { fill: currentColor; stroke: none; transition: translate 0.3s var(--ease-set); }
 /* it opens a little wider when it's asked */
