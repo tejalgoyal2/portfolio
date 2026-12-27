@@ -1,5 +1,6 @@
 import { token } from './colours';
 import { built, context, picture, program } from '../gl/webgl';
+import { pace } from '../life/pace';
 
 /**
  * The opening, staged on the page itself, in one shot with no cuts. The name
@@ -296,7 +297,8 @@ function shout(corners, burst, seed) {
 }
 
 /** How much of its sharpness a screen keeps, when its hardest frame takes `ms` to draw. All of it, if there's time. */
-export const easing = (ms) => (ms <= 11 ? 1 : Math.max(0.6, Math.sqrt(9 / ms)));
+const LEAST = 0.42;
+export const easing = (ms) => (ms <= 11 ? 1 : Math.max(LEAST, Math.sqrt(9 / ms)));
 
 const GRID = [160, 4]; // how finely the name's cut up, so the wind can bend it
 const blank = (gl, w, h) => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -381,7 +383,7 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
   const W = document.documentElement.clientWidth; // (less than the window's, where there's a scrollbar)
   const H = window.innerHeight;
   // sharp enough for print dots, and never more than 3.2 million pixels to fill
-  const ratio = Math.min(1.5, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(3.2e6 / (W * H))));
+  const ratio = Math.min(pace.level ? 1 : 1.5, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(3.2e6 / (W * H))));
   let ease = scale; // (less than all of it only where it couldn't keep up: see `warm`)
   const rgb = { ink: token('--ink'), paper: token('--paper'), red: token('--red') };
   const D = H / 2 / Math.tan((FOV / 2) * (Math.PI / 180));
@@ -1019,6 +1021,13 @@ function shoot({ gl, P, still, sheet, clip, quad, grid, count, loose, under, abo
       if (ease < 1) fit();
       render(0);
       return ease;
+    },
+    /** Frames are coming late after all: a good few less dots. False if there's nothing left to give. */
+    lighter() {
+      if (ease <= LEAST) return false;
+      ease = Math.max(LEAST, ease * 0.75);
+      fit();
+      return true;
     },
     /** That's it. (The kit's kept for another go; the screen it was on isn't.) */
     drop() {

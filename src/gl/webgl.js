@@ -1,11 +1,24 @@
+import { slow } from '../life/pace';
+
 /**
  * The little of WebGL2 this page needs, shared by everything that draws with it: the
  * opening (src/opening/film.js, letterpress.js) and the two solid things, the cube and the
  * car (solid.js). Nothing here waits for a shader: the browser builds them all side by
  * side, off the page's own thread, and `built` says when.
  */
+// no graphics card (or a browser told not to use it): the processor's drawing every pixel, so
+// it starts out light instead of finding out the slow way
+const BY_HAND = /swiftshader|llvmpipe|softpipe|software|basic render/i;
+let asked = false;
+const ask = (gl) => {
+  asked = true;
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  if (BY_HAND.test(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) slow(2);
+};
+
 export function context(options, canvas = document.createElement('canvas')) {
   const gl = canvas.getContext('webgl2', { alpha: true, depth: false, ...options });
+  if (gl && !asked) ask(gl);
   gl?.getExtension('KHR_parallel_shader_compile');
   return gl;
 }

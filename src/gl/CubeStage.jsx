@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { bus } from '../life/bus';
 import { onCue } from '../life/setting';
+import { whole } from '../life/whole';
 
 /**
  * FOR WHOEVER WORKS ON THE CUBE NEXT
@@ -8,7 +9,7 @@ import { onCue } from '../life/setting';
  * What it is: a Rubik's cube that keeps the reader company. It starts mixed up on the front
  * page, waits in the margin, and is solved, a turn at a time, by scrolling down. Up does
  * nothing. In Let's talk it's big again and stays put while the page goes by behind it.
- * Whenever it's big there's a button under it to shuffle it, solved or not. The last turn
+ * Once it's solved, and big, there's a button under it to shuffle it again. The last turn
  * is never played where nobody can see it, so there's always the hop and the stickers.
  *
  * Where things are:
@@ -41,7 +42,7 @@ export default function CubeStage() {
     const start = async () => {
       if (stopped) return;
       try {
-        const { startStage } = await import('./stage');
+        const [{ startStage }] = await Promise.all([import('./stage'), whole]); // (it has to know where Let's talk is)
         if (stopped) return;
         stage = await startStage(canvasRef.current, hitRef.current, hostRef.current, againRef.current, shown);
       } catch (e) {

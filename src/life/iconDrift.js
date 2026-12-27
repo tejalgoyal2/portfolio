@@ -8,6 +8,7 @@ import { INKS, INKS_FOR, loadSprites } from './sprites';
 import { iconSet } from './iconSet';
 import { settings, onSettings } from './settings';
 import { scroll } from './scroll';
+import { onPace, pace } from './pace';
 
 /**
  * A few of the pencil icons (matita.dev, MIT) drift across the bare paper —
@@ -80,7 +81,7 @@ export function startIconDrift(canvas, layer) {
   const resize = () => {
     // soft rings don't need a full retina buffer: 1.5× is crisp enough and
     // almost halves the canvas's memory on a 2× screen
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    dpr = Math.min(window.devicePixelRatio || 1, pace.level ? 1 : 1.5);
     W = document.body.clientWidth;
     H = window.innerHeight;
     if (open) wet();
@@ -131,7 +132,8 @@ export function startIconDrift(canvas, layer) {
     return true;
   }
 
-  const target = () => Math.round(Math.max(4, Math.min(7, (W * H) / 220000)) * settings.drift);
+  // (fewer where the machine's slow, and none where it's all it can do to show the page)
+  const target = () => Math.round(Math.max(4, Math.min(7, (W * H) / 220000)) * settings.drift * [1, 1, 0.5, 0][pace.level]);
   const sparks = [];
 
   function spawn(fadeIn = true) {
@@ -401,11 +403,12 @@ export function startIconDrift(canvas, layer) {
   ];
   window.addEventListener('life:press', onPress);
   // fewer or more icons, from Page settings: the extras drift off or float in
-  const offSettings = onSettings((_, key) => {
-    if (key !== 'drift') return;
+  const thin = () => {
     const alive = icons.filter((ic) => !ic.dying);
     for (let i = target(); i < alive.length; i++) alive[i].dying = true;
-  });
+  };
+  const offSettings = onSettings((_, key) => key === 'drift' && thin());
+  const offPace = onPace(() => (resize(), thin()));
 
   let cancelled = false;
   const offLayout = onLayout(measure);
@@ -426,6 +429,7 @@ export function startIconDrift(canvas, layer) {
     calm.forEach((off) => off());
     window.removeEventListener('resize', resize);
     offSettings();
+    offPace();
     offLayout();
     icons.forEach((ic) => ic.el.remove());
   };

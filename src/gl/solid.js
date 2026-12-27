@@ -1,5 +1,6 @@
 import { built, context, program } from './webgl';
 import { linear } from './maths';
+import { pace } from '../life/pace';
 
 /**
  * A small renderer for solid, matte things: the cube (cube-view.js) and the car
@@ -17,6 +18,7 @@ import { linear } from './maths';
  * as this needs. `size(1, 1)` gives all of it back while there's nothing to see.
  */
 const SAMPLES = 4;
+const FEWER = 2; // (where four's too many: see src/life/pace.js)
 
 export async function readModel(url) {
   const r = await fetch(url);
@@ -76,10 +78,10 @@ export function createSolid(canvas, { model, vs, fs, lights, setUp }) {
   let smooth = null;
   const buffers = () => {
     const [w, h] = [canvas.width, canvas.height];
-    if (smooth?.w === w && smooth.h === h) return;
+    const n = Math.min(pace.level >= 2 ? FEWER : SAMPLES, gl.getParameter(gl.MAX_SAMPLES));
+    if (smooth?.w === w && smooth.h === h && smooth.n === n) return;
     smooth ||= { f: gl.createFramebuffer(), colour: gl.createRenderbuffer(), depth: gl.createRenderbuffer() };
-    Object.assign(smooth, { w, h });
-    const n = Math.min(SAMPLES, gl.getParameter(gl.MAX_SAMPLES));
+    Object.assign(smooth, { w, h, n });
     gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.f);
     for (const [b, kind, at] of [[smooth.colour, gl.RGBA8, gl.COLOR_ATTACHMENT0], [smooth.depth, gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT]]) {
       gl.bindRenderbuffer(gl.RENDERBUFFER, b);

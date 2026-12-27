@@ -2,8 +2,8 @@
 // off; it pauses when the tab is hidden, and it's drawn from the shared gsap.ticker, never
 // a second rAF. Scrolling down lets the moves of the solve out, evenly enough that anyone
 // who reads to the end sees it finish in Let's talk; scrolling up does nothing, so going
-// back and forth gets it there sooner. Whenever it's big, on the front page and in Let's
-// talk, there's a small button under it that mixes it up, solved or not. It only draws when something on screen changed, by enough to see: a turn in
+// back and forth gets it there sooner. When it's solved, and big (on the front page
+// and in Let's talk), there's a small button under it that mixes it up again. It only draws when something on screen changed, by enough to see: a turn in
 // flight, the cube moving (its slow turn, the float, a drag), the canvas moving. A cube
 // tucked away off screen costs next to nothing.
 import { gsap } from 'gsap';
@@ -20,6 +20,7 @@ import { clack } from '../life/sound';
 import { scroll } from '../life/scroll';
 import { groundAt } from '../life/ground';
 import { found } from '../life/discover';
+import { pace as machine, onPace } from '../life/pace';
 
 // how much scrolling a move takes: whatever spreads what's left over the way to Let's
 // talk, but never so little that they pour out, nor so much that nothing seems to happen
@@ -61,6 +62,8 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
     // even with antialiasing, so that's drawn at 2× and the browser brings it down
     const d = window.devicePixelRatio || 1;
     dpr = d < 1.5 ? 2 : Math.min(d, 2);
+    // (a machine that can't keep up gets as many as its screen has, then fewer)
+    if (machine.level) dpr = Math.min(dpr, [2, Math.max(1, Math.min(d, 1.25)), 1, 0.75][machine.level]);
     view.resize(w, h);
     side = 0;
     dirty = true;
@@ -86,6 +89,7 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   };
   resize();
   window.addEventListener('resize', resize);
+  const offPace = onPace(resize);
   solid.whenBack(() => (dirty = true));
 
   // ---- input: the paper-press listener asks us first (src/life/paper.js)
@@ -129,11 +133,12 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   hitBtn?.addEventListener('keydown', onKey);
   again?.addEventListener('click', shuffle);
 
-  // the button that mixes it up: under the cube, whenever it's big enough to play with
+  // the button that mixes it up: under the cube when it's solved and big enough to play with.
+  // Mixed up already, there's nothing for it to do
   let offered = false;
   let offeredAt = '';
   const offer = (st) => {
-    const on = !hidden && st.seen && st.big > (offered ? 0.4 : 0.5);
+    const on = !hidden && director.solved && !st.hopping && st.seen && st.big > (offered ? 0.4 : 0.5);
     if (on !== offered) {
       offered = on;
       again?.classList.toggle('is-on', on);
@@ -157,6 +162,7 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   };
 
   let shownOn = true;
+  let sinceDraw = 0;
   let draws = 0;
   let laidOut = false; // the cubies are where the view last put them
   let tucked = false; // wholly off screen, canvas cleared
@@ -228,11 +234,15 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
       tucked = dirty = true;
       return;
     }
+    // where every frame's too many, only turning slowly: every other one, then every third
+    sinceDraw += deltaMs;
+    if (machine.level > 1 && !director.active && !st.hopping && Math.abs(scroll.v) < 40 && sinceDraw < (machine.level > 2 ? 48 : 30)) return;
     // and only when something you could see has changed: a fifth of a pixel is nothing
     if (!dirty && drift(st.r) < 0.2 && Math.abs(st.edge - drawn.edge) < 0.004) return;
     view.draw(st.edge);
     Object.assign(drawn, { x: pose.x, y: pose.y, size: pose.size, turn: pose.turn, edge: st.edge });
     dirty = tucked = false;
+    sinceDraw = 0;
     draws++;
   };
   gsap.ticker.add(frame);
@@ -272,6 +282,7 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
       hitBtn?.removeEventListener('keydown', onKey);
       again?.removeEventListener('click', shuffle);
       offPrefs();
+      offPace();
       presence.dispose();
       view.dispose();
       for (const k of ['cubeAt', 'hide', 'twist', 'orbit', 'release']) bus[k] = null;

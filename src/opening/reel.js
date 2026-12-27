@@ -3,6 +3,7 @@ import clipUrl from './clip.mp4';
 import stanceUrl from './stance.webp';
 import handsUrl from './hands.webp';
 import { cue } from '../life/setting';
+import { slow } from '../life/pace';
 import { HOME, letterpress, scrapPress, setName, warmPress } from './letterpress';
 
 /**
@@ -126,7 +127,9 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   let type = null;
   try {
     show = set.shoot({ video, name: setName(from) });
-    type = letterpress(home, from, { seen: show.seen, ease: show.warm() });
+    const kept = show.warm();
+    if (kept < 0.95) slow(kept < 0.6 ? 2 : 1); // (what's hard for this is hard for the rest of the page)
+    type = letterpress(home, from, { seen: show.seen, ease: kept });
     if (!type) throw new Error('no letters');
     hide(type.canvas);
     screen.after(type.canvas);
@@ -173,6 +176,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   let open = false;
   let done = false;
   let stopped = false;
+  let late = 0; // frames that were, lately
 
   const call = (name) => {
     if (heard.has(name)) return;
@@ -194,6 +198,13 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
       if (Math.abs(apart) > 0.045) pace = Math.max(0.4, Math.min(1.3, 1 + apart * 4));
     }
     clock += dt * pace;
+    // it's timed itself before it began, but things change: a few late in a row and it draws less
+    late = ms > 27 ? late + 1 : Math.max(0, late - 0.5);
+    if (late > 4) {
+      late = 0;
+      if (!show.lighter()) slow(3);
+      else slow(1);
+    }
     const f = Math.min(AT.last, clock * FPS);
     if (!open && f >= AT.split) {
       open = true;
