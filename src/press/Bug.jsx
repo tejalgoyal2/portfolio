@@ -6,7 +6,8 @@ import { scroll } from '../life/scroll';
 import { onLayout } from '../life/layout';
 import { handHTML } from '../life/hand';
 import { afterPrint } from '../life/idle';
-import { found } from '../life/discover';
+import { found, isFound } from '../life/discover';
+import { onSeen } from '../life/seen';
 import { iconSet } from '../life/iconSet';
 
 /**
@@ -16,7 +17,8 @@ import { iconSet } from '../life/iconSet';
  * click beside it only makes it jump. But running costs it breath: four or five jumps in a
  * row and it has to stop and pant, and that's when to get it. One hit and it's gone: a
  * headstone where it was, and its soul floats up out of it. A while later another one
- * wanders in, because there's always another one.
+ * wanders in, because there's always another one. When you first get to it, it dares you to
+ * (three times at most, and not once you've had a go), or nobody'd know it can be clicked.
  *
  * (Three lives was too hard, and slower than this too easy. These are the speeds it
  * started with, and they're right: Tejal, 2026-12-26.)
@@ -34,6 +36,8 @@ const JINK_FOR = 0.2; // s
 const BREATH = 0.22; // what a jump costs, out of 1
 const PANT = 0.95; // s it needs to get it back
 const REACH = 23; // px: a click this close to its middle has hit it
+const DARES = ['bet you can’t click me', 'go on. click me', 'scared of a little bug?'];
+const DARE_AGAIN = 7; // s between them
 const GLOAT = 'i’m fast af baby';
 const TAUNTS = ['too slow!', 'nope', 'zoom zoom', 'nice try'];
 const PUFFED = ['huff… huff…', 'one sec…', 'ok ok, timeout'];
@@ -127,6 +131,11 @@ export default function Bug() {
       bug.classList.remove('is-squashed');
     };
 
+    // ---- the dare: once somebody's stopped here, till they've had a go
+    let dares = isFound('bug') ? [] : [...DARES];
+    let dareIn = Infinity;
+    const offSeen = onSeen(zone, () => (dareIn = 0.9), { part: 0.6, calm: 200 });
+
     let on = false;
     const io = new IntersectionObserver(([e]) => (on = e.isIntersecting));
     io.observe(zone);
@@ -183,6 +192,16 @@ export default function Bug() {
         } else if (gloated && chased > taunt && sayFor <= 0) {
           taunt = chased + 3 + Math.random() * 3;
           speak(any(TAUNTS), 1.6);
+        }
+      }
+      if (chased > 0.6) dares = [];
+      if (dares.length && (dareIn -= dt) <= 0 && b.x > 20 && b.x < W - 20 && b.y > 30) {
+        // (only where they can see who's talking)
+        const y = zone.getBoundingClientRect().top + b.y;
+        dareIn = 0.3;
+        if (y > 110 && y < window.innerHeight - 50) {
+          dareIn = DARE_AGAIN;
+          speak(dares.shift(), 4);
         }
       }
       if (sayFor > 0 && (sayFor -= dt) <= 0) hush();
@@ -266,6 +285,7 @@ export default function Bug() {
     return () => {
       cancelled = true;
       stopIcons();
+      offSeen();
       gsap.ticker.remove(tick);
       window.removeEventListener('pointerdown', press, true);
       io.disconnect();

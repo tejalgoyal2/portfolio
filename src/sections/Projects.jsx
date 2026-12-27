@@ -20,6 +20,8 @@ import { primaryLink } from '../../lib/agent-content';
  * worth one, and true. The three smaller tiles are as tall as their longest side, so keep
  * `why` to about 45 words and `long` to about 100: anything past that goes in `more`, which
  * only the machine pages print.
+ * A bug lives by the heading (src/press/Bug.jsx). It dares you to click it, till you have.
+ * What the heading does is `sling` in src/life/headPlay.js.
  * Not used yet: a picture or a few seconds of video on the back of a tile.
  */
 const STORIES = LEADS.map((n) => PROJECTS.find((p) => p.name === n)).filter(Boolean);

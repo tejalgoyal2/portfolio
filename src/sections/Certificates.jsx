@@ -19,7 +19,8 @@ import How from '../certs/How';
  * Where things are: Board.jsx is the big drawing, Thumb.jsx a small one, Row.jsx a subject,
  * curves.js the math, paint.js puts it on a canvas.
  * Rules: every curve is worked out here, never a stored picture. It has to be plain to anybody
- * that these are graphs, so keep a few that everybody knows. The facts are short, checked and
+ * that these are graphs, so keep a few that everybody knows, and leave the red button that
+ * says so (How.jsx) by the heading: as a small link on the far side, nobody ever saw it. The facts are short, checked and
  * linked. All of it fits one screen on a desktop.
  *
  * Certificates and awards, each drawn by an equation of its own. Each subject
@@ -130,8 +131,8 @@ export default function Certificates() {
           </KineticHeadline>
           <div className="certs-sub">
             <p className="certs-deck">
-              Every picture here is a graph: a line of math for each certificate, worked out as you watch. Pick one to
-              see its equation.
+              Every certificate gets an equation of its own, and the page draws it while you watch. Rest on one to see
+              the math.
             </p>
             <How />
           </div>

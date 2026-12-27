@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { groundAt } from '../life/ground';
+import { groundBands } from '../life/ground';
 import { onLayout } from '../life/layout';
-import { nib, nextNib, onNib } from '../life/nib';
+import { NIBS, nib, nextNib, onNib } from '../life/nib';
+import { isFound, onFound } from '../life/discover';
 import { afterPrint } from '../life/idle';
 import { prefs } from '../life/prefs';
 import { SECTIONS } from '../data/sections';
@@ -26,8 +27,9 @@ import { iconSet } from '../life/iconSet';
  * as it lands.
  *
  * One click (or Enter) flies you to any section with Lenis. At its end sit
- * your cursor (click for the next one) and Page settings. Neither speaks up on
- * its own.
+ * your cursor (click for the next one) and Page settings. As you get to each new section the
+ * word Cursor turns into another one you could have, for a moment, while you're looking up
+ * there anyway; once you've changed yours it never does it again.
  *
  * The glass re-inks for what's under it, but only for a real change of stock
  * (it checks well below itself too, so a thin band sliding under it doesn't
@@ -62,8 +64,23 @@ export default function Contents() {
       offNib();
     };
   }, []);
+  // a glimpse of another cursor, at each new section, until they've tried it
+  const [peek, setPeek] = useState(null);
+  const nth = useRef(0);
+  useEffect(() => {
+    if (!current || prefs.reduced || !prefs.fine || isFound('pen')) return;
+    let back = 0;
+    const t = setTimeout(() => {
+      const others = NIBS.filter((n) => n.name !== nib().name);
+      setPeek(others[(nth.current++ * 2 + 1) % others.length]);
+      back = setTimeout(() => setPeek(null), 1500);
+    }, 650); // (not for one that's only gone past)
+    const off = onFound((key) => key === 'pen' && setPeek(null));
+    return () => (clearTimeout(t), clearTimeout(back), off(), setPeek(null));
+  }, [current]);
+  const shownPen = peek || pen;
   // every stroke counted as 1 long, so they can all be drawn at the same rate
-  const penSvg = (icons?.[pen.tip ? pen.icon || pen.name : 'mouse-pointer'] || '').replace(/<(path|line|circle|rect|polyline|polygon|ellipse)\b/g, '<$1 pathLength="1"');
+  const penSvg = (icons?.[shownPen.tip ? shownPen.icon || shownPen.name : 'mouse-pointer'] || '').replace(/<(path|line|circle|rect|polyline|polygon|ellipse)\b/g, '<$1 pathLength="1"');
 
   // where each label sits along the rule
   const place = useCallback(() => {
@@ -128,9 +145,10 @@ export default function Contents() {
         if (fillRef.current) fillRef.current.style.transform = `scaleX(${(tip / w).toFixed(4)})`;
         if (tipRef.current) tipRef.current.style.transform = `translate3d(${tip.toFixed(1)}px,0,0)`;
       }
-      // a real change of stock, not a thin band sliding under the glass
-      const near = groundAt(30);
-      const g = near === groundAt(150) ? near : lastGround || near;
+      // the section it's over, or the one that's all but there: the torn strips between two of
+      // them are already the colour of the next. (A thin band sliding by under it isn't one)
+      let g = 'paper';
+      for (const b of groundBands()) if (b.bottom - b.top > 150 && b.top <= scroll.y + 86) g = b.ground;
       if (g !== lastGround) {
         lastGround = g;
         bar.dataset.ground = g;
@@ -278,7 +296,7 @@ export default function Contents() {
           <div className="rh-pen-wrap">
             <button
               type="button"
-              className="rh-pen"
+              className={`rh-pen${peek ? ' is-peek' : ''}`}
               onClick={() => nextNib()}
               aria-label={`Change the cursor (now: ${pen.label})`}
             >
@@ -290,7 +308,7 @@ export default function Contents() {
                   </span>
                 ))}
               </span>
-              <span key={pen.name} className="rh-pen-icon" style={{ '--rot': `${pen.rot || 0}deg`, '--flip': pen.flip ? -1 : 1 }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
+              <span key={shownPen.name} className="rh-pen-icon" style={{ '--rot': `${shownPen.rot || 0}deg`, '--flip': shownPen.flip ? -1 : 1 }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
             </button>
           </div>
           <PageSettings />

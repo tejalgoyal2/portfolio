@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { prefs } from '../life/prefs';
+import { onSeen } from '../life/seen';
 
 /**
  * What the pictures are, for anyone who wonders: a line to click, with an eye by it, and a
  * note that starts from the one graph everybody has seen. The eye blinks when it's clicked,
- * and by itself every few seconds, the way they do. In the note the number in the equation
+ * and by itself every few seconds, the way they do; the first time it's seen it glances at the
+ * drawing under it, and back. In the note the number in the equation
  * goes up and down by itself, and the wave with it, which is all there is to know about how
  * the big drawings work: a number, and a picture that depends on it.
  */
@@ -57,6 +59,14 @@ export default function How() {
       if (e.isIntersecting) later();
     });
     io.observe(eye.current);
+    // the first time: a look at the drawing, down there on the left, and back at whoever's reading
+    const offSeen = onSeen(el, () => {
+      if (prefs.reduced) return;
+      eye.current.querySelector('circle').animate(
+        [{ transform: 'none' }, { transform: 'translate(-4px, 1.6px)', offset: 0.16 }, { transform: 'translate(-4px, 1.6px)', offset: 0.62 }, { transform: 'none', offset: 0.78 }, { transform: 'none' }],
+        { duration: 1700, delay: 900, easing: 'ease-in-out' }
+      );
+    }, { part: 1, calm: 120 });
     const ask = () => blink();
     const summary = el.querySelector('summary');
     summary.addEventListener('click', ask);
@@ -88,6 +98,7 @@ export default function How() {
       el.removeEventListener('toggle', toggled);
       gsap.ticker.remove(tick);
       clearTimeout(next);
+      offSeen();
       io.disconnect();
     };
   }, []);

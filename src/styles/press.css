@@ -268,6 +268,11 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 .kh-actor .kh-band { fill: none; stroke: var(--red); stroke-width: 42; stroke-linecap: round; stroke-linejoin: round; }
 .kh-actor .kh-stone { fill: var(--paper); stroke: var(--ink); stroke-width: 28; }
 .kh-char.is-acting { color: transparent; }
+/* what a click on a headline throws off it */
+.kh-bit { position: absolute; z-index: 2; pointer-events: none; font-family: var(--font-pen); font-size: 1.7rem; font-weight: 700; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--red); }
+.kh-bit svg { display: block; width: 1.7rem; height: 1.7rem; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+[data-ground='ink'] .kh-bit { color: var(--red-wet); }
+[data-ground='red'] .kh-bit { color: var(--paper); }
 [data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
 [data-ground='red'] .kh-pen { stroke: var(--paper); }
 .kh-ghost {
@@ -572,6 +577,10 @@ button.press-stamp {
   --rh-glass: oklch(33% 0.1 25 / 0.66);
   --rh-rule: oklch(100% 0 0 / 0.18);
 }
+/* (a machine that can't keep up: plain paper. src/life/pace.js) */
+html.pace-2 .running-head { -webkit-backdrop-filter: none; backdrop-filter: none; --rh-glass: oklch(97.5% 0.012 85 / 0.96); }
+html.pace-2 .running-head[data-ground="ink"] { --rh-glass: oklch(21% 0.015 60 / 0.96); }
+html.pace-2 .running-head[data-ground="red"] { --rh-glass: oklch(33% 0.1 25 / 0.96); }
 .rh-bar {
   position: relative;
   display: flex;
@@ -604,10 +613,10 @@ button.press-stamp {
 /* the slug of red ink the current section is set on (inside the bar) */
 .rh-slug {
   position: absolute;
-  top: 12px;
+  top: 11px;
   left: 0;
   width: 100px;
-  height: 21px;
+  height: 22px;
   border-radius: 3px;
   background: var(--red);
   transform-origin: 0 50%;
@@ -632,7 +641,9 @@ button.press-stamp {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 3px 0.85rem 0;
+  /* the letters sit in the middle of the slug: up by the rule at the foot of the bar, and
+     along by the space that's left after the last letter */
+  padding: 0 calc(0.85rem - 0.16em) 2px 0.85rem;
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
@@ -680,6 +691,7 @@ button.press-stamp {
 
 /* the cells at the end */
 .rh-cells { display: flex; align-items: stretch; margin-left: 0.6rem; }
+.rh-cells > * > button:first-child { padding-bottom: 2px; } /* (on the same line as the sections) */
 .rh-cells > * { position: relative; display: flex; align-items: center; border-left: 1px solid var(--rh-rule); }
 /* your cursor: a click changes it */
 .rh-pen-wrap { padding: 0 0.4rem; }
@@ -703,9 +715,9 @@ button.press-stamp {
 .rh-pen-icon svg { display: block; width: 100%; height: 100%; overflow: visible; transform: scaleX(var(--flip)); }
 .rh-pen-icon svg * { stroke-dasharray: 1; }
 /* the letters run together to the middle, and out of them comes the cursor */
-.rh-pen:is(:hover, :focus-visible) .rh-pen-word span { transform: translateX(calc((2.5 - var(--i)) * 0.85em)) scale(0.2); opacity: 0; transition-delay: calc(var(--i) * 12ms); }
-.rh-pen:is(:hover, :focus-visible) .rh-pen-icon { opacity: 1; scale: 1; transition: opacity 0.2s 0.1s ease-out, scale 0.45s 0.08s var(--ease-stamp); }
-.rh-pen:is(:hover, :focus-visible) .rh-pen-icon svg * { animation: pen-drawn 0.55s 0.1s ease-out both; }
+.rh-pen:is(:hover, :focus-visible, .is-peek) .rh-pen-word span { transform: translateX(calc((2.5 - var(--i)) * 0.85em)) scale(0.2); opacity: 0; transition-delay: calc(var(--i) * 12ms); }
+.rh-pen:is(:hover, :focus-visible, .is-peek) .rh-pen-icon { opacity: 1; scale: 1; transition: opacity 0.2s 0.1s ease-out, scale 0.45s 0.08s var(--ease-stamp); }
+.rh-pen:is(:hover, :focus-visible, .is-peek) .rh-pen-icon svg * { animation: pen-drawn 0.55s 0.1s ease-out both; }
 .rh-pen:active .rh-pen-icon { scale: 0.86; }
 /* that's your cursor in there now, so there aren't two of it */
 .press-pen-lean { transition: opacity 0.14s; }
@@ -825,7 +837,7 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
 .rh-opt legend { margin-bottom: 0.5rem; padding: 0; font-size: 0.6rem; opacity: 0.7; }
 .rh-pens { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; margin-bottom: 0.55rem; }
 .rh-cols .rh-opt:last-child { margin-bottom: 0; }
-.rh-credit { margin: 0.7rem 0 0; font-size: 0.55rem; opacity: 0.75; }
+.rh-credit { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; margin: 0.7rem 0 0; font-size: 0.6rem; opacity: 0.85; }
 .rh-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .rh-pen-pick {
   display: grid;

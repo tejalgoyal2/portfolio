@@ -139,6 +139,10 @@ export default function PageSettings() {
             <input type="checkbox" checked={s.sound} onChange={(e) => setSetting('sound', e.target.checked)} />
             <span>Sounds</span>
           </label>
+          <label className="rh-switch">
+            <input type="checkbox" checked={s.duck} onChange={(e) => setSetting('duck', e.target.checked)} />
+            <span>The duck</span>
+          </label>
         </fieldset>
 
         </div>
@@ -159,14 +163,19 @@ export default function PageSettings() {
           {finds.every((f) => isFound(f.key)) && <p className="rh-finds-all">You found everything. Thanks for playing.</p>}
         </fieldset>
         </div>
-        {prefs.fine && (
-          <p className="rh-credit">
-            Drawings by{' '}
-            <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
-              matita-dev/icons
-            </a>
-          </p>
-        )}
+        <p className="rh-credit">
+          <a href="https://github.com/tejalgoyal2/portfolio" target="_blank" rel="noopener noreferrer">
+            Source code on GitHub
+          </a>
+          {prefs.fine && (
+            <span>
+              Drawings by{' '}
+              <a href="https://github.com/matita-dev/icons" target="_blank" rel="noopener noreferrer">
+                matita-dev/icons
+              </a>
+            </span>
+          )}
+        </p>
       </div>
     </div>
   );
