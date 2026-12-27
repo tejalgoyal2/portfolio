@@ -9,15 +9,23 @@ My personal site, set like a newspaper that notices you're there. Your cursor is
 ## What's in it
 
 - **An opening.** On a first visit, Zenitsu from Demon Slayer comes in and cuts my name in two. It's staged live on the page with the real letters, not played back as a video.
-- **A cube that solves itself.** Scrolling down solves it, one of four 17-turn solves, and scrolling up does nothing. Twist it or shuffle it, however it stands, and it still gets solved by the end of the page.
-- **Headings that play.** Point at one. The O in HOMEWORK drops into a checkbox and gets ticked in red pen, and the Y in WHY is a slingshot.
+- **A cube that solves itself.** Scrolling down solves it, one of four 17-turn solves, and scrolling up does nothing. Twist it all you like and it still gets solved by the end of the page. Then you can shuffle it.
+- **Headings that play.** Point at one. The second O in HOMEWORK stretches into a checkbox, shoves its neighbours along and gets ticked. The Y in WHY shrugs, then turns into a slingshot. They keep going for as long as you're there.
 - **Project tiles that turn over.** Each lead project is a case file in real CSS 3D that flips to its full story in a wave of little scales, a different wave for each one.
 - **Certificates drawn by equations.** Each certificate and award has an equation of its own, drawn live, with one number you can change.
 - **A gratitude sheet.** Stamp a word you're grateful for anywhere on the sheet, anonymously, up to three a day. Turnstile, Workers AI moderation and D1 run it on Cloudflare's free plan.
+- **A duck.** It lives in the bottom-left corner and runs the support chat. It has never helped anyone. Nothing you type to it goes anywhere.
 - **Things to find.** A bug to catch, a van and a boulder, a car that isn't the little one. Page settings keeps score.
 - **A way in for AI agents.** [/agents](https://tgoyal.me/agents) is one plain page with everything and where to check it, the home page answers in markdown if asked, and there's a [resume.json](https://tgoyal.me/resume.json). The MCP server at `https://tgoyal.me/mcp` has a `match_role` tool that holds a job description up against the site and names the gaps.
 
 Every animation has a still version for reduced motion, and the touch version is designed rather than switched off.
+
+## How it stays quick
+
+- The front page loads first. The opening covers the wait while the rest is fetched and set, a section at a time.
+- It watches its own frame rate. A machine that can't keep up gets a slightly less sharp cube and fewer floating icons, not a slow page.
+- Nothing big is kept while it's off the screen.
+- An old tab checks for a newer edition, and fetches only the files that changed.
 
 ## Stack
 

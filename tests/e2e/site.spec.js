@@ -709,7 +709,7 @@ test('skills: scrolled past in a hurry they wait; stop there and they come in, a
     window.__lenis.scrollTo(to, { duration: 0.7, easing: (t) => t });
   });
   await page.waitForTimeout(1500);
-  expect(await landed()).toBe(0);
+  expect(await landed()).toBe(0); // (well out of sight, they're put away for when somebody's back)
   await scrollTo(page, '.skills', -60);
   await expect.poll(landed, { timeout: 12000 }).toBe(all);
   // well away, and back: they're put away, and come in once more
@@ -762,7 +762,7 @@ test('the cube: scrolling down solves it, up does nothing, and it can be shuffle
   await again.click();
   await expect.poll(() => cube(page).then((c) => c.left), { timeout: 5000 }).toBeGreaterThan(10);
   expect((await cube(page)).solved).toBe(false);
-  await expect(again).toHaveClass(/is-on/); // (big, so it can be shuffled again)
+  await expect(again).not.toHaveClass(/is-on/); // (mixed up already)
   expect(errors).toEqual([]);
 });
 
@@ -822,7 +822,7 @@ test('the strip can be pulled along, letting go of it does nothing, and neither 
   expect(context.pages()).toHaveLength(1);
 });
 
-test('headings: each does its one small thing when it’s pointed at, and is as it was after', async ({ page }) => {
+test('headings: each does its thing for as long as it’s pointed at, and is as it was after', async ({ page }) => {
   const errors = await open(page);
   for (const [section, wait] of [['about', 3200], ['experience', 3200], ['certificates', 4200], ['projects', 3600]]) {
     await scrollTo(page, `[data-section="${section}"]`, -60);
@@ -835,7 +835,9 @@ test('headings: each does its one small thing when it’s pointed at, and is as 
     await set.hover({ position: { x: 20, y: 30 } });
     expect(await moving()).toBeGreaterThan(0);
     await page.waitForTimeout(wait);
-    expect(await moving()).toBe(0);
+    await expect.poll(moving, { intervals: [50], timeout: 3000 }).toBeGreaterThan(0); // still at it
+    await page.mouse.move(5, 895);
+    await expect.poll(moving, { timeout: 5000 }).toBe(0);
     expect(await set.boundingBox()).toEqual(before);
     await expect(set.locator('.kh-pen')).toHaveCount(0);
   }
@@ -886,18 +888,13 @@ test('without scripts the page is all there, and the agents’ edition needs non
   await ctx.close();
 });
 
-test('the cube: whenever it’s big it can be shuffled, solved or not; at the end it’s solved, and that’s seen', async ({ page }) => {
+test('the cube: it’s only offered a shuffle when it’s solved and big; at the end it’s solved, and that’s seen', async ({ page }) => {
   await open(page);
   await page.waitForFunction(() => window.__cube && document.querySelector('.stage-canvas.is-ready'));
   const again = page.locator('.cube-again');
-  await expect(again).toHaveClass(/is-on/);
+  await page.waitForTimeout(1200);
+  await expect(again).not.toHaveClass(/is-on/); // mixed up already
   expect(await page.evaluate(() => window.__cube.solved)).toBe(false);
-  await again.click();
-  await page.waitForTimeout(2500);
-  await expect(again).toHaveClass(/is-on/); // it's still there after
-  // small, in the margin: just company
-  await scrollTo(page, '.skills');
-  await expect(again).not.toHaveClass(/is-on/);
   // however it was left, the end of the page is the end of the solve, stickers and all
   await page.evaluate(() => window.__lenis.scrollTo(document.documentElement.scrollHeight, { duration: 1 }));
   await expect(page.locator('.cube-confetti')).toBeAttached({ timeout: 15000 });
@@ -974,6 +971,61 @@ test('contact: the resume sits where the stamp was and opens over the page', asy
   await page.keyboard.press('Escape');
   await expect(win).not.toHaveAttribute('open', '');
   await expect(win.locator('iframe')).toHaveCount(0);
+});
+
+test('contact: the email is spelled out, and only put together when it’s wanted', async ({ page }) => {
+  await open(page);
+  const mail = page.locator('.contact a', { hasText: '[at]' });
+  await expect(mail).toContainText('[dot]');
+  expect(await page.content()).not.toMatch(/mailto:[^"]*@/);
+  await mail.focus();
+  await expect(mail).toHaveAttribute('href', /^mailto:.+@.+\..+/);
+});
+
+test('the duck: it has its say, never sends any of it anywhere, and can be sent away', async ({ page }) => {
+  const errors = await open(page);
+  const duck = page.locator('.dk');
+  await expect(duck).toBeInViewport({ ratio: 1, timeout: 12000 }); // it walks in
+  const asked = [];
+  page.on('request', (r) => asked.push(r.url()));
+  await duck.click({ force: true });
+  const chat = page.getByRole('dialog', { name: 'Chat with the duck' });
+  await expect(chat.locator('li:not(.is-typing)')).toHaveCount(1); // it says hello
+  for (const [i, text] of ['can you fix my bug', '<b>hi</b>'].entries()) {
+    await chat.getByRole('textbox').fill(text);
+    await page.keyboard.press('Enter');
+    await expect(chat.locator('li.is-me').last()).toHaveText(text);
+    await expect(chat.locator('li:not(.is-typing)')).toHaveCount(3 + i * 2, { timeout: 4000 });
+  }
+  expect(asked).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(chat).toHaveCount(0);
+  await page.locator('.rh-settings-btn').click();
+  await expect(page.locator('.rh-finds li.is-found')).toContainText(['Talk to the duck']);
+  await page.locator('.rh-panel').getByText('The duck', { exact: true }).click();
+  await expect(duck).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an old tab catches up: one reload when there’s a newer edition, and only one', async ({ page }) => {
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.route('**/edition.json', (r) => r.fulfill({ json: { edition: 'a-newer-one' } }));
+  await open(page);
+  await page.waitForTimeout(2500);
+  expect(loads).toBe(2);
+});
+
+test('the bug: it dares you to, and only till you’ve had a go', async ({ page }) => {
+  await open(page);
+  await scrollTo(page, '.projects', -40);
+  await expect(page.locator('.projects')).toContainText('bet you can’t click me', { timeout: 9000 });
+  await page.evaluate(() => localStorage.setItem('press-finds', JSON.stringify(['bug'])));
+  await page.reload();
+  await page.waitForTimeout(1500);
+  await scrollTo(page, '.projects', -40);
+  await page.waitForTimeout(5000);
+  await expect(page.locator('.projects')).not.toContainText('bet you can’t click me');
 });
 
 test('contact: the closing line is mine, and the colophon has no ©', async ({ page }) => {

@@ -12,6 +12,6 @@ describe('film', () => {
     expect(easing(2)).toBe(1);
     expect(easing(11)).toBe(1);
     expect(easing(16)).toBeCloseTo(0.75, 2);
-    expect(easing(200)).toBe(0.6);
+    expect(easing(200)).toBe(0.42);
   });
 });
