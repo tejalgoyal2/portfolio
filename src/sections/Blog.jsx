@@ -4,7 +4,7 @@ import { scroll } from '../life/scroll';
 import { prefs } from '../life/prefs';
 import { BLOG_POSTS } from '../data/blog';
 import { createTow } from '../life/tow';
-import { onLayout } from '../life/layout';
+import { onSeen } from '../life/seen';
 import KineticHeadline from '../press/KineticHeadline';
 import { session } from '../life/store';
 
@@ -25,18 +25,16 @@ import { session } from '../life/store';
  * The strip feels the page move: scroll speed quickens the crawl (smoothly), which
  * settles back to its idle pace as the page stops.
  *
- * The first time the strip is well into view (once a visit), the posts are
- * flown in: a little plane comes in at the right edge towing a banner, with the
- * first clipping roped on behind it and the rest following, and crosses the
- * spread (src/life/tow.js draws it). Once the first card is where it rests the
- * plane lets go and carries on off the left edge, and the strip, still moving
- * at the plane's speed, eases down into its crawl. Scroll away mid-flight, or
- * grab the strip, and it lets go there and then.
+ * Once a visit, when the whole strip's on the screen and the reader's stopped there, a
+ * little plane comes over from the right with a banner behind it and a rope hanging off that.
+ * The rope catches one of the clippings as it goes by, and the plane pulls the strip along
+ * with it before it lets go and carries on off the left edge; the strip, still moving at the
+ * plane's speed, eases down into its crawl (src/life/tow.js draws it). The clippings are there
+ * all along: the plane's a bit of fun on top, so it doesn't matter who misses it. (It used to
+ * bring them, and anybody who stopped early looked at an empty spread. Tejal, 2026-12-26.)
  *
- * The strip loops, one set of posts after the other; until it has caught up
- * with its first card after the flight there's nothing to its left yet, so a
- * drag or a swipe moves it as it is and never jumps it a whole set along. Let
- * go of a drag and it glides on at the speed you threw it, then settles.
+ * The strip loops, one set of posts after the other. Let go of a drag and it glides on at
+ * the speed you threw it, then settles.
  */
 const CRAWL = 27; // px/s at rest
 const TOWED_KEY = 'press-towed';
@@ -63,20 +61,15 @@ export default function Blog() {
   const wheelRef = useRef(false); // true briefly after a horizontal wheel — pauses auto
   const tiltFrame = useRef(0);
   const tiltData = useRef(null);
-  const towRef = useRef(null); // the flight, while there is one: { phase, letGo() }
-  const loopRef = useRef({ period: 0, filled: true }); // one set's length; whether the strip has caught up since the flight
+  const towRef = useRef(null); // the plane: { holding, letGo() }
+  const loopRef = useRef({ period: 0 }); // one set's length
   const flingRef = useRef(null); // px/s a drag was let go at, for the ticker to pick up
 
-  // where the strip is, kept within one set; until it has caught up after the
-  // flight it may sit short of its first card, and that's left as it is
+  // where the strip is, kept within one set (but not while the plane has hold of a clipping:
+  // there are two sets, so there's room, and it's the same clipping all the way)
   const wrap = (o) => {
-    const loop = loopRef.current;
-    if (!loop.filled) {
-      if (o < 0) return o;
-      loop.filled = true;
-    }
-    const P = loop.period;
-    return P > 0 ? ((o % P) + P) % P : o;
+    const P = loopRef.current.period;
+    return P > 0 && !towRef.current?.holding ? ((o % P) + P) % P : o;
   };
 
   const [reduced] = useState(
@@ -124,106 +117,67 @@ export default function Blog() {
     let a = 0;
     let boost = 0;
 
-    // ---- the tow: waiting for the strip to come into view, flying, letting go, gone
+    // ---- the plane: over it comes, catches a clipping, pulls, lets go, and it's gone
     const section = container.parentElement;
-    const first = cards[0];
     let tow = null;
-    let flight = null;
+    let flight = null; // { t, x, v, card, loose, phase: 'in' | 'tow' | 'away' }
     let geo = null;
-    // the first card's resting place in the section (its box, less the strip's current slide)
     const measureTow = () => {
-      if (!first) return;
-      const sr = section.getBoundingClientRect();
-      const cr = first.getBoundingClientRect();
-      geo = { W: section.clientWidth, left: cr.left - sr.left + offsetRef.current, top: cr.top - sr.top, small: geo?.small ?? section.clientWidth < 720 };
+      const [sr, cr] = [section.getBoundingClientRect(), container.getBoundingClientRect()];
+      geo = { W: section.clientWidth, left: cr.left - sr.left, top: cards[0].getBoundingClientRect().top - sr.top, small: section.clientWidth < 720, lefts: cards.map((c) => c.offsetLeft) };
     };
-    let offTowLayout = () => {};
-    if (first && !towedYet()) {
-      measureTow();
-      offTowLayout = onLayout(measureTow);
-      flight = { phase: 'wait', t: 0, x: 0, unhook: 0 };
-      offsetRef.current = -(geo.W * 1.6 + 600); // the cards wait off to the right
-      loop.filled = false;
-      strip.style.transform = `translateX(${-offsetRef.current}px)`;
-    }
-    const speed = () => (geo.small ? 270 : 380); // px/s: quick enough to feel flown, slow enough to watch
+    const at = (k) => geo.left + geo.lefts[k] - offsetRef.current; // where a clipping is in the section
+    const speed = () => (geo.small ? 300 : 460); // px/s: quick enough to feel flown, slow enough to watch
     const takeOff = () => {
-      if (!flight || flight.phase !== 'wait') return;
-      if (!tow) tow = createTow(section, { small: geo.small });
-      flight.phase = 'tow';
-      flight.t = 0;
-      hoverRef.current = false; // a cursor resting on the strip doesn't hold the flight, or the crawl after it
-      flight.x = geo.W + 24; // the tail, just past the right edge: the nose shows at once
+      if (!cards.length || towedYet()) return;
+      measureTow();
+      tow ||= createTow(section, { small: geo.small });
+      flight = { phase: 'in', t: 0, x: geo.W + 24, v: speed(), card: -1, loose: 1, end: 0 }; // (its nose shows at once)
     };
     const letGo = () => {
-      if (!flight || flight.phase !== 'tow') return;
+      if (flight?.phase !== 'tow') return;
       flight.phase = 'away';
-      // the strip keeps the plane's speed, and the crawl's spring brings it down
-      v = speed();
-      a = 0;
-      session.set(TOWED_KEY, '1');
+      flight.end = at(flight.card) - flight.x; // (the rope goes with the plane now)
+      a = 0; // the strip keeps its speed, and the crawl's spring brings it down
     };
-    const land = () => {
-      // gone: off the edge, or the section left the screen mid-flight
-      if (flight?.phase === 'wait' || flight?.phase === 'tow') {
-        offsetRef.current = 0;
-        loop.filled = true;
-        v = CRAWL;
-        a = 0;
-        session.set(TOWED_KEY, '1');
-      }
+    const gone = () => {
       tow?.hide();
       flight = null;
     };
-    towRef.current = { letGo, get phase() { return flight?.phase; } };
-    const ready = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) takeOff();
-      },
-      { threshold: 0.5, rootMargin: '0px 0px -12% 0px' }
-    );
-    if (flight) ready.observe(container);
+    towRef.current = { letGo, get holding() { return flight?.phase === 'tow'; } };
+    const offSeen = towedYet() ? () => {} : onSeen(container, takeOff, { part: 0.92, calm: 60 });
 
     const flyTick = (dt) => {
-      flight.t += dt;
-      const sp = speed();
-      flight.x -= sp * dt;
-      const y = geo.top - (geo.small ? 34 : 48) + Math.sin(flight.t * 2.3) * (geo.small ? 3 : 4);
-      if (flight.phase === 'tow') {
-        // the card hangs back the rope's length behind the plane's tail
-        const cardX = flight.x + tow.size.len;
-        offsetRef.current = geo.left - cardX;
-        // it lets go a fifth of the way from the left edge (or as the card reaches
-        // its place, if that comes first), so you see the rope drop and the plane leave
-        if (offsetRef.current >= 0) offsetRef.current = 0;
-        if (offsetRef.current >= 0 || flight.x <= geo.W * 0.2) letGo();
-      } else {
-        flight.unhook = Math.min(1, flight.unhook + dt / 0.7);
+      const f = flight;
+      f.t += dt;
+      const tail = f.x + tow.size.len; // where the end of the rope is
+      if (f.phase === 'in' && tail < geo.W * 0.7) {
+        // it catches the clipping it's just gone over
+        f.card = geo.lefts.findIndex((_, k) => at(k) > tail - 40);
+        if (f.card >= 0) {
+          f.phase = 'tow';
+          session.set(TOWED_KEY, '1');
+        }
       }
-      const cardX = geo.left - offsetRef.current;
-      tow.draw({ x: flight.x, y, cardX, cardY: geo.top + 2, unhook: flight.unhook, t: flight.t });
+      // it feels the weight as the rope goes tight, and pulls through it
+      f.v += ((f.phase === 'tow' ? speed() * 0.86 : speed()) - f.v) * (1 - Math.exp(-6 * dt));
+      f.x -= f.v * dt;
+      f.loose += ((f.phase === 'tow' ? 0 : 1) - f.loose) * (1 - Math.exp(-(f.phase === 'tow' ? 22 : 5) * dt));
+      if (f.phase === 'tow' && f.x < geo.W * 0.16) letGo();
+      const y = geo.top - (geo.small ? 34 : 48) + Math.sin(f.t * 2.3) * (geo.small ? 3 : 4);
+      const cardX = f.phase === 'tow' ? at(f.card) : f.phase === 'away' ? f.x + f.end : tail;
+      tow.draw({ x: f.x, y, cardX, cardY: geo.top + 2, unhook: f.loose, t: f.t });
       // off the left edge, banner and all
-      if (flight.x + tow.size.rope + tow.size.banner + 40 < 0) land();
+      if (f.x + tow.size.rope + tow.size.banner + 40 < 0) gone();
     };
 
     const tick = (time, deltaMs) => {
       if (!visibleRef.current) {
-        // scrolled away mid-flight: the posts are simply there when you come back
-        if (flight && flight.phase !== 'wait') land();
+        if (flight) gone(); // (scrolled away: nobody's watching it any more)
         return;
       }
       const dt = Math.min(0.05, deltaMs / 1000);
       if (half <= 0) return;
-      if (flight?.phase === 'wait') return;
-      if (flight?.phase === 'tow') {
-        flyTick(dt);
-        const next = `translateX(${(-offsetRef.current).toFixed(2)}px)`;
-        if (next !== wrote) {
-          wrote = next;
-          strip.style.transform = next;
-        }
-        return;
-      }
       if (flight) flyTick(dt);
       const held = hoverRef.current || dragRef.current.active || wheelRef.current;
       boost += (Math.min(Math.abs(scroll.v) * 0.22, 320) - boost) * (1 - Math.exp(-2.5 * dt));
@@ -235,8 +189,14 @@ export default function Blog() {
         flingRef.current = null;
       }
       const [k, c] = held ? [10, 6.4] : [2.6, 3.4];
-      a += (k * (target - v) - c * a) * dt;
-      v += a * dt;
+      if (flight?.phase === 'tow') {
+        // pulled along: it comes up to the plane's speed as the rope goes tight
+        v += (flight.v - v) * (1 - Math.exp(-7 * dt));
+        a = 0;
+      } else {
+        a += (k * (target - v) - c * a) * dt;
+        v += a * dt;
+      }
       if (held && Math.abs(v) < 0.4) v = a = 0;
       if (!dragRef.current.active && !wheelRef.current) offsetRef.current = wrap(offsetRef.current + v * dt);
       const next = `translateX(${(-offsetRef.current).toFixed(2)}px)`;
@@ -274,8 +234,7 @@ export default function Blog() {
     return () => {
       gsap.ticker.remove(tick);
       io.disconnect();
-      ready.disconnect();
-      offTowLayout();
+      offSeen();
       tow?.destroy();
       towRef.current = null;
       sized.disconnect();
@@ -293,8 +252,8 @@ export default function Blog() {
   // killed navigation on the card links. A plain click never captures, so the
   // browser's normal click-through to the anchor is left alone.
   const onPointerDown = (e) => {
-    // grabbing the strip mid-flight: the plane lets go of it there and then
-    if (towRef.current?.phase === 'tow') towRef.current.letGo();
+    // grabbing the strip while it's being pulled: the plane lets go of it there and then
+    towRef.current?.letGo();
     dragRef.current = {
       active: true,
       startX: e.clientX,

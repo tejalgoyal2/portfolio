@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import KineticHeadline from '../press/KineticHeadline';
 import Resume from '../press/Resume';
+import { onSeen } from '../life/seen';
 import RoadCar from '../press/RoadCar';
 import GratefulFor from '../press/GratefulFor';
 // the marks themselves (src/life/brands, from thesvg, MIT — see its LICENSE), as plain asset URLs
@@ -23,16 +24,21 @@ import linkedinIcon from '../life/brands/linkedin.svg?url';
  * drives in along the road. Reveal is pure progressive enhancement with
  * zero ScrollTrigger dependency: the content is fully visible by default (no-JS
  * / reduced-motion). Only when JS runs with motion allowed do we add
- * `contact--anim` (which hides the blocks in CSS) and let an IntersectionObserver
- * stagger them back in. Worst case is the entrance not playing — never a blank
- * red screen. The headline uses KineticHeadline's `inview` mode for the same
- * reason.
+ * `contact--anim` (which hides the blocks in CSS), and they come back as soon as
+ * any of the heading shows (src/life/seen.js): never a blank red screen.
  */
+// (the address is only ever put together when somebody goes for it, so it isn't lying about in
+// the page for whatever collects them)
+const ADDRESS = ['itejalgoyal', 'gmail', 'com'];
 const LINKS = [
-  { name: 'Email', href: 'mailto:itejalgoyal@gmail.com', text: 'itejalgoyal@gmail.com', icon: gmailIcon },
+  { name: 'Email', mail: true, href: '#contact', text: `${ADDRESS[0]} [at] ${ADDRESS[1]} [dot] ${ADDRESS[2]}`, icon: gmailIcon },
   { name: 'GitHub', href: 'https://github.com/tejalgoyal2', text: 'github.com/tejalgoyal2', icon: githubIcon, external: true },
   { name: 'LinkedIn', href: 'https://www.linkedin.com/in/tejalgoyal', text: 'linkedin.com/in/tejalgoyal', icon: linkedinIcon, external: true },
 ];
+
+const mailTo = (e) => (e.currentTarget.href = `mailto:${ADDRESS[0]}@${ADDRESS[1]}.${ADDRESS[2]}`);
+const going = ({ mail, external }) =>
+  mail ? { onPointerDown: mailTo, onFocus: mailTo, onClick: mailTo } : external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
 
 export default function Contact() {
   const rootRef = useRef(null);
@@ -45,18 +51,7 @@ export default function Contact() {
 
     root.classList.add('contact--anim');
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          root.classList.add('is-in');
-          io.disconnect();
-        }
-      },
-      { threshold: 0.2 }
-    );
-    io.observe(root);
-
-    return () => io.disconnect();
+    return onSeen(root.querySelector('.contact-hd'), () => root.classList.add('is-in'), { part: 0.15, by: 0.85, passed: true });
   }, []);
 
   return (
@@ -72,7 +67,6 @@ export default function Contact() {
               font="impact"
               className="contact-title"
               spread={false}
-              inview
               play="quote"
             >
               LET&rsquo;S TALK
@@ -89,7 +83,7 @@ export default function Contact() {
             </div>
 
             <ul className="contact-classified">
-              {LINKS.map(({ name, href, text, icon, external }) => (
+              {LINKS.map(({ name, href, text, icon, ...how }) => (
                 <li className="contact-line" key={name}>
                   {/* the mark is a way in too (the text link carries the name for screen readers) */}
                   <a
@@ -98,7 +92,7 @@ export default function Contact() {
                     tabIndex={-1}
                     aria-hidden="true"
                     data-pen="rocket"
-                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    {...going(how)}
                   >
                     <img src={icon} alt="" width="22" height="22" loading="lazy" />
                   </a>
@@ -106,7 +100,7 @@ export default function Contact() {
                     href={href}
                     className="contact-line-link"
                     data-pen="rocket"
-                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    {...going(how)}
                   >
                     <span className="sr-only">{name}: </span>
                     {text}

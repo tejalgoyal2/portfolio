@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { headPlay } from '../life/headPlay';
+import { onSeen } from '../life/seen';
 import { session } from '../life/store';
 
 /**
@@ -13,10 +14,9 @@ import { session } from '../life/store';
  *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)   misregister: bool
  *   play: the one small thing it does when it's pointed at (src/life/headPlay.js), different for each
  *   a line break in the text is a line break in the headline
- *   inview: play on an IntersectionObserver instead of a ScrollTrigger — use it
- *   on terminal/edge sections where ScrollTrigger's computed start can fail to
- *   fire under Lenis, which would otherwise strand the glyphs at opacity 0.
- *
+ *   It sets itself as soon as somebody's slowed down with it on the screen, or once it's a
+ *   good way up, whichever's first (src/life/seen.js): a headline that isn't there yet is a
+ *   hole in the page, wherever they've stopped.
  */
 export default function KineticHeadline({
   children,
@@ -26,7 +26,6 @@ export default function KineticHeadline({
   className = '',
   spread = true,
   intro = false,
-  inview = false,
   play = null,
 }) {
   const rootRef = useRef(null);
@@ -45,14 +44,7 @@ export default function KineticHeadline({
         gsap.set(chars, { opacity: 1, yPercent: 0, rotateZ: 0 });
         return;
       }
-      // intro waits for the loader; inview plays off an IntersectionObserver;
-      // everything else rides a one-shot ScrollTrigger.
-      const useIO = inview && !intro;
-      const tl = gsap.timeline({
-        paused: intro || useIO,
-        scrollTrigger:
-          intro || useIO ? undefined : { trigger: root, start: 'top 82%', once: true },
-      });
+      const tl = gsap.timeline({ paused: true });
       tl.fromTo(
         chars,
         { yPercent: 115, opacity: 0, rotateZ: () => gsap.utils.random(-7, 7) },
@@ -97,19 +89,7 @@ export default function KineticHeadline({
           window.addEventListener('press:loaded', start, { once: true });
           detach = () => window.removeEventListener('press:loaded', start);
         }
-      } else if (useIO) {
-        const io = new IntersectionObserver(
-          (entries) => {
-            if (entries.some((e) => e.isIntersecting)) {
-              tl.play(0);
-              io.disconnect();
-            }
-          },
-          { threshold: 0.25 }
-        );
-        io.observe(root);
-        detach = () => io.disconnect();
-      }
+      } else detach = onSeen(root, () => tl.play(0), { part: 0.6, by: 0.74, passed: true });
     }, root);
 
     return () => {
@@ -117,7 +97,7 @@ export default function KineticHeadline({
       still?.();
       ctx.revert();
     };
-  }, [text, misregister, spread, intro, inview, play]);
+  }, [text, misregister, spread, intro, play]);
 
   return (
     <Tag ref={rootRef} className={`kinetic kinetic--${font} ${className}`} aria-label={text.replace('\n', ' ')}>

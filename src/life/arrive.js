@@ -17,8 +17,8 @@ gsap.registerPlugin(ScrollTrigger);
  * The nameplate stays put and simply scrolls away, like the masthead it is.
  *
  * All of it is scrubbed to the scroll, so it plays backwards as you scroll
- * back up. An arrival finishes while the block is still low on the screen
- * (top at 72%) and an exit only starts once its bottom is in the top fifth, so
+ * back up. An arrival is over while the block's top is still at the foot of the
+ * screen (88%), so wherever somebody stops there's nothing half there, and an exit only starts once its bottom is in the top fifth, so
  * nothing moves in the zone where you're reading. Transforms and opacity only,
  * through CSS variables (--ax/--ay/--ar/--as/--ao in, --dx/--dy/--dr/--ds/--do
  * out, composed in press.css), so they never fight a block's own hover
@@ -37,7 +37,7 @@ gsap.registerPlugin(ScrollTrigger);
  * container, which moves its children with a stagger.
  */
 
-const IN = { start: 'top 98%', end: 'top 72%' };
+const IN = { start: 'top 100%', end: 'top 88%' };
 const OUT = { start: 'bottom 22%', end: 'bottom 0%' };
 const rnd = (a, b) => a + Math.random() * (b - a);
 

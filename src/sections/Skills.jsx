@@ -3,6 +3,7 @@ import { SKILL_NODES, SKILL_USED } from '../data/skills';
 import KineticHeadline from '../press/KineticHeadline';
 import { startSkillArrive } from '../life/skillArrive';
 import { afterPrint } from '../life/idle';
+import { onLayout } from '../life/layout';
 import { prefs } from '../life/prefs';
 
 /**
@@ -16,6 +17,8 @@ import { prefs } from '../life/prefs';
  * How it goes: when somebody slows down here the skills fly in as their icons and turn into
  * words (src/life/skillArrive.js); if they leave and come back, they do it again. Point at
  * one and it rolls over to its icon, and the line under the headline changes to it.
+ * They're faintly there from the start, and go straight past at speed and they don't fly at
+ * all: this section used to stand empty for whoever stopped a little early.
  * Left alone, one rolls over by itself now and then, until somebody's tried it.
  * Not used yet: a skill lighting up the projects it was used in.
  */
@@ -29,8 +32,19 @@ const REEL = [[prefs.fine ? 'Point at one' : 'Tap one', 'to see where I’ve use
  * past everything in between: too much. Tejal, 2026-12-25.)
  */
 function Reels({ at, was }) {
+  const ref = useRef(null);
+  // the second window starts where the words in the first one end
+  useLayoutEffect(() => {
+    const fit = () => {
+      const words = document.createRange();
+      words.selectNodeContents(ref.current.querySelector('.reel-strip .is-now'));
+      ref.current.style.setProperty('--wide', `${Math.ceil(words.getBoundingClientRect().width)}px`);
+    };
+    fit();
+    return onLayout(fit); // (another size, or its face has come in)
+  }, [at]);
   return (
-    <div className={`reels${at ? ' is-on' : ''}`} aria-hidden="true">
+    <div ref={ref} className={`reels${at ? ' is-on' : ''}`} aria-hidden="true">
       {[0, 1].map((side) => (
         <div className="reel-window" key={side}>
           <ul className="reel-strip">

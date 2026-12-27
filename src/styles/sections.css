@@ -346,6 +346,10 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   letter-spacing: 0.005em;
   text-transform: uppercase;
 }
+/* a short window: all of it, still */
+@media (min-width: 721px) and (max-height: 720px) {
+  .mast-headline { font-size: clamp(2.6rem, min(7.3vw, 11.5svh), 7rem); }
+}
 .mast-deck {
   margin-top: clamp(1.1rem, 2vw, 1.7rem);
   max-width: 52ch;
@@ -700,9 +704,10 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   --row: calc(var(--rows) * var(--line) * 1em);
   --rows: 1;
   display: grid;
-  /* wide enough for the longest name, once there's a name in it */
-  grid-template-columns: 5.6em minmax(0, 1fr);
-  transition: grid-template-columns 0.5s var(--ease-set), color 0.3s;
+  /* the first is as wide as what's in it (Skills.jsx measures it), so the two always read as one line */
+  grid-template-columns: var(--wide, 6em) minmax(0, 1fr);
+  column-gap: 0.27em;
+  transition: grid-template-columns 0.36s cubic-bezier(0.22, 1, 0.36, 1), column-gap 0.36s, color 0.3s;
   margin-top: 0.9rem;
   font-family: var(--font-read);
   font-size: clamp(1.1rem, 1.45vw, 1.3rem);
@@ -724,11 +729,11 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .reel-strip li.was { translate: 0 -100%; }
 .reel-window + .reel-window .reel-strip li { transition-delay: 0.045s; }
 .reel-window:first-child li { white-space: nowrap; }
-.reels.is-on { grid-template-columns: 10em minmax(0, 1fr); color: var(--ink); }
+.reels.is-on { column-gap: 0.8em; color: var(--ink); }
 .reel-window:first-child li:not(:first-child) { font-weight: 700; color: var(--red); }
 @media (max-width: 1000px) { .reels { --rows: 2; } }
-@media (max-width: 720px) { .reels, .reels.is-on { grid-template-columns: 1fr; } .reel-window:first-child { --row: calc(var(--line) * 1em); height: var(--row); } }
-@media (prefers-reduced-motion: reduce) { .reel-strip li { transition: none !important; } }
+@media (max-width: 720px) { .reels { grid-template-columns: 1fr; } .reel-window:first-child { --row: calc(var(--line) * 1em); height: var(--row); } }
+@media (prefers-reduced-motion: reduce) { .reels, .reel-strip li { transition: none !important; } }
 
 .skill-index {
   display: grid;
@@ -782,9 +787,9 @@ html.fonts-pending .mast-plate { visibility: hidden; }
   transition: color 0.16s var(--ease-set), background 0.16s var(--ease-set),
     opacity 0.16s var(--ease-set), transform 0.16s var(--ease-set);
 }
-/* the arrival (src/life/skillArrive.js): slugs wait unseen until their icon lands */
+/* the arrival (src/life/skillArrive.js): the words wait, faint, for the icon that inks them */
 .skill { position: relative; cursor: pointer; }
-.skills-await .skill:not(.is-landed) { opacity: 0; }
+.skills-await .skill:not(.is-landed) { opacity: 0.22; }
 .skill-flyers { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .skill-flyer {
   position: absolute;

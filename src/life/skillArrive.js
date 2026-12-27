@@ -7,8 +7,10 @@ import { SKILL_ICONS } from '../data/skillIcons';
 
 /**
  * The skills arrive as their own icons, assembling like type being set from
- * a scattered case. Each group waits until you're there and have slowed down:
- * scrolling past at speed doesn't use it up. Go a good way off and it's put away
+ * a scattered case. Each group sets off the moment it's on the screen and you've slowed
+ * down. Scroll past at speed and it's simply there, without the show, and if you go on
+ * while they're still flying they drop into place at once: nothing's left empty, and nothing
+ * flies about over the next section. Go a good way off and it's put away
  * again, and it's quicker the next time you're back. Its icons come in all at
  * once from every side — one from the left, the next from the right, one from
  * far behind on the left (small, growing), one from past your shoulder on the
@@ -18,9 +20,8 @@ import { SKILL_ICONS } from '../data/skillIcons';
  * like a sort into the stick: the icon shrinks away as the cell sets in place
  * with a small give.
  *
- * The cells are hidden from the very first paint until their icon lands
- * (Skills.jsx sets that up before anything is drawn), so you never see them
- * first.
+ * Until its icon lands a cell is only faintly there (from the very first paint:
+ * Skills.jsx sets that up), so there's never an empty column to look at.
  *
  * Afterwards a cell shows its icon when asked — point at it, tap it, or let a
  * click's ripple on the paper nearby pass through it: the word rolls up out
@@ -46,8 +47,8 @@ const DIRS = [
   { k: 'behind-right', s: 0.2 },
   { k: 'front-left', s: 2.6 },
 ];
-const WAVE_GAP = 420; // ms at least between one group's arrival and the next
-const CALM = 420; // px/s: slower than this, and somebody's reading
+const WAVE_GAP = 170; // ms at least between one group's arrival and the next
+const CALM = 520; // px/s: slower than this, and somebody's reading
 const HINT = [2300, 3900]; // ms between one rolling over by itself and the next
 const KNOWS = 3; // skills tried before there's nothing left to hint at
 const NEAR_WAVE = 260; // px: cells this close to a ripple show their icons
@@ -144,17 +145,36 @@ export function startSkillArrive(section) {
   const waiting = new Set();
   const look = (dt) => {
     calmFor = Math.abs(scroll.v) < CALM ? calmFor + dt : 0;
-    if (calmFor < 90 || !waiting.size || document.hidden) return;
+    if (document.hidden) return;
+    // moved on: whatever's still in the air lands
+    if (layer && section.getBoundingClientRect().bottom < scroll.vh * 0.42) settleAll();
+    if (!waiting.size) return;
     const now = performance.now();
-    if (now < nextAt) return;
     for (const c of waiting) {
       const r = cats[c].getBoundingClientRect();
-      if (r.top > scroll.vh * 0.8 || r.bottom < 60) continue;
+      if (r.top > scroll.vh * 0.96) continue;
+      if (r.bottom < scroll.vh * 0.3) {
+        // gone by already: there, and no fuss
+        const all = waiting.size === cats.length;
+        waiting.delete(c);
+        if (all) landedCount = 0;
+        cats[c].querySelectorAll('.skill').forEach(landed);
+        continue;
+      }
+      if (!calmFor || now < nextAt) continue;
       waiting.delete(c);
       nextAt = now + (quick ? WAVE_GAP * 0.5 : WAVE_GAP);
-      loadIcons().then(() => assemble(c));
+      Promise.race([loadIcons(), new Promise((r) => setTimeout(r, 600))]).then(() => assemble(c)); // (no icons yet: the words come by themselves)
       return;
     }
+  };
+  /** All of them where they belong, now. */
+  const settleAll = () => {
+    timers.forEach(clearTimeout);
+    timers.clear();
+    layer?.remove();
+    layer = null;
+    cats.forEach((cat, c) => waiting.has(c) || cat.querySelectorAll('.skill').forEach(landed));
   };
   // put away, to be done again
   const reset = () => {
@@ -230,14 +250,14 @@ export function startSkillArrive(section) {
     const vh = window.innerHeight;
     const mine = [...cats[c].querySelectorAll('.skill')];
     // whatever happens (an icon that never loads), this group isn't left empty
-    later(() => mine.forEach((sl) => landed(sl)), mine.length * 60 + 3500);
+    later(() => mine.forEach((sl) => landed(sl)), mine.length * 40 + 2400);
     mine.forEach((slug, i) => {
       if (slug.classList.contains('is-landed')) return;
       const url = urls?.[slug.dataset.skill];
       const r = slug.getBoundingClientRect();
       const slot = { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 };
-      const delay = i * (quick ? 34 : 60) + rnd(0, 80);
-      const dur = quick ? rnd(820, 1000) : rnd(1300, 1600);
+      const delay = i * (quick ? 22 : 34) + rnd(0, 50);
+      const dur = quick ? rnd(620, 760) : rnd(920, 1120);
       if (!url) {
         later(() => setIn(slug), delay + dur * 0.8);
         return;
@@ -279,7 +299,7 @@ export function startSkillArrive(section) {
     landed(slug);
     slug.animate(
       [
-        { transform: 'scale(0.86)', opacity: 0 },
+        { transform: 'scale(0.86)', opacity: 0.22 },
         { transform: 'scale(1.04)', opacity: 1, offset: 0.55 },
         { transform: 'scale(1)', opacity: 1 },
       ],

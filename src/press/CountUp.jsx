@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
+import { onSeen } from '../life/seen';
 
 /**
  * A headline number that counts up once as it scrolls into view ("163+",
@@ -35,20 +36,11 @@ export default function CountUp({ value }) {
       paused: true,
       onUpdate: () => (el.textContent = fmt(counter.n)),
     });
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          tween.play();
-          io.disconnect();
-        }
-      },
-      // everything above the fold counts too, so a fast scroll past never leaves a 0 behind
-      { rootMargin: '100000px 0px -12% 0px' }
-    );
-    io.observe(el);
+    // when it's looked at; and passed at speed it counts too, so there's never a 0 left behind
+    const off = onSeen(el, () => tween.play(), { part: 1, by: 0.8, passed: true });
 
     return () => {
-      io.disconnect();
+      off();
       tween.kill();
       el.textContent = value;
       el.style.minWidth = '';
