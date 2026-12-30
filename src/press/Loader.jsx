@@ -141,8 +141,8 @@ export default function Loader() {
         .fromTo(
           '.loader-plate',
           { clipPath: 'inset(0 100% 0 0)', opacity: 1 },
-          { clipPath: 'inset(0 0% 0 0)', duration: 0.95, ease: 'power2.inOut' },
-          0.15
+          { clipPath: 'inset(0 0% 0 0)', duration: 0.8, ease: 'power2.inOut' },
+          0.1
         )
         // registration settle
         .fromTo('.loader-plate', { scale: 1.025 }, { scale: 1, duration: 0.7, ease: 'power3.out' }, '<')
@@ -150,8 +150,8 @@ export default function Loader() {
         .fromTo(
           '.loader-ghost',
           { clipPath: 'inset(0 100% 0 0)', x: 5, y: 4, opacity: 0.85 },
-          { clipPath: 'inset(0 0% 0 0)', x: 0, y: 0, opacity: 0, duration: 1, ease: 'power2.inOut' },
-          0.24
+          { clipPath: 'inset(0 0% 0 0)', x: 0, y: 0, opacity: 0, duration: 0.85, ease: 'power2.inOut' },
+          0.17
         )
         // edition line stamps
         .fromTo(
@@ -166,7 +166,7 @@ export default function Loader() {
           if (home.length) warmType(home);
           cue('ready');
         }, 0.2)
-        .add(enter, 0.92);
+        .add(enter, 0.75);
     }, root);
 
     // and whatever goes wrong, nobody's kept waiting for the page behind it

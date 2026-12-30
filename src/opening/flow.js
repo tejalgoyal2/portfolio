@@ -15,7 +15,7 @@
  */
 
 // seconds. A spot sets off after `hang`, plus its share of `row` (T first, L last)
-export const T = { hang: 0.3, row: 0.34, late: 0.07, fly: 0.92, settle: 0.5 };
+export const T = { hang: 0.2, row: 0.28, late: 0.06, fly: 0.84, settle: 0.46 };
 export const LAST = T.hang + T.row + T.late + T.fly + T.settle;
 export const RHO = 0.03; // how readily halves join, in cap heights
 

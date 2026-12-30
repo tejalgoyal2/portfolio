@@ -197,8 +197,8 @@ export const rally = aloud((t, out) => {
  * has two in it: the slash, and the blade going home, which is a scrape along the
  * mouth of the sheath, laid together from the steel in the shot, and its click.
  */
-const SLASH = { from: 0.05, len: 1.1, pan: [0.75, -0.75], level: 0.33 }; // it goes by, right to left
-const SHEATHE = { from: 1.25, len: 1.3, pan: [-0.3, 0.12], level: 0.4 };
+const SLASH = { from: 0.05, len: 0.95, pan: [0.75, -0.75, 0.3], level: 0.33, ring: 0.36 }; // it goes by, right to left, and its ring's out of the way before the sword's home
+const SHEATHE = { from: 1.25, len: 1.3, pan: [-0.3, 0.12, 0.6], level: 0.4 };
 let sword = null;
 let playing = [];
 let loud = 1; // how much of its level it gets
@@ -216,12 +216,13 @@ export function warmSword() {
       const d = buffer.getChannelData(0);
       const first = d.findIndex((v) => Math.abs(v) > 0.004) / buffer.sampleRate;
       sword = { buffer, late: first - SLASH.from };
-      swing({ ...SLASH, len: 0.01, level: 0 }); // (once, unheard: the first time takes longest)
+      swing({ ...SLASH, len: 0.01, level: 0, ring: 0 }); // (once, unheard: the first time takes longest)
     })
     .catch(() => (sword = null));
 }
 
-function swing({ from, len, pan: [a, b], level }) {
+/** `pan`: from, to, and how long it takes; `ring`: when it starts to die away, if not by itself. */
+function swing({ from, len, pan: [a, b, over], level, ring }) {
   if (!settings.sound || !loud || !sword?.buffer) return;
   try {
     const t = ac.currentTime;
@@ -229,9 +230,14 @@ function swing({ from, len, pan: [a, b], level }) {
     src.buffer = sword.buffer;
     const g = ac.createGain();
     g.gain.value = level * loud;
+    if (ring) {
+      g.gain.setValueAtTime(level * loud, t + ring);
+      g.gain.linearRampToValueAtTime(level * loud * 0.18, t + ring + 0.22);
+      g.gain.linearRampToValueAtTime(0, t + len);
+    }
     const p = ac.createStereoPanner();
     p.pan.setValueAtTime(a, t);
-    p.pan.linearRampToValueAtTime(b, t + 0.6);
+    p.pan.linearRampToValueAtTime(b, t + over);
     src.connect(p).connect(g).connect(ac.destination);
     src.start(t, Math.max(0, from + sword.late), len);
     playing.push({ src, g });

@@ -43,13 +43,15 @@ export async function built(gl, programs) {
   while (ext && !gl.isContextLost() && !programs.every((p) => gl.getProgramParameter(p.p, ext.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 12));
 }
 
-/** A picture (or a canvas, or a video's frame), the right way up. */
-export function picture(gl, from, { sharp = false } = {}) {
+/** A picture (or a canvas, or a video's frame), the right way up. (An ImageBitmap's already `premultiplied`, or it isn't.) */
+export function picture(gl, from, { sharp = false, premultiplied = false } = {}) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiplied);
   if (from) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, sharp ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);

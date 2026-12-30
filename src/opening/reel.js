@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
-import stanceUrl from './stance.webp';
+import himUrl from './him.webp';
 import handsUrl from './hands.webp';
 import { cue } from '../life/setting';
 import { slow } from '../life/pace';
@@ -23,10 +23,10 @@ import { HOME, letterpress, scrapPress, setName, warmPress } from './letterpress
  */
 const get = (url) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`no ${url}`))));
 /** A picture, opened up off the page's own thread. */
-async function open(url) {
+async function open(url, premultiplyAlpha = 'none') {
   const blob = await get(url);
   try {
-    return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+    return await createImageBitmap(blob, { premultiplyAlpha, colorSpaceConversion: 'none', imageOrientation: 'flipY' });
   } catch {
     const img = Object.assign(new Image(), { src: URL.createObjectURL(blob) }); // (an older browser)
     await img.decode();
@@ -38,12 +38,12 @@ let reel = null;
 export function loadReel() {
   const letters = warmPress();
   reel ||= (async () => {
-    const [film, blob, stance, hands] = await Promise.all([import('./film'), get(clipUrl), open(stanceUrl), open(handsUrl)]);
+    const [film, blob, him, hands] = await Promise.all([import('./film'), get(clipUrl), open(himUrl, 'premultiply'), open(handsUrl)]);
     // from memory, so it can't stall halfway
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) });
     const [set] = await Promise.all([
-      film.develop({ stance, hands }),
+      film.develop({ him, hands }),
       new Promise((yes, no) => {
         video.oncanplaythrough = yes;
         video.onerror = no;
