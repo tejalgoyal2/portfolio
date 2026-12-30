@@ -1,34 +1,31 @@
 import { useEffect, useRef } from 'react';
 import KineticHeadline from '../press/KineticHeadline';
 import OffTheClock from '../press/OffTheClock';
-import CountUp from '../press/CountUp';
+import Asked from '../press/Asked';
 import { startCar } from '../life/car';
 import { afterPrint } from '../life/idle';
 import { scroll } from '../life/scroll';
 import { onLayout } from '../life/layout';
-import { QUESTIONS, STORY, numbers } from '../data/lines';
+import { STORY } from '../data/lines';
 import { EDUCATION } from '../data/education';
-import { useBideDays } from '../life/bide';
 
 /**
  * FOR WHOEVER WORKS ON THE PROFILE NEXT
  *
- * What it is: who I am in two sentences, a few questions and what I built to answer them,
- * three numbers, where I studied, and what I do off the clock.
- * To change the words: src/data/lines.js (the paragraph, the questions, the numbers) and
+ * What it is: who I am in two sentences, where I studied, a few questions with a figure of how
+ * each was answered (src/press/Asked.jsx), and what I do off the clock.
+ * To change the words: src/data/lines.js (the paragraph, the questions) and
  * src/data/education.js. The machines read the same ones.
  * Rules: first person, plain, true, and sincere. No adjectives about myself, no city, no
- * jokes at my own expense. A question has to fit on one line on a laptop.
+ * jokes at my own expense.
+ * It had a list of question-and-link lines and a box of big numbers once. Neither looked good
+ * (Tejal, 2026-12-30): show how a thing works, don't list it.
  * Not used yet: a photo, printed in dots.
  *
- * The Profile, set as a feature. A question is a link to its answer, and gets marked in red
- * pencil when it's pointed at. The numbers count up once as they arrive. Nothing else moves
- * here: the headline sets itself like type, and a little car drives the rule under it as
- * you scroll.
+ * The Profile, set as a feature. A little car drives the rule under the headline as you scroll.
  */
 export default function About() {
   const rootRef = useRef(null);
-  const days = useBideDays();
 
   // the pencil and the car, once fonts and layout have settled
   useEffect(
@@ -79,7 +76,7 @@ export default function About() {
       <div className="press-container">
         <header className="about-head">
           <span className="kicker">Profile</span>
-          <KineticHeadline as="h2" font="name" className="about-headline" play="roll">
+          <KineticHeadline as="h2" font="name" className="about-headline" play="inspect">
             I like knowing how things work
           </KineticHeadline>
         </header>
@@ -87,65 +84,38 @@ export default function About() {
         <div className="about-grid">
           <div className="about-col about-col--story">
             <p className="about-standfirst">{STORY}</p>
-            <ul className="about-asked" aria-label="Some of the questions, and what they turned into">
-              {QUESTIONS.map(([question, name, href]) => (
-                <li key={name}>
-                  <a href={href} target="_blank" rel="noopener noreferrer">
-                    <span className="about-q">
-                      <span className="about-q-mark">{question}</span>
-                    </span>
-                    <span className="about-a">
-                      {name}
-                      <span className="about-a-arrow" aria-hidden="true">↗</span>
-                    </span>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            {/* a note in the margin, in pen */}
+            <p className="about-aside">
+              <span className="about-aside-label">Favourite subjects</span>
+              <span className="about-aside-pen">math &amp; quantum physics (and computers, obviously)</span>
+            </p>
           </div>
 
-          <aside className="about-col about-col--rail" aria-labelledby="about-numbers-title">
-            <p className="about-rail-kicker" id="about-numbers-title">By the numbers</p>
-            <dl className="about-numbers">
-              {numbers(days).map(([fig, label], i) => (
-                <div className="about-num" key={i}>
-                  <dt className="about-num-label">{label}</dt>
-                  <dd className="about-num-fig">
-                    <CountUp value={fig} />
-                  </dd>
+          <aside className="about-col about-col--rail" aria-labelledby="about-school-title">
+            <h3 className="about-rail-kicker" id="about-school-title">Education</h3>
+            {EDUCATION.map(({ school, degree, period, mark: [figure, of], url }) => {
+              const [title, field] = degree.split(', ');
+              return (
+                <div className="about-degree" key={school}>
+                  <p className="about-degree-when">{period}</p>
+                  <p className="about-degree-what">
+                    <span>{title} in</span> {field}
+                  </p>
+                  <p className="about-degree-where">
+                    <a href={url} target="_blank" rel="noopener noreferrer">
+                      {school}
+                    </a>
+                  </p>
+                  <p className="about-degree-mark">
+                    <b>{figure}</b> {of}
+                  </p>
                 </div>
-              ))}
-            </dl>
+              );
+            })}
           </aside>
         </div>
 
-        <section className="about-school" aria-labelledby="about-school-title">
-          <h3 className="about-rail-kicker" id="about-school-title">Education</h3>
-          {EDUCATION.map(({ school, degree, period, mark: [figure, of], url }) => {
-            const [title, field] = degree.split(', ');
-            return (
-              <div className="about-degree" key={school}>
-                <p className="about-degree-when">{period}</p>
-                <p className="about-degree-what">
-                  <span>{title} in</span> {field}
-                </p>
-                <p className="about-degree-where">
-                  <a href={url} target="_blank" rel="noopener noreferrer">
-                    {school}
-                  </a>
-                </p>
-                <p className="about-degree-mark">
-                  <b>{figure}</b> {of}
-                </p>
-              </div>
-            );
-          })}
-          {/* a note in the margin, in pen */}
-          <p className="about-aside">
-            <span className="about-aside-label">Favourite subjects</span>
-            <span className="about-aside-pen">math &amp; quantum physics (and computers, obviously)</span>
-          </p>
-        </section>
+        <Asked />
 
         <OffTheClock />
       </div>

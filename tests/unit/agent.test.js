@@ -38,12 +38,15 @@ describe('profile.js still says what the page says', () => {
     // the page renders STORY, QUESTIONS and EDUCATION themselves; only its headline is said twice
     const [headline] = PROFILE.about.split('. ');
     expect(about).toContain(headline);
-    for (const x of ['{STORY}', 'QUESTIONS.map', 'EDUCATION.map']) expect(about).toContain(x);
+    for (const x of ['{STORY}', '<Asked />', 'EDUCATION.map']) expect(about).toContain(x);
+    expect(src('press/Asked.jsx')).toContain('QUESTIONS.map');
     expect(PROFILE.about).toContain(STORY);
-    for (const [q, name] of QUESTIONS) expect(PROFILE.about).toContain(`“${q}” became ${name}`);
+    for (const [q, name, , answer] of QUESTIONS) {
+      expect(PROFILE.about).toContain(`“${q}” became ${name}`);
+      expect(answer.split(name)).toHaveLength(2); // (that's where its link goes)
+    }
   });
-  it('the numbers in About', () => {
-    expect(about).toContain('numbers(days).map');
+  it('the numbers, and what I like', () => {
     expect(PROFILE.numbers.map(([n]) => n)).toEqual([String(BIDE.days), '200+', '90+']);
     expect(about).toContain(PROFILE.favouriteSubjects.replace('&', '&'));
   });
