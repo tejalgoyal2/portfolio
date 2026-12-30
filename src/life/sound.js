@@ -121,12 +121,13 @@ function toot(t, { at, len, notes, bright, gain, out }) {
     o.stop(z + 0.07);
   }
 }
+const HORN = 0.45; // a tap on the horn, not a lean on it
 const aloud = (make) => () => {
   if (!settings.sound) return;
   try {
     warmSound();
     const out = ac.createGain();
-    out.gain.value = 1;
+    out.gain.value = HORN;
     out.connect(ac.destination);
     make(ac.currentTime + 0.01, out);
   } catch {
@@ -196,8 +197,8 @@ export const rally = aloud((t, out) => {
  * has two in it: the slash, and the blade going home, which is a scrape along the
  * mouth of the sheath, laid together from the steel in the shot, and its click.
  */
-const SLASH = { from: 0.05, len: 1.1, pan: [0.75, -0.75], level: 0.5 }; // it goes by, right to left
-const SHEATHE = { from: 1.25, len: 1.3, pan: [-0.3, 0.12], level: 0.62 };
+const SLASH = { from: 0.05, len: 1.1, pan: [0.75, -0.75], level: 0.33 }; // it goes by, right to left
+const SHEATHE = { from: 1.25, len: 1.3, pan: [-0.3, 0.12], level: 0.4 };
 let sword = null;
 let playing = [];
 let loud = 1; // how much of its level it gets
