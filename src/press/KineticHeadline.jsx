@@ -12,7 +12,8 @@ import { session } from '../life/store';
  * tell). Reduced-motion → plain appearance.
  *
  *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)   misregister: bool
- *   play: the one small thing it does when it's pointed at (src/life/headPlay.js), different for each
+ *   play: the one small thing it does when it's pointed at, and what its letters do when they're
+ *   clicked (src/life/headPlay.js), different for each
  *   a line break in the text is a line break in the headline
  *   It sets itself as soon as somebody's slowed down with it on the screen, or once it's a
  *   good way up, whichever's first (src/life/seen.js): a headline that isn't there yet is a
@@ -42,6 +43,7 @@ export default function KineticHeadline({
       const chars = gsap.utils.toArray('.kh-char');
       if (reduced) {
         gsap.set(chars, { opacity: 1, yPercent: 0, rotateZ: 0 });
+        still = headPlay(root, play);
         return;
       }
       const tl = gsap.timeline({ paused: true });
@@ -107,7 +109,8 @@ export default function KineticHeadline({
           {text}
         </span>
       )}
-      <span className="kh-set" aria-hidden="true">
+      {/* (the gaps between its words are the headline's too: a click there's no mark on the paper) */}
+      <span className="kh-set" aria-hidden="true" data-content="">
         {lines.map((words, li) => (
           <Fragment key={li}>
             {li > 0 && <br />}
