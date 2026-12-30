@@ -15,9 +15,20 @@ export const HEADLINE = ['Building', 'software that', 'feels obvious'];
 export const DECK =
   'I’m Tejal. I like taking something slow or confusing and working on it until it feels simple. These days that’s at BCI, one of Canada’s largest institutional investors, where I build AI and data tools that people make real decisions with.';
 
-/** The four numbers beside the Profile: [figure, what it is, what comes after the figure]. */
+/** The Profile's paragraph, under "I like knowing how things work". */
+export const STORY =
+  'I started out in electronics, spent time in a machine learning research lab, and ended up building software. One habit never changed: when a question won’t leave me alone, I build something that answers it.';
+
+/** A few of those questions, and what each one turned into: [the question, its name, where it is]. */
+export const QUESTIONS = [
+  ['How late is the bus, really?', 'bide', 'https://bide.tgoyal.me'],
+  ['Could an AI call a pit stop?', 'pitwall', 'https://pitwall.tgoyal.me'],
+  ['Can tracking money feel like texting a friend?', 'dime', 'https://dime.tgoyal.me'],
+  ['Where do I use a keyboard this good?', 'type', 'https://type.tgoyal.me'],
+];
+
+/** The numbers beside it: [figure, what it is]. */
 export const numbers = (days = BIDE.days) => [
-  ['8.82', 'GPA in my master’s, in applied data science', '/9.0'],
   [String(days), 'days in a row bide has predicted the city’s buses better than the official feed'],
   ['200+', 'new co-op students I’ve spoken to about finding a placement'],
   ['90+', 'countries this site gets visitors from each month'],

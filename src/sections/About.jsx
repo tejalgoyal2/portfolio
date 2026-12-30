@@ -6,36 +6,26 @@ import { startCar } from '../life/car';
 import { afterPrint } from '../life/idle';
 import { scroll } from '../life/scroll';
 import { onLayout } from '../life/layout';
-import { numbers } from '../data/lines';
+import { QUESTIONS, STORY, numbers } from '../data/lines';
+import { EDUCATION } from '../data/education';
 import { useBideDays } from '../life/bide';
 
 /**
  * FOR WHOEVER WORKS ON THE PROFILE NEXT
  *
- * What it is: who I am in one paragraph (what I got curious about, and what I built to find
- * out), four numbers, and what I do off the clock.
- * To change the words: they're here, and once more in src/data/profile.js for the machines;
- * tests/unit/agent.test.js says so if the two drift apart. The numbers are in src/data/lines.js.
+ * What it is: who I am in two sentences, a few questions and what I built to answer them,
+ * three numbers, where I studied, and what I do off the clock.
+ * To change the words: src/data/lines.js (the paragraph, the questions, the numbers) and
+ * src/data/education.js. The machines read the same ones.
  * Rules: first person, plain, true, and sincere. No adjectives about myself, no city, no
- * jokes at my own expense. A project's name is a red link to the thing itself.
+ * jokes at my own expense. A question has to fit on one line on a laptop.
  * Not used yet: a photo, printed in dots.
  *
- * The Profile, set as a feature: one paragraph in the standfirst's voice
- * (pitwall, bide, type, dime and the Sudoku linked from it), a box of numbers beside it that count
- * up once as they arrive (the paragraph, and a pen note of favourite subjects
- * under it, run as long as the box does), and under both the Weekend Edition — what I do off
- * the clock, filed under the paper's own sections. Nothing else moves here:
- * the headline sets itself like type, and a little car drives the rule under
- * it as you scroll.
+ * The Profile, set as a feature. A question is a link to its answer, and gets marked in red
+ * pencil when it's pointed at. The numbers count up once as they arrive. Nothing else moves
+ * here: the headline sets itself like type, and a little car drives the rule under it as
+ * you scroll.
  */
-/** A way out of here: it's red, underlined, and has an arrow, so nobody takes it for emphasis. */
-const Out = ({ href, children }) => (
-  <a className="about-link" href={href} target="_blank" rel="noopener noreferrer">
-    {children}
-    <span className="about-link-arrow" aria-hidden="true">↗</span>
-  </a>
-);
-
 export default function About() {
   const rootRef = useRef(null);
   const days = useBideDays();
@@ -96,41 +86,66 @@ export default function About() {
 
         <div className="about-grid">
           <div className="about-col about-col--story">
-            <p className="about-standfirst">
-              The best way I&rsquo;ve found to find out is to build one myself. I ride the bus and wanted to know how
-              far off the arrival times really are, so I built{' '}
-              <Out href="https://bide.tgoyal.me">bide</Out>. I watch Formula&nbsp;1 and wondered if an AI could call a pit stop, so I built{' '}
-              <Out href="https://pitwall.tgoyal.me">pitwall</Out>.{' '}
-              <Out href="https://dime.tgoyal.me">dime</Out>{' '}
-              came from wanting to track my spending the way I&rsquo;d text a friend,{' '}
-              <Out href="https://type.tgoyal.me">type</Out>{' '}
-              from buying a good keyboard and having nowhere fun to use it, and{' '}
-              <Out href="https://sudoku.tgoyal.me">a Sudoku</Out>{' '}
-              from one ad too many. I started out in electronics, spent time in a machine learning research lab,
-              and I still learn best by taking things&nbsp;apart.
-            </p>
-            {/* a note in the margin, in pen */}
-            <p className="about-aside">
-              <span className="about-aside-label">Favourite subjects</span>
-              <span className="about-aside-pen">math &amp; quantum physics (and computers, obviously)</span>
-            </p>
+            <p className="about-standfirst">{STORY}</p>
+            <ul className="about-asked" aria-label="Some of the questions, and what they turned into">
+              {QUESTIONS.map(([question, name, href]) => (
+                <li key={name}>
+                  <a href={href} target="_blank" rel="noopener noreferrer">
+                    <span className="about-q">
+                      <span className="about-q-mark">{question}</span>
+                    </span>
+                    <span className="about-a">
+                      {name}
+                      <span className="about-a-arrow" aria-hidden="true">↗</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <aside className="about-col about-col--rail" aria-labelledby="about-numbers-title">
             <p className="about-rail-kicker" id="about-numbers-title">By the numbers</p>
             <dl className="about-numbers">
-              {numbers(days).map(([fig, label, of], i) => (
+              {numbers(days).map(([fig, label], i) => (
                 <div className="about-num" key={i}>
                   <dt className="about-num-label">{label}</dt>
                   <dd className="about-num-fig">
                     <CountUp value={fig} />
-                    {of && <span className="about-num-of">{of}</span>}
                   </dd>
                 </div>
               ))}
             </dl>
           </aside>
         </div>
+
+        <section className="about-school" aria-labelledby="about-school-title">
+          <h3 className="about-rail-kicker" id="about-school-title">Education</h3>
+          {EDUCATION.map(({ school, degree, period, mark: [figure, of], url }) => {
+            const [title, field] = degree.split(', ');
+            return (
+              <div className="about-degree" key={school}>
+                <p className="about-degree-when">{period}</p>
+                <p className="about-degree-what">
+                  <span>{title} in</span> {field}
+                </p>
+                <p className="about-degree-where">
+                  <a href={url} target="_blank" rel="noopener noreferrer">
+                    {school}
+                  </a>
+                </p>
+                <p className="about-degree-mark">
+                  <b>{figure}</b> {of}
+                </p>
+              </div>
+            );
+          })}
+          {/* a note in the margin, in pen */}
+          <p className="about-aside">
+            <span className="about-aside-label">Favourite subjects</span>
+            <span className="about-aside-pen">math &amp; quantum physics (and computers, obviously)</span>
+          </p>
+        </section>
 
         <OffTheClock />
       </div>
