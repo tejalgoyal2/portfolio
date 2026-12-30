@@ -1,0 +1,219 @@
+# How it fits together
+
+What each part of the page listens to, what it tells the others, and what to check when you change it.
+`REVAMP.md` is the history and the reasons; the note at the top of each section's file says how to work on that
+section; this is the wiring between them. **If you change a piece, find it here first, and leave this true.**
+
+## Three rules
+
+1. **An element is one thing.** What moves is what you read. No canvas or copy laid over text and swapped in: it
+   shifts, and it shows up when it shouldn't.
+2. **One clock, one loop, one state.** The front page goes by `setting.js`. Everything per frame hangs off
+   `gsap.ticker`. A thing is shown or hidden in one place only.
+3. **Think of every way it can be interrupted**: a click, a key or a scroll halfway, a menu jump, a resize, a
+   hidden tab, the opening played again, reduced motion, a finger instead of a mouse.
+
+## Opening the page
+
+```mermaid
+sequenceDiagram
+    participant L as Loader.jsx
+    participant O as src/opening
+    participant H as Hero.jsx (runs the clock)
+    participant S as setting.js
+    participant P as everything else
+    L->>O: warmUp(), then perform() at 0.75 s
+    Note over L: a click, a key or a scroll skips (finish)
+    O-->>S: cue cut, sheathe, hush (sounds)
+    O->>L: the name is cut and on its way home
+    L->>H: event press:open { home, pace }
+    H->>S: rules, head, then lead 0.02 s after the name is home
+    S->>P: lead: headline comes up in one wave. deck. cube. foot: icons, duck
+    H->>P: event press:loaded (afterPrint: the rest of the page wakes)
+```
+
+| Cue (`onCue`) | When (s, from the name being home) | Who's listening |
+|---|---|---|
+| `ready` | the type's in, nothing's moved | nobody now; for setting up ahead |
+| `rules`, `head` | -0.85, -0.55 | Hero; OpeningSound goes |
+| `lead` | 0.02, **never before the name** | FrontHeadline (in), CubeStage (loads) |
+| `deck` | 0.36 | Hero |
+| `cube` | 0.5 | CubeStage (shows) |
+| `foot` | 0.8 | Life (icons), Duck |
+| `done` | 1.1 | nobody yet; for whatever should wait for all of it |
+| `gust` | the opening's played again | FrontHeadline, CubeStage, icons and Duck all get out of the way |
+| `cut`, `sheathe`, `hush` | in the opening | Hero plays the sword (`sound.js`) |
+
+Skipping runs the same clock faster (`pace`). `openPage({ now: true })` (scrolled already, or reduced motion) fires
+every cue at once, in order, so a listener must cope with the next cue coming before it has finished.
+
+The film's moments are frames of it (`AT` in `film.js`, 23.976 a second). The halves fly home on `T` in `flow.js`; how
+long that takes is `HOME`, and every cue is counted from the end of it.
+
+**Change the opening →** check first visit, skip by click, key and scroll, the replay, and a phone.
+`the front page sets itself in order` (e2e) holds the order with the mouse moving.
+
+## What's on top of what
+
+| z-index | What |
+|---|---|
+| browser's top layer | dialogs: the plain page, the resume, a certificate |
+| 10010 | the pen (`.press-pen`), over everything |
+| 10002 | the opening's sound button |
+| 10001 | the opening act (`.cut-stage`) |
+| 10000 | the loader's sheet |
+| 9998 | impacts |
+| 9100 | the running head and its panels |
+| 9050 | the duck |
+| 9 | the cube's Shuffle button |
+| 4 to 7 | icons, ripples, marks, the cube (`life.css`) |
+| 1 to 3 | sections, the tow plane, the bug's ground |
+
+The pen can't be over a dialog, so in one your own cursor stands in for it (`html.cursor-hidden .resume-window`,
+`.plain-sheet`).
+
+## The cursor
+
+`PressCursor.jsx` hides your cursor (`html.cursor-hidden`) in the same step that puts the pen where it was, on the
+first move once the pen's drawing is here (`pens.js`, a small file of its own). Nothing else may set that class.
+
+- **Which pen:** the turning arrow while `bus.cursorHint` is `rotate`; else what the thing under the pointer hands out
+  with `data-pen="name"` (a name from `nib.js`); else the visitor's own choice (`setNib`, `onNib`).
+- **Its colour:** the first solid background up the tree, else the nearest `data-ground`.
+- The bug's ground hands out `crosshair`. A pen that points with its middle doesn't lean.
+- **A new pen →** add it to `nib.js` *and* to the list in `pens.js`.
+
+## A press on the page
+
+`paper.js` has the one listener and the one definition of bare paper (`isEmptyPaper`).
+
+```mermaid
+flowchart LR
+    D[pointerdown] --> B{on the bug?}
+    B -- yes, captured first --> K[Bug.jsx takes it]
+    B -- no --> U{menu, panel, data-ui?}
+    U -- yes --> X[it handles its own]
+    U -- no --> C{on the cube?}
+    C -- yes --> T[bus.twist / bus.orbit]
+    C -- no --> E{bare paper?}
+    E -- yes --> R["event life:press: ripples, a mark, icons bob, skills"]
+    E -- no --> N[whatever's there: a tile, a heading, a link]
+```
+
+- **On a heading**: see Headlines, below. `.kh-set` is `data-content`, so the paper doesn't ripple under it, and the cube
+  still comes first (`bus.cubeAt`).
+- `[data-ui]`: floats over the cube and takes its own clicks. `[data-content]`: solid, never paper. `[data-busy]`: don't
+  reload the page for a new edition while this is up (`fresh.js`).
+- The duck's chat closes on a press anywhere outside it, and leaves the press alone.
+
+## Headlines
+
+All of them arrive the same way: letters up from behind their own baseline, one wave (`rise.js`), transforms only, run
+by the browser. What hides them on the way is a clip that's only there with `.is-coming`.
+
+- **The front page's** (`FrontHeadline.jsx`) waits for `lead`. After that BUILDING and OBVIOUS follow the pointer on
+  springs, inside one `gsap.ticker` callback that's only there while there's something to move (`.is-live`). The
+  effect owns the classes: what React is given for `className` never changes, or it would write over them.
+- **A section's** (`KineticHeadline.jsx`) waits for `onSeen`, then `headPlay(root, play)` gives it its one trick:
+
+| Section | `play` | Pointed at | Clicked |
+|---|---|---|---|
+| about | `inspect` | the lines a letter's drawn on, round the one you're over | (nothing) |
+| projects | `sling` | the Y fires pebbles for as long as you're there | one more |
+| skills | `fill` | (nothing) | empties, and fills with ink, level all the way across |
+| certificates | `check` | the O's a box, and gets ticked | (nothing) |
+| experience | `tally` | a tally, stroke by stroke | (nothing) |
+| writing | `duck` | BEHIND ducks under the line | (nothing) |
+| contact | `quote` | somebody opens and closes a quotation | one shove, and it's jelly |
+
+Nothing is swapped for another character, and no letter turns over: both were tried, and looked bad.
+
+## Scrolling
+
+Lenis and ScrollTrigger share one loop (`usePressScroll.js`). Read `scroll.y`, `scroll.v`, `scroll.vh` (`scroll.js`),
+never `window.scrollY` in a frame. Measure on `onLayout`, never per frame.
+
+- Stop the page with `window.__lenis.stop()` and always start it again: Loader, the resume, certificates, the plain page.
+- `goTo(key)` is the only way to a section: the menu, Scroll on.
+- `onSeen(el, fn, …)`: once, when somebody's looking. Words can come late, but never be missing.
+
+| Section (`data-section`) | Ground | In the menu | What else lives there |
+|---|---|---|---|
+| hero, about | paper | **Home** (one entry, `MENU`) | the cube's first home, the car on the rule, the three figures (`Asked.jsx`) |
+| projects | paper | Projects | the bug, the slingshot |
+| skills | paper | Skills | the icons that turn into the words (`skillArrive.js`): nothing of a word shows before |
+| certificates | paper | Certificates | |
+| experience | ink | Experience | (the Ridge above it turns the paper to ink) |
+| writing | ink | Writing | the plane |
+| contact | red | Contact | the cube's last home, the gratitude sheet, the road |
+
+**Change the order →** `src/data/sections.js` *and* `src/rest.jsx`, then look at each join. The menu, banners, arrivals,
+Page settings and the duck's lines follow by `data-section`.
+
+## The cube
+
+`CubeStage.jsx` loads `gl/stage.js`, which works out where it is (`presence.js`), what it does (`cube/director.js`)
+and draws it (`cube-view.js`, `solid.js`). The rest of the page only talks to it through `bus.js`.
+
+- Homes are `[data-cube-home]`. `presence.state.home` is the one it's settled in, or `''` on the way.
+- **Shuffle** is there only when it's solved, full size, settled in a home and the page is still. It goes the moment
+  the cube leaves, and is `disabled` whenever it can't be seen.
+- `html.cube-off`: there isn't one (settings, or no way to draw it).
+
+## The menu and the plain page
+
+- `Contents.jsx` has the sections, the way to the plain page, the cursor and Page settings. Under 1060 px it
+  folds into Contents; that number is in the file and in `press.css`.
+- **The plain page** is `/agents`, made at build time by `lib/agent-content.js` from `src/data/*`. `usePlainEdition`
+  gives a real link that opens it in a sheet instead: it fetches the page, takes `style[data-plain]` and
+  `main[data-plain]` out of it and puts them in a shadow root. The address becomes `/agents` (Back closes it), Lenis
+  stops, and `gsap.ticker` sleeps while it's up. So does the page's scroll bar (`html.is-covered`), and the body is held
+  at the width it had, so nothing under it moves. Any other dialog only hides the bar's colour (`base.css`).
+- **Change `src/data/*` →** the page, the plain page, `agents.md`, `llms.txt`, `resume.json`, the structured data and
+  the MCP server all change with it, and my GitHub profile reads the MCP server's project list. `npm test` says if a
+  claim has lost its proof.
+
+## Sound
+
+One switch, `settings.sound`: in Page settings, and in the opening's corner while that's on. Everything that makes
+a noise is in `sound.js`, checks it, and only ever plays after a click.
+
+| Sound | Level |
+|---|---|
+| the sword | `SLASH.level`, `SHEATHE.level`; half of that on a first visit (`SOFT`) |
+| the three cars | `HORN` |
+| the cube | 0.42, in `clack` |
+
+## The duck
+
+A file of its own (`Duck.jsx`), last to arrive. It's either waiting on one timer or doing one thing.
+- **Stands still** while the page scrolls, while it's pointed at, focused or talked to, in a hidden tab and with reduced
+  motion. `gust` sends it away for the replay, `foot` brings it back.
+- **Won't stand on** anything there's to read or click (`READ` in the file). A new kind of card that reaches the bottom
+  left has to be in that list.
+- What it says about where you are goes by `data-section`: a new section wants a line in `ABOUT` (`duckLines.js`).
+
+## The plane
+
+`Blog.jsx` flies it and moves the row from one number, so they can't disagree; `tow.js` only draws. It waits till
+somebody's stopped there, opens up its engine, tows, lets go, loops once and leaves. Once a visit
+(`press-towed`, set as it lets go). Taking hold of the row, or tabbing to a card, makes it let go. On a phone, with
+reduced motion, or if the row's on the screen when the page loads, the cards are simply there.
+
+The cards hang from the string and swing whenever the row's speed changes, whoever changed it (`swing` in `Blog.jsx`).
+That's `rotate` and `translate` on them; their tilt under the pointer is `transform`, so neither undoes the other.
+
+## Remembered
+
+| Where | Key | What |
+|---|---|---|
+| session | `press-loaded` | the opening's been seen this visit |
+| session | `press-towed` | the plane has done its bit |
+| session | `press-edition` | the newer edition it has already reloaded for |
+| local (and session) | `press-duck` | the name you gave the duck and when you last came (and that you have been greeted this visit) |
+| local | `press-settings`, `press-nib` | Page settings, the cursor |
+| local | `press-finds` | things to find (`found()`) |
+| local | `press-pace` | how sharp this machine can take it, for a week |
+| local | `press-stamp-mine`, `press-letter-day` | your stamps on the gratitude sheet, and today's count |
+
+All through `store.js`, which copes with a browser that won't let a page remember anything.
