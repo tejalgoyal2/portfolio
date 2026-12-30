@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { found, isFound } from '../life/discover';
-import { prefs } from '../life/prefs';
+import { onPrefsChange, prefs } from '../life/prefs';
 import { onCue } from '../life/setting';
 import { local, parsed, session } from '../life/store';
-import { BRAIN, DUCK, ENTER } from './duckArt';
+import { DUCK, ENTER, STILL, dip, hm, hop, rig, settle, sit, walk, wear } from './duckArt';
 import { ABOUT, ASIDES, CURSOR } from './duckLines';
 import { dealer, makeMind } from './duckMind';
 import '../styles/duck.css';
@@ -11,26 +11,28 @@ import '../styles/duck.css';
 /**
  * FOR WHOEVER WORKS ON THE DUCK NEXT
  *
- * What it is: a duck that lives in the bottom-left corner. It potters about there: a few steps,
- * a dip at something on the ground, a stretch, a nap. Click it and you're in its head: a thought
- * bubble you can type into. It asks your name, and remembers it when you're back.
- * To add a line: src/press/duckLines.js. How it picks one: duckMind.js. The drawing: duckArt.js.
- * To add something it does: a function in ACTS that returns how long it takes, ms.
- * Rules: it's a small, plain, funny thing, so no titles, no small print, no boxes in boxes, and
- * the drawing stays as few lines as will do. It keeps to its corner. It doesn't stand on
- * anything there's to read or click: it steps back to the edge, or on a phone right off it, with
- * only its head round the side. It's quiet: it says something by itself four times in a visit,
- * at most, and never again once it's been talked to. What it's told isn't sent anywhere; your
- * name's kept in your own browser. And it costs next to nothing: there's no loop, it's a drawing
- * that's told to do something every few seconds, and the browser moves it. It comes in a file of
- * its own, last of all. Page settings can send it away.
+ * What it is: a duck that lives in the bottom-left corner. Mostly it stands there. Now and then it
+ * goes for a short walk, has a look at something on the ground, or a nap; once in a while it puts
+ * a hat on and does the moonwalk. Click it and you're in its head: a thought you can type into. It
+ * asks your name, and remembers it when you're back.
+ * To add a line: src/press/duckLines.js. How it picks one: duckMind.js. The drawing, and how each
+ * thing it does goes: duckArt.js. To add something it does: a function in ACTS that starts it, and
+ * returns false if it can't be done here.
+ * Rules: it's a small, plain, funny thing, so no small print, no boxes in boxes, and the drawing
+ * stays as few lines as will do. It keeps to its corner, and doesn't stand on or walk over anything
+ * there's to read or click: it goes back to the edge, or on a phone right off it, with only its
+ * head round the side. It stands still while it's pointed at or talked to, while the page is
+ * moving, and with reduced motion. What it's told isn't sent anywhere; your name's kept in your
+ * own browser. And it costs next to nothing: it's either waiting on one timer or doing one thing
+ * (`frame`, which stops when that's done), never both. It comes in a file of its own, last of all.
+ * Page settings can send it away.
  */
 const any = (list) => list[(Math.random() * list.length) | 0];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const READ = 'a, button, input, p, li, dl, h1, h2, h3, h4, figure, .opdesk-card, .tile, .skill'; // not to be stood on
-const SPEED = 24; // px/s, at a waddle
-const MOST = 4; // things said unasked, in a visit
 const HOME = 5; // px from the edge
+const FAR = 84; // px, the longest walk
+const TAP = 10; // px a press can wander and still be a click
 
 // who it's talking to, and when they were last here
 const KEY = 'press-duck';
@@ -40,6 +42,9 @@ const save = (more) => local.set(KEY, JSON.stringify({ ...parsed(local, KEY, {})
 const again = !!kept.last && !session.get(KEY); // back for another visit
 const mind = makeMind(kept, save);
 if (!session.get(KEY)) (session.set(KEY, '1'), save());
+
+// things it says unasked, in a visit: a word or two for whoever hasn't tried it, hello to whoever has
+const UNASKED = isFound('duck') ? +again : 2;
 
 export default function Duck() {
   const [open, setOpen] = useState(false);
@@ -52,118 +57,149 @@ export default function Duck() {
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const talking = useRef(false); // the chat's open, or has been
-  const does = useRef({ quack() {}, halt: () => 0 }); // what the chat can have it do
+  const does = useRef({ quack() {}, listen: () => 0, carryOn() {} }); // what the chat can have it do
 
   // ---- what it gets up to
   useEffect(() => {
     const root = rootRef.current;
     const duck = duckRef.current;
-    const art = duck.querySelector('svg');
-    const part = (c) => art.querySelector(c);
-    const [body, wing, eye, low] = ['.dk-all', '.dk-wing', '.dk-eye', '.dk-beak--low'].map(part);
-    const move = (el, frames, o) => el.animate(frames, { easing: 'ease-in-out', ...o });
-    let at = -80; // where it is, px from the edge of the screen
-    let way = 1; // facing right
-    let next = 0;
-    let hush = 0;
-    let steps = null; // the walk it's on
-    let asides = 0;
-    let quiet = performance.now() + (again ? 4500 : 11000); // it doesn't say anything before then
-    const aside = dealer(ASIDES);
+    const [eye, low] = ['.dk-eye', '.dk-beak--low'].map((c) => duck.querySelector(c));
+    const draw = rig(duck);
+    const move = (el, frames, o) => !prefs.reduced && el.animate(frames, { easing: 'ease-in-out', duration: 170, ...o });
+    const blink = () => move(eye, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }]);
+    const size = () => duck.offsetWidth;
+    const margin = () => (document.body.clientWidth - Math.min(1280, document.body.clientWidth * 0.92)) / 2;
+    const pose = { ...STILL, x: -size() - 6 };
 
-    const wide = () => {
-      // the page's own margin, and a little of the page where there isn't much of one
-      const margin = (document.body.clientWidth - Math.min(1280, document.body.clientWidth * 0.92)) / 2;
-      return Math.max(64, Math.min(190, margin + 34));
-    };
+    // ---- where it can be
+    /** How far it goes: the page's own margin, and a little of the page where there isn't much of one. */
+    const wide = () => Math.max(72, Math.min(200, margin() + 34));
     /** Is there something to read there? */
     const reads = (x, y) => {
       const el = document.elementsFromPoint(Math.max(1, x), y).find((e) => !root.contains(e) && !e.closest('[aria-hidden]'));
       return !!el?.closest(READ);
     };
     const over = (x) => {
-      const size = duck.offsetWidth;
-      return [0.12, 0.5, 0.9].some((k) => reads(x + size * k, window.innerHeight - 8 - size * 0.45));
+      const w = size();
+      return [0.12, 0.5, 0.9].some((k) => [0.4, 0.95].some((up) => reads(x + w * k, window.innerHeight - 8 - w * up)));
     };
-    // where it can be: out of the way if it has to
-    const outOfTheWay = () => (over(HOME) ? -duck.offsetWidth * 0.5 : HOME);
-    const face = (to) => {
-      if (to === way) return;
-      way = to;
-      art.style.transform = `scaleX(${way})`;
+    const clear = (from, to) => {
+      const n = Math.ceil(Math.abs(to - from) / (size() * 0.6));
+      return !Array.from({ length: n }, (_, i) => from + ((to - from) * (i + 1)) / n).some(over);
     };
-    const walk = (to) => {
-      const far = Math.abs(to - at);
-      if (far < 6) return 0;
-      face(to > at || to < 0 ? 1 : -1); // (it backs out: the head's what's left to see)
-      const ms = (far / SPEED) * 1000;
-      duck.classList.add('is-walking');
-      const go = (steps = duck.animate([{ transform: `translateX(${at}px)` }, { transform: `translateX(${to}px)` }], { duration: ms, easing: 'linear', fill: 'both' }));
-      go.finished.then(() => settle(to)).catch(() => {});
-      at = to;
-      return ms;
+    /** Out of the way of what's there, if it has to be. */
+    const spot = () => (over(HOME) ? -size() * 0.5 : HOME);
+
+    // ---- one thing at a time, and then a rest
+    let todo = []; // moves to come, each made from the pose it'll start in
+    let doing = null;
+    let after = null;
+    let raf = 0;
+    let t = 0; // ms into it
+    let last = 0;
+    let next = 0; // the one timer
+    let pointed = false;
+    let asleep = false;
+    let shifted = false; // the page has moved since it last looked where it's standing
+    const held = () => prefs.reduced || pointed || document.hidden || 'away' in root.dataset || root.classList.contains('is-open') || duck.matches(':focus-visible');
+
+    const frame = (now) => {
+      t += last ? Math.min(48, now - last) : 16;
+      last = now;
+      for (;;) {
+        while (!doing && todo.length) doing = todo.shift()(pose);
+        if (!doing) break;
+        Object.assign(pose, doing.at(Math.min(t, doing.ms)));
+        if (t < doing.ms) break;
+        t -= doing.ms;
+        doing = null;
+      }
+      draw(pose);
+      raf = doing ? requestAnimationFrame(frame) : 0;
+      if (!raf) after();
     };
-    const settle = (x) => {
-      at = x;
-      duck.style.transform = `translateX(${x}px)`;
-      steps?.cancel();
-      steps = null;
-      duck.classList.remove('is-walking');
+    const rest = (ms = rnd(7000, 15000)) => {
+      if (raf) return; // (it'll get to that)
+      clearTimeout(next);
+      if (!held()) next = setTimeout(live, shifted ? 900 : ms);
     };
-    const blink = () => move(eye, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(0.1)' }, { transform: 'scaleY(1)' }], { duration: 170 });
-    does.current = {
-      quack: (n = 2) => !prefs.reduced && move(low, [{ transform: 'rotate(0)' }, { transform: 'rotate(20deg)' }, { transform: 'rotate(0)' }], { duration: 170, iterations: n }),
-      /** Stops where it is, and says where its head is. */
-      halt() {
-        if (steps) settle(new DOMMatrix(getComputedStyle(duck).transform).e);
-        duck.classList.remove('is-asleep');
-        face(1);
-        return at + duck.offsetWidth * 0.62;
-      },
+    const go = (moves, then = () => rest()) => {
+      if (prefs.reduced) return;
+      clearTimeout(next);
+      todo = moves;
+      after = then;
+      if (raf) return;
+      doing = null;
+      t = last = 0;
+      raf = requestAnimationFrame(frame);
     };
+    /** Whatever it's doing, it leaves it as soon as its feet are on the ground. Returns where that'll be. */
+    const stop = () => {
+      clearTimeout(next);
+      if (asleep) duck.classList.remove('is-asleep');
+      if (raf && doing?.cut) doing.cut(t);
+      else (doing = null), (t = 0);
+      if (raf || asleep) go([settle]);
+      asleep = false;
+      return doing ? doing.end : pose.x;
+    };
+    const place = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      Object.assign(pose, STILL, { x: Math.max(-size() * 0.5, Math.min(14, margin() - size() + 14)) });
+      draw(pose);
+    };
+
+    // ---- the things it does
+    const turn = (to) => (p) => (Math.sign(p.way) === to ? null : hop(p, { size: size(), turn: true }));
+    const on = (by, slide) => (p) => walk(p, { to: p.x + by, size: size(), slide });
+    const makeFor = (to) => go([turn(to > pose.x ? 1 : -1), on(to - pose.x), to < 0 && turn(1)].filter(Boolean)); // (its head's what's left to see)
 
     const ACTS = {
-      stroll: () => {
-        const to = rnd(8, wide());
-        return over(to) ? 0 : walk(to);
+      stroll() {
+        const by = Math.max(-FAR, Math.min(FAR, rnd(HOME, wide()) - pose.x));
+        const way = Math.sign(by);
+        if (Math.abs(by) < size() * 0.4 || !clear(pose.x, pose.x + by)) return false;
+        const some = by * rnd(0.3, 0.6);
+        const skip = size() * 0.18 * way;
+        const skips = Math.abs(by) > size() * 0.8 ? any([0, 1, 1, 2]) : 0;
+        go([turn(way), ...(skips ? [on(some), ...Array(skips).fill((p) => hop(p, { by: skip, size: size() })), on(by - some - skip * skips)] : [on(by)])]);
       },
-      // something on the ground: all of it goes over, on legs that stay put, and up again
-      dip: () => {
-        const down = 'rotate(64deg)';
-        move(body, [{ transform: 'rotate(0)' }, { transform: 'rotate(-7deg)', offset: 0.12 }, { transform: down, offset: 0.34 }, { transform: 'rotate(54deg)', offset: 0.44 }, { transform: down, offset: 0.54 }, { transform: down, offset: 0.68 }, { transform: 'rotate(-6deg)', offset: 0.9 }, { transform: 'rotate(0)' }], { duration: 2100 });
-        return 2100;
+      // backwards, in a hat, for no reason it's ever given
+      moonwalk() {
+        const far = size() * rnd(1, 1.35);
+        const by = [-far, far].find((d) => pose.x + d >= HOME - 2 && pose.x + d <= wide() + 12 && clear(pose.x, pose.x + d));
+        if (!by) return false;
+        go([turn(-Math.sign(by)), wear, on(by, true), settle]);
       },
-      stretch: () => {
-        move(wing, [{ transform: 'scaleY(1)' }, { transform: 'translateY(-5px) scaleY(-1.2)' }, { transform: 'scaleY(1)' }], { duration: 230, iterations: 3 });
-        move(body, [{ transform: 'none' }, { transform: 'translateY(-3px) rotate(-4deg)', offset: 0.4 }, { transform: 'none' }], { duration: 700 });
-        return 750;
-      },
-      look: () => {
-        const was = way;
-        face(-was);
-        setTimeout(() => duck.isConnected && !steps && face(was), 1300);
-        return 1500;
-      },
-      // it's had a thought. It's gone
-      hm: () => (move(body, [{ transform: 'rotate(0)' }, { transform: 'rotate(-10deg)', offset: 0.18 }, { transform: 'rotate(-10deg)', offset: 0.8 }, { transform: 'rotate(0)' }], { duration: 1700 }), 1700),
-      nap: () => {
-        duck.classList.add('is-asleep');
-        const ms = rnd(6000, 9000);
-        setTimeout(() => duck.classList.remove('is-asleep'), ms);
-        return ms + 400;
+      dip: () => go([dip]),
+      hm: () => go([hm]),
+      look: () => go([turn(-Math.sign(pose.way))], () => (next = setTimeout(() => go([turn(-Math.sign(pose.way))]), 1400))),
+      // only where there's nothing it could be in the way of
+      nap() {
+        if (pose.x + size() > margin()) return false;
+        go([turn(1), sit], () => {
+          asleep = true;
+          duck.classList.add('is-asleep');
+          next = setTimeout(stop, rnd(7000, 10000));
+        });
       },
     };
-    const OFTEN = ['stroll', 'stroll', 'stroll', 'dip', 'dip', 'stretch', 'look', 'hm', 'nap'];
+    const deal = dealer(['stroll', 'stroll', 'stroll', 'moonwalk', 'moonwalk', 'dip', 'look', 'hm', 'nap']);
 
     /** Out loud, if there's room for it where it's standing. */
+    let asides = 0;
+    let hush = 0;
+    let quiet = performance.now() + (again ? 4500 : 11000); // it doesn't say anything before then
+    const aside = dealer(ASIDES);
     const say = (text) => {
       const box = sayRef.current;
+      const at = pose.x + size();
       box.lastChild.textContent = text;
-      box.style.left = `${at + duck.offsetWidth}px`;
-      const [x, y] = [at + duck.offsetWidth + 18, window.innerHeight - parseFloat(getComputedStyle(box).bottom)];
+      box.style.left = `${at}px`;
+      const [x, y] = [at + 18, window.innerHeight - parseFloat(getComputedStyle(box).bottom)];
       const [w, h] = [box.lastChild.offsetWidth, box.offsetHeight];
       if ([0, 0.25, 0.5, 0.75, 1].some((k) => reads(x + w * k, y - 16) || reads(x + w * k, y - h))) return false;
-      face(1); // (towards what it's saying)
       box.classList.add('is-on');
       does.current.quack(2);
       clearTimeout(hush);
@@ -172,42 +208,82 @@ export default function Duck() {
     };
     const here = () => [...document.querySelectorAll('[data-section]')].filter((s) => s.getBoundingClientRect().top < window.innerHeight * 0.5).pop()?.dataset.section;
     const speak = () => {
-      if (talking.current || asides >= MOST || performance.now() < quiet || document.body.clientWidth < 720) return 0;
+      if (talking.current || asides >= UNASKED || performance.now() < quiet || document.body.clientWidth < 720) return false;
       // somebody it knows comes first; then the cursor's worth knowing about, or something about where they are
-      const text = again && !asides ? mind.back() : asides === 1 && prefs.fine && !isFound('pen') ? CURSOR : Math.random() < 0.7 && ABOUT[here()] ? any(ABOUT[here()]) : aside();
-      if (!say(text)) return 0; // (another time)
+      const text = again && !asides ? mind.back() : asides === 1 && prefs.fine && !isFound('pen') ? CURSOR : ABOUT[here()] ? any(ABOUT[here()]) : aside();
+      if (!say(text)) return false; // (another time)
       asides++;
-      quiet = performance.now() + 40000 + asides * 15000;
-      return 2800 + text.length * 55;
+      quiet = performance.now() + 60000;
+      go([turn(1)], () => rest(9000 + text.length * 55)); // (towards what it's saying)
+      return true;
     };
 
     const live = () => {
-      next = setTimeout(() => {
-        if (document.hidden || root.classList.contains('is-away')) return live();
-        blink();
-        if (root.classList.contains('is-open')) return live();
-        // somebody's reading that
-        if (over(at)) {
-          const to = outOfTheWay();
-          if (to !== at) {
-            duck.classList.remove('is-asleep');
-            return void (next = setTimeout(live, walk(to) + 200));
-          }
-        }
-        if (at < 0) return void (over(HOME) ? live() : (next = setTimeout(live, walk(HOME) + 200)));
-        next = setTimeout(live, speak() || ACTS[any(OFTEN)]());
-      }, rnd(1600, 4200));
+      if (held()) return;
+      const checking = shifted;
+      shifted = false;
+      const to = spot();
+      const inTheWay = over(pose.x) || pose.x > wide() + size() * 0.3;
+      if ((inTheWay && pose.x > to + size() * 0.2) || (pose.x < 0 && to > 0)) return makeFor(to);
+      if (checking) return rest();
+      blink();
+      if (speak()) return;
+      for (let i = 0; i < 4; i++) if (ACTS[deal()]() !== false) return;
+      rest();
     };
-    if (prefs.reduced) settle(14);
+
+    // ---- and what it stops for
+    const moved = () => {
+      if (prefs.reduced) return place();
+      shifted = true;
+      if (raf) stop();
+      else if (!asleep) rest();
+    };
+    const seen = () => (document.hidden ? stop() : rest());
+    const point = (e) => {
+      if (e.pointerType === 'touch') return;
+      pointed = true;
+      stop();
+      blink();
+    };
+    const unpoint = () => ((pointed = false), rest());
+    const listen = [
+      [window, 'scroll', moved, { passive: true }],
+      [window, 'resize', moved],
+      [document, 'visibilitychange', seen],
+      [duck, 'pointerenter', point],
+      [duck, 'pointerleave', unpoint],
+      [duck, 'focus', () => held() && stop()],
+      [duck, 'blur', () => rest()],
+    ];
+    listen.forEach(([el, ...a]) => el.addEventListener(...a));
+    const offs = [
+      onPrefsChange(() => (prefs.reduced ? (stop(), place()) : rest())),
+      // the opening's on again: out of the way
+      onCue('gust', () => ((root.dataset.away = ''), setOpen(false), stop()), true),
+      onCue('foot', () => (delete root.dataset.away, rest()), true),
+    ];
+    does.current = {
+      quack: (n = 2) => move(low, [{ transform: 'rotate(0)' }, { transform: 'rotate(20deg)' }, { transform: 'rotate(0)' }], { iterations: n }),
+      /** Stands still and faces you, out where you can see it. Returns where its head is. */
+      listen() {
+        const x = stop();
+        const out = x < 0 && !prefs.reduced && walk({ x, way: 1 }, { to: HOME, size: size() });
+        go([...(raf ? todo : []), turn(1), out && (() => out)].filter(Boolean));
+        return (out ? out.end : x) + size() * 0.62;
+      },
+      carryOn: () => ((shifted = true), rest()),
+    };
+    if (prefs.reduced) place();
     else {
-      duck.style.transform = `translateX(${at}px)`;
-      next = setTimeout(live, walk(rnd(16, 40)) + 400); // in it comes
+      draw(pose);
+      makeFor(over(HOME) ? spot() : rnd(14, 34)); // in it comes
     }
-    // the opening's on again: out of the way
-    const offs = [onCue('gust', () => root.classList.add('is-away'), true), onCue('foot', () => root.classList.remove('is-away'), true)];
     return () => {
+      cancelAnimationFrame(raf);
       clearTimeout(next);
       clearTimeout(hush);
+      listen.forEach(([el, ...a]) => el.removeEventListener(...a));
       offs.forEach((off) => off());
     };
   }, []);
@@ -227,24 +303,46 @@ export default function Duck() {
     );
   };
   useEffect(() => () => clearTimeout(wait.current), []);
+  /** Shut by hand, so the keyboard goes back to the duck. A click somewhere else takes it there instead. */
+  const shut = () => {
+    setOpen(false);
+    duckRef.current.focus({ preventScroll: true });
+  };
   const toggle = () => {
+    if (open) return shut();
     talking.current = true;
     sayRef.current.classList.remove('is-on');
     found('duck');
-    if (!open) setHead(does.current.halt());
-    setOpen(!open);
-    if (!open && !said.length) answer(mind.hello());
+    setHead(does.current.listen());
+    setOpen(true);
+    if (!said.length) answer(mind.hello());
   };
   useEffect(() => {
-    if (!open) return;
+    if (!open) return does.current.carryOn();
     if (prefs.fine) inputRef.current?.focus({ preventScroll: true }); // (a phone would throw its keyboard up)
+    const mine = (el) => rootRef.current.contains(el);
     const key = (e) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      duckRef.current.focus({ preventScroll: true });
+      if (e.key !== 'Escape' || e.isComposing) return;
+      if (mine(document.activeElement) || document.activeElement === document.body) shut();
+      else setOpen(false);
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    // A click or a tap anywhere else, and it's only watched, so it still does what it was going to.
+    // Not a scroll (the browser takes those over, and says so), a drag, or the scrollbar.
+    let at = null;
+    const down = (e) => (at = e.button === 0 && !mine(e.target) && e.clientX < document.documentElement.clientWidth ? e : null);
+    const up = (e) => {
+      if (at?.pointerId === e.pointerId && Math.hypot(e.clientX - at.clientX, e.clientY - at.clientY) < TAP) setOpen(false);
+      at = null;
+    };
+    const lost = () => (at = null);
+    const listen = [
+      ['keydown', key],
+      ['pointerdown', down, true],
+      ['pointerup', up, true],
+      ['pointercancel', lost, true],
+    ];
+    listen.forEach((a) => window.addEventListener(...a));
+    return () => listen.forEach((a) => window.removeEventListener(...a));
   }, [open]);
   useEffect(() => {
     const list = listRef.current;
@@ -273,10 +371,10 @@ export default function Duck() {
             <i />
             <i />
           </span>
-          <section className="dk-chat" role="dialog" aria-label="The duck’s brain" data-lenis-prevent data-busy>
+          <section className="dk-chat" role="dialog" aria-labelledby="dk-title" data-lenis-prevent data-busy>
             <header>
-              <span title="the duck’s brain" dangerouslySetInnerHTML={{ __html: BRAIN }} />
-              <button type="button" onClick={toggle} aria-label="Close the chat">
+              <span id="dk-title">the duck’s brain</span>
+              <button type="button" onClick={shut} aria-label="Close the chat">
                 ×
               </button>
             </header>
