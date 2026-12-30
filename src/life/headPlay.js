@@ -11,8 +11,9 @@ import { actor, between, clamp01, inkOf, mix, run, track } from './letters';
  *
  *   inspect  how things work: the lines a typeface is drawn on, and the letter you're over
  *            between its two edges, with how wide it is. Nothing but the lines moves
- *   fill     what I build with: click it, and it's a drawing, and fills up with ink from the
- *            bottom, dead level all the way across. Nothing at all till then
+ *   build    what I build with: the I swings over and knocks BUILD in, and it shakes. Click it and
+ *            it's a drawing, and fills up with ink from the bottom, dead level all the way across.
+ *            (One's `transform`, the other's only paint, so they can both be going)
  *   check    homework: the first O is jelly. It spreads into a box and wobbles there, the rest of
  *            the word is bumped along by it, and it gets ticked in red pen
  *   sling    why: the Y shrugs, and there's a slingshot. It fires pebbles at nothing in particular
@@ -22,7 +23,7 @@ import { actor, between, clamp01, inkOf, mix, run, track } from './letters';
  *   quote    let's talk: somebody opens a quotation, and closes it. Click it and it's jelly: one
  *            shove, out from where you clicked, and every letter settles by itself
  *
- * Only `fill` and `quote` have anything to say to a click with a mouse. By touch there's no
+ * Only `build` and `quote` have anything to say to a click with a mouse. By touch there's no
  * pointing, so a tap gets what pointing would. With reduced motion there's none of it.
  *
  * To add one: in PLAYS, a function of the headline and `at` ({ turn: how many times it's been
@@ -52,6 +53,27 @@ function pen(on, d, { box, style, each = 160, gap = 60, stay = 1500, kept = fals
 }
 
 const PLAYS = {
+  build(root) {
+    const [i, ...row] = [...letters(word(root, 'i')), ...letters(word(root, 'build'))];
+    if (row[0].parentElement.offsetTop !== i.parentElement.offsetTop) return []; // (it's on the next line: nothing to knock)
+    i.style.transformOrigin = '60% 96%';
+    const swing = i.animate(
+      [
+        { transform: 'rotate(0deg)', easing: 'ease-out' },
+        { transform: 'rotate(-17deg)', offset: 0.34, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)' },
+        { transform: 'rotate(13deg)', offset: 0.52, easing: 'ease-out' },
+        { transform: 'rotate(-5deg)', offset: 0.72, easing: 'ease-in-out' },
+        { transform: 'rotate(0deg)' },
+      ],
+      { duration: 1000 }
+    );
+    return [
+      swing,
+      ...row.map((l, k) =>
+        l.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${0.075 - k * 0.008}em)`, offset: 0.3 }, { transform: 'translateX(0)' }], { duration: 460, delay: 505 + k * 42, easing: 'ease-out' })
+      ),
+    ];
+  },
   check(root) {
     const w = word(root, 'homework');
     const all = letters(w);
@@ -504,7 +526,7 @@ function jiggle(root) {
   };
 }
 
-const CLICKS = { fill, quote: jiggle };
+const CLICKS = { build: fill, quote: jiggle };
 
 /** What's written on it goes. */
 const wipe = (on, ms) =>
@@ -513,7 +535,7 @@ const wipe = (on, ms) =>
   });
 
 // ms between one go and the next, while somebody's there
-const REST = { check: 380, sling: 0, tally: 120, duck: 320, quote: 420 };
+const REST = { build: 180, check: 380, sling: 0, tally: 120, duck: 320, quote: 420 };
 
 export function headPlay(root, kind) {
   const set = root?.querySelector('.kh-set');
@@ -547,8 +569,9 @@ export function headPlay(root, kind) {
     busy = false;
     if (here && clicks && !gone) go();
   };
+  // (moving counts as well: it may have come up from under a pointer that was already there)
   const enter = (e) => {
-    if (e.pointerType === 'touch') return;
+    if (here || e.pointerType === 'touch') return;
     here = true;
     go();
   };
@@ -582,6 +605,7 @@ export function headPlay(root, kind) {
   };
   const off = [
     [set, 'pointerenter', enter],
+    [set, 'pointermove', enter],
     [set, 'pointerleave', leave],
     [set, 'pointerover', over],
     [set, 'pointerdown', down],

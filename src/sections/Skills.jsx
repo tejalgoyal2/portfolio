@@ -77,7 +77,7 @@ export default function Skills() {
       <div className="press-container">
         <header className="skills-head" data-depart="lift">
           <span className="kicker">Skills</span>
-          <KineticHeadline as="h2" font="impact" className="skills-headline" play="fill">
+          <KineticHeadline as="h2" font="impact" className="skills-headline" play="build">
             What I build with
           </KineticHeadline>
           <Reels at={at} was={was} />
