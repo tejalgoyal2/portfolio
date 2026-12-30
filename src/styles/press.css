@@ -229,102 +229,54 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
   font-weight: 400;
   letter-spacing: 0.005em;
 }
-.kh-set {
-  display: inline;
-}
-.kh-word {
-  display: inline-block;
-  white-space: nowrap;
-}
-.kh-char {
-  display: inline-block;
-  opacity: 0;
-  /* no standing will-change: GSAP lifts each letter onto its own layer only
-     while it moves, so a page of set headlines isn't hundreds of layers */
-}
-.kh-char { position: relative; }
-.kh-space {
-  display: inline-block;
-  width: 0.26em;
-}
+.kh-set { display: inline; }
+/* not on the page till it's its turn (KineticHeadline.jsx), and then it comes up from behind its own baseline */
+.kinetic:not(.is-set) .kh-set { visibility: hidden; }
+.kh-word { position: relative; display: inline-block; white-space: nowrap; }
+.is-coming > .kh-set > .kh-word { clip-path: inset(-0.3em -0.4em -0.1em); }
+.kh-char { position: relative; display: inline-block; }
+/* (a layer of its own while it moves, and not a moment longer) */
+.is-coming > .kh-set .kh-char { will-change: transform; }
+.kh-space { display: inline-block; width: 0.26em; }
 /* something written on it in pen, when it's pointed at (src/life/headPlay.js) */
-.kh-word { position: relative; }
 .kh-pen { position: absolute; height: auto; overflow: visible; pointer-events: none; fill: none; stroke: var(--red); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
 .kh-pen path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+[data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
+[data-ground='red'] .kh-pen { stroke: var(--paper); }
 /* a letter that's acting something out is drawn over itself (src/life/letters.js) */
 .kh-actor { position: absolute; z-index: 1; overflow: visible; pointer-events: none; fill: currentColor; }
 .kh-actor .kh-band { fill: none; stroke: var(--red); stroke-width: 42; stroke-linecap: round; stroke-linejoin: round; }
-.kh-stone { fill: var(--paper); stroke: var(--ink); stroke-width: 28; }
-.kh-char.is-acting { color: transparent !important; } /* (whatever colour it's been given) */
-/* the slingshot: any of it can be taken hold of. A swipe up or down it still scrolls the page */
-.is-sling { cursor: grab; touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
-.kh-actor.is-sling path:not(.kh-band) { pointer-events: auto; }
-@media (pointer: coarse) { .is-sling { -webkit-user-select: none; user-select: none; } }
-/* and its stones, once they've left it: over the whole page, off no edge of it */
-.kh-air { position: absolute; top: 0; left: 0; width: 100%; height: 0; overflow-x: clip; z-index: 5; pointer-events: none; }
-.kh-air span { position: absolute; top: 0; left: 0; }
-.kh-air svg { display: block; width: 100%; height: 100%; overflow: visible; }
-[data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
-[data-ground='red'] .kh-pen { stroke: var(--paper); }
-.kh-ghost {
-  white-space: pre-line;
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  color: var(--red);
-  pointer-events: none;
-  z-index: -1;
-  opacity: 0;
-}
-.kh-spread {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 62%;
-  height: 90%;
-  transform: translate(-50%, 18%);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--red-wet), transparent 72%);
-  filter: blur(30px);
-  opacity: 0;
-  pointer-events: none;
-  z-index: -1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kh-char { opacity: 1; }
-}
+.kh-actor .kh-stone { fill: var(--paper); stroke: var(--ink); stroke-width: 28; }
+.kh-char.is-acting { color: transparent; }
+/* the lines a letter's drawn on, round the one that's pointed at. They go to where they're wanted
+   first (no transition on where they are till they're on), and draw out from the letter */
+.kh-guides { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; color: var(--red); font: 500 0.66rem/1 var(--font-data); letter-spacing: 0.06em; }
+.kh-guides > * { position: absolute; top: 0; left: 0; }
+.kh-line { height: 1px; background: currentColor; scale: 0 1; transition: scale 0.32s cubic-bezier(0.6, 0, 0.8, 0.4); }
+.kh-line:nth-child(2n) { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px); }
+.kh-line b { position: absolute; left: calc(100% + 0.8em); top: -0.45em; font-weight: 500; font-style: normal; white-space: nowrap; opacity: 0; transition: opacity 0.1s; }
+.kh-edge { width: 1px; background: currentColor; scale: 1 0; transform-origin: 50% 100%; transition: scale 0.2s ease-in; }
+.kh-guides em { font-style: normal; font-weight: 600; white-space: nowrap; transform: translate(-50%, -160%); opacity: 0; transition: opacity 0.14s; }
+.kh-guides.is-on .kh-line { scale: 1; transition: scale 0.7s cubic-bezier(0.16, 1, 0.3, 1), translate 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
+.kh-guides.is-on .kh-edge { scale: 1; transition: scale 0.5s 0.06s cubic-bezier(0.16, 1, 0.3, 1), translate 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.kh-guides.is-on b { opacity: 1; transition: opacity 0.35s 0.42s; }
+.kh-guides.is-on em { opacity: 1; transition: opacity 0.3s 0.16s, translate 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+@media (max-width: 900px) { .kh-line b { display: none; } }
 
 /* ── The front page's headline (FrontHeadline.jsx) ────────────────────────── */
 .headline { width: fit-content; max-width: 100%; font-family: var(--font-impact); font-weight: 400; color: var(--ink); cursor: default; }
 .headline.is-waiting { visibility: hidden; }
-.hl-line, .hl-row { display: block; white-space: nowrap; }
-/* the lines come up from behind their own baselines */
-.headline.is-coming .hl-line { clip-path: inset(0 -0.3em); }
-.hl-word { position: relative; display: inline-block; }
+.hl-line { display: block; white-space: nowrap; }
+.hl-word { position: relative; display: inline-block; isolation: isolate; }
 /* each letter has a box of its own, always, so one that moves takes nothing with it */
-.hl-l { display: inline-block; text-align: center; }
-/* a box as wide as the word that belongs there; whatever else is tried has to fit it */
-.hl-swap { position: relative; display: block; clip-path: inset(0 -0.12em); }
-.hl-right { display: block; }
-.hl-wrong { position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 100%; }
-.hl-strike { position: absolute; left: -4%; top: 0; width: 108%; height: 100%; }
-.hl-under { position: absolute; left: -1%; top: 0.95em; width: 102%; height: 0.13em; }
-:is(.hl-strike, .hl-under) { overflow: visible; max-width: none; fill: none; stroke: var(--red); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.hl-strike { stroke-width: 5; }
-.hl-under { stroke-width: 2.6; }
-:is(.hl-strike, .hl-under) path { stroke-dasharray: 1 1.1; }
-.hl-strike path { stroke-dashoffset: 1.05; } /* (a hair past the end, or its round tip shows) */
-/* a drawing of itself, and how much of it has been built (--up) */
-.is-drawn .hl-l {
-  --up: 4%;
-  --line: 1;
-  color: transparent;
-  background: linear-gradient(to top, var(--ink) var(--up), transparent var(--up));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-stroke: 0.016em color-mix(in oklch, var(--red) calc(var(--line) * 100%), transparent);
-}
+:is(.hl-l, .hl-r) { display: inline-block; }
+/* the lines come up from behind their own baselines (the first one's built on it, and needs no hiding) */
+.headline.is-coming .hl-line:not(:first-child) { clip-path: inset(-0.1em -0.4em 0); }
+/* the red plate of the word that's printed twice: exactly under the ink, or off register */
+.hl-plate { position: absolute; inset: 0; z-index: -1; color: var(--red); visibility: hidden; }
+:is(.is-coming, .is-live) .hl-plate { visibility: visible; }
+/* (on layers of their own while they move, and not a moment longer) */
+.is-coming :is(.hl-l, .hl-r, .hl-plate), .is-live .hl-build .hl-l, .is-live .hl-plate { will-change: transform; }
 
 /* ── Interactive stamp ────────────────────────────────────────────────────── */
 button.press-stamp {
@@ -703,7 +655,7 @@ html.pace-2 .running-head[data-ground="red"] { --rh-glass: oklch(33% 0.1 25 / 0.
 .running-head[data-ground="red"] .rh-line-bead { background: var(--paper); box-shadow: 0 0 0 3px oklch(100% 0 0 / 0.18); }
 
 /* the cells at the end */
-.rh-cells { display: flex; align-items: stretch; margin-left: 0.6rem; }
+.rh-cells { display: flex; align-items: stretch; }
 .rh-cells > * > button:first-child { padding-bottom: 2px; } /* (on the same line as the sections) */
 .rh-cells > * { position: relative; display: flex; align-items: center; border-left: 1px solid var(--rh-rule); }
 /* your cursor: a click changes it */
@@ -775,7 +727,8 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
 @media (max-width: 1180px) { .rh-settings-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 
 /* everything on one plain page, for whoever's in a hurry (PlainEdition.jsx) */
-.rh-plain-wrap { padding: 0 0.5rem; }
+/* (the last of the places to go, not the first of the tools: no rule before it) */
+.rh-cells > .rh-plain-wrap { padding: 0 0.9rem 0 1.2rem; border-left: 0; }
 .rh-plain, .rh-list-plain a {
   display: inline-flex;
   align-items: center;
@@ -792,11 +745,7 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
 .running-head[data-ground="red"] .rh-plain:hover { color: var(--red-stock); background: var(--paper); border-color: var(--paper); }
 .rh-plain:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 .rh-list .rh-list-plain { display: none; }
-/* the sound: on, or not */
-.rh-sound { display: grid; place-items: center; width: 38px; height: 100%; color: inherit; opacity: 0.8; cursor: pointer; }
-.rh-sound:hover { opacity: 1; }
-.rh-sound:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
-.rh-sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* a speaker, drawn as it's turned on or off (OpeningSound.jsx) */
 .spk-wave { stroke-dasharray: 1; animation: pen-drawn 0.3s ease-out both; }
 .spk-wave--far { animation-delay: 0.1s; }
 @media (prefers-reduced-motion: reduce) { .spk-wave { animation: none; } }

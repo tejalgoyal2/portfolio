@@ -20,7 +20,7 @@ const SOLID = [
 const WORDS = 'p, h1, h2, h3, h4, li, dt, dd, blockquote, figure, .kinetic';
 /** Page furniture that floats over the cube: it takes its own clicks. */
 export const OVER_UI = '.running-head, [data-ui]';
-const DECOY = '.kh-ghost, .kh-spread, .about-pq-ghost, [aria-hidden="true"]:not(.kh-set):not(.kh-set *)';
+const DECOY = '.about-pq-ghost, [aria-hidden="true"]:not(.kh-set):not(.kh-set *)';
 const range = typeof document !== 'undefined' ? document.createRange() : null;
 
 export function isEmptyPaper(el, x, y) {

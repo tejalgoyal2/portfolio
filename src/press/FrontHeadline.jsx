@@ -1,217 +1,218 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
+import { inkOf } from '../life/letters';
 import { prefs } from '../life/prefs';
+import { rise, together } from '../life/rise';
 import { onCue } from '../life/setting';
+import { Spring, clamp } from '../life/spring';
 
 /**
- * The front page's headline, which shows what it says.
+ * The front page's headline. Two of its words do what they say, and the rest are there to be read.
  *
- * It's text, and only ever text: the letters that move are the ones you read, each in a box of
- * its own from the first frame, so nothing swaps places with anything and nothing shifts. It
- * goes by one clock (src/life/setting.js), and until its turn it isn't on the paper, whatever
- * the cursor or a click is up to:
+ *   BUILDING   is built: its letters go up from the ground, and once they're up, they go up a
+ *              bit more wherever you are, like a skyline that knows you're there
+ *   OBVIOUS    is printed the way a poster is, in two plates, red and then ink. They land a
+ *              little apart, so it's hard to read, and slide into register, and it isn't.
+ *              Pointed at from the side, it slips again; from straight on, it's clear
  *
- *   lead   the lines come up from behind their own baselines, reading "feels CLEVER"
- *   edit   a red pencil strikes CLEVER out, OBVIOUS takes its place and is underlined.
- *          (That's the point of the whole line. It's on the link's picture, too)
+ * It arrives as one wave across the three lines (src/life/rise.js), on one clock
+ * (src/life/setting.js), and until its turn it isn't on the paper, whatever the cursor's up to:
+ *
+ *   lead   up it comes
  *   gust   the opening's being played again: it blows away with everything else
  *
- * Once it's set, a word that's pointed at (or tapped) shows what it means, once a visit:
- *
- *   BUILDING   back to a pencil outline, and built up again from the ground
- *   SOFTWARE   back to code, and worked out letter by letter
- *   FEELS      gives a little, from wherever you touched it
- *   OBVIOUS    somebody tries another word there. No.
- *
- * To add one: a function in ACTS that starts a timeline and can undo itself. Reduced motion:
- * the line, underlined.
+ * After that everything that moves is on a spring that follows the pointer (`live`). Nothing in
+ * it is played from start to finish, so there's nothing to interrupt, queue up or catch halfway,
+ * and a click only gives the springs a push. The words themselves never move sideways or change.
+ * Reduced motion: the line, as printed.
  */
-const ACT_OF = { building: 'build', software: 'decode', feels: 'give', obvious: 'edit' };
-/** What it might have felt like. (None may be wider than OBVIOUS: the box is OBVIOUS's.) */
-const DRAFTS = ['clever', 'magic', 'fancy', 'smart', 'busy'];
-const CODE = '{}[]<>/;=+*#&$01';
+const LINE = 110; // ms from one line to the next
+const EACH = 24; // and from a letter to the next
+const BUILT = 'cubic-bezier(0.2, 1.16, 0.32, 1)'; // a hair too tall, and then right
+const SLIDE = 'cubic-bezier(0.75, 0, 0.12, 1)';
+// off the paper till its turn. (The effect sees to the classes from there: React must never write them again, or it'd undo that)
+const START = ['headline is-waiting ', 'headline '];
+const TALLER = 0.24; // how much a letter grows with the pointer on it
 
 export default function FrontHeadline({ lines, className = '' }) {
   const ref = useRef(null);
-  const [out, setOut] = useState(!prefs.reduced); // off the paper
 
   useEffect(() => {
     if (prefs.reduced) return;
     const el = ref.current;
-    const one = (q) => el.querySelector(q);
-    const words = Object.fromEntries([...el.querySelectorAll('[data-act]')].map((w) => [w.dataset.act, w]));
-    const [rows, right, wrong, draft] = [[...el.querySelectorAll('.hl-row')], one('.hl-right'), one('.hl-wrong'), one('.hl-draft')];
-    const [strike, line] = [one('.hl-strike path'), one('.hl-under path')];
-
+    const all = (q, on = el) => [...on.querySelectorAll(q)];
+    const [build] = all('.hl-build');
+    const [obvious] = all('.hl-obvious');
+    const [plate] = all('.hl-plate');
+    const tower = all('.hl-l', build);
     let state = 'waiting';
-    let tl = null; // the way in, or out
-    let nth = 0; // the draft that's being tried
-    const busy = new Map(); // word → how to stop what it's doing
+    let going = null; // the way in, or out
 
-    /** Everything as it's printed, whatever was going on. */
-    const settle = () => {
-      tl?.kill();
-      [...busy.values()].forEach((stop) => stop());
+    // ── once it's up: springs, and only while there's something for them to do ──
+    const tall = tower.map(() => new Spring(1, 0.36, 0.62));
+    const [slipX, slipY] = [new Spring(0, 0.42, 0.5), new Spring(0, 0.42, 0.5)];
+    const springs = [...tall, slipX, slipY];
+    const at = { x: 0, y: 0, here: false };
+    let where = null; // where the two words are, for as long as somebody's here
+    let live = false;
+    const measure = () => {
+      const [b, o] = [build, obvious].map((w) => w.getBoundingClientRect());
+      const size = parseFloat(getComputedStyle(el).fontSize);
+      where = { b, o, size, mid: tower.map((l) => b.left + l.offsetLeft + l.offsetWidth / 2) };
+    };
+    const aim = () => {
+      const { b, o, size, mid } = where;
+      // how much of its attention BUILDING has: all of it on the word, and none half a line off it
+      const near = at.here ? 1 - clamp(Math.max(b.top - at.y, at.y - b.bottom) / (b.height * 0.5)) : 0;
+      tall.forEach((s, i) => (s.target = 1 + TALLER * near * Math.exp(-(((at.x - mid[i]) / (size * 0.62)) ** 2))));
+      const on = at.here && at.x > o.left && at.x < o.right && at.y > o.top && at.y < o.bottom;
+      slipX.target = on ? 0.085 * clamp(((at.x - o.left) / o.width) * 2 - 1, -1, 1) : 0;
+      slipY.target = on ? 0.05 * clamp(((at.y - o.top) / o.height) * 2 - 1, -1, 1) : 0;
+    };
+    const rest = () => {
+      gsap.ticker.remove(tick);
+      live = false;
+      el.classList.remove('is-live');
+      [...tower, plate].forEach((l) => (l.style.transform = ''));
+      springs.forEach((s) => s.snap(s.target));
+    };
+    const tick = (_, ms) => {
+      aim();
+      const dt = Math.min(0.05, ms / 1000);
+      springs.forEach((s) => s.step(dt));
+      tower.forEach((l, i) => (l.style.transform = `scaleY(${Math.max(0.3, tall[i].value).toFixed(4)})`));
+      plate.style.transform = `translate(${slipX.value.toFixed(4)}em, ${slipY.value.toFixed(4)}em)`;
+      if (!at.here && springs.every((s) => s.settled)) rest();
+    };
+    const wake = (e) => {
+      Object.assign(at, { x: e.clientX, y: e.clientY });
+      if (state !== 'set') return false;
+      if (!live) {
+        live = true;
+        measure();
+        el.classList.add('is-live');
+        gsap.ticker.add(tick);
+      }
+      return true;
+    };
+    const over = (e) => {
+      if (e.pointerType === 'touch') return;
+      at.here = true;
+      wake(e);
+    };
+    const off = () => (at.here = false);
+    // a push, down on the letters under it or sideways on the plate, and the springs do the rest
+    const press = (e) => {
+      if (!wake(e)) return;
+      const { b, o, size, mid } = where;
+      if (at.y < b.bottom) tall.forEach((s, i) => (s.velocity -= 9 * Math.exp(-(((at.x - mid[i]) / (size * 0.9)) ** 2))));
+      else if (at.y > o.top && at.x > o.left) slipX.velocity += at.x > (o.left + o.right) / 2 ? 2.6 : -2.6;
+    };
+
+    // ── the way in, and out ──────────────────────────────────────────────────
+    const stop = () => {
+      going?.cancel();
+      going = null;
+      at.here = false;
+      if (live) rest();
       el.classList.remove('is-coming');
-      gsap.set([el, ...rows, right, wrong, strike, line], { clearProps: 'all' });
     };
-
-    /** The red pencil. The draft's standing there: out with it, and in with the right one. */
-    const correct = () =>
-      gsap
-        .timeline({ defaults: { immediateRender: false } })
-        .fromTo(strike, { strokeDashoffset: 1.05 }, { strokeDashoffset: 0, duration: 0.32, ease: 'power2.inOut' })
-        .to(wrong, { yPercent: 112, rotation: 4, duration: 0.4, ease: 'power2.in' }, '+=0.22')
-        .fromTo(right, { yPercent: -112 }, { yPercent: 0, duration: 0.6, ease: 'back.out(1.2)' }, '-=0.1')
-        .set([wrong, strike], { clearProps: 'all' })
-        .fromTo(line, { strokeDashoffset: 1.05, opacity: 1 }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.inOut' }, '-=0.3');
-
     const enter = () => {
-      settle();
+      stop();
       state = 'coming';
-      draft.textContent = DRAFTS[(nth = 0)];
       el.classList.add('is-coming');
-      gsap.set(line, { opacity: 0 });
-      gsap.set(right, { yPercent: -112 });
-      gsap.set(wrong, { visibility: 'visible' });
-      tl = gsap.timeline().fromTo(rows, { yPercent: 104 }, { yPercent: 0, duration: 0.95, ease: 'expo.out', stagger: 0.1, clearProps: 'transform' });
-      setOut(false);
-    };
-    const edit = () => {
-      if (state !== 'coming') return;
-      state = 'editing';
-      const go = () => {
-        el.classList.remove('is-coming');
-        tl = correct();
-        tl.eventCallback('onComplete', () => (settle(), (state = 'set')));
-      };
-      // (somebody in a hurry can bring its turn up before the lines are home)
-      if (tl.progress() < 1) tl.eventCallback('onComplete', go);
-      else go();
+      const { base } = inkOf(tower[0]);
+      tower.forEach((l) => (l.style.transformOrigin = `50% ${base.toFixed(1)}px`));
+      const anims = all('.hl-line').flatMap((line, n) =>
+        // (the red plate's letters come up with the ink's)
+        [line.querySelectorAll('.hl-l'), line.querySelectorAll('.hl-r')].flatMap((set, red) => {
+          const letters = [...set];
+          const first = red ? line.querySelectorAll('.hl-l').length - letters.length : 0;
+          return n === 0 ? rise(letters, (i) => i * EACH, 'scaleY(0)', BUILT) : rise(letters, (i) => n * LINE + (first + i) * EACH, 'translateY(108%)');
+        })
+      );
+      anims.push(
+        plate.animate([{ transform: 'translateX(0.2em)' }, { transform: 'none' }], { duration: 760, delay: 2 * LINE + 420, easing: SLIDE, fill: 'backwards' })
+      );
+      const mine = (going = together(anims));
+      mine.finished.then(
+        () => {
+          if (going !== mine) return;
+          el.classList.remove('is-coming');
+          going = null;
+          state = 'set';
+        },
+        () => {}
+      );
+      el.classList.remove('is-waiting');
     };
     const leave = () => {
       if (state === 'waiting') return;
-      settle();
+      stop();
       state = 'waiting';
-      tl = gsap.to(el, { x: -120, skewX: 9, opacity: 0, duration: 0.5, ease: 'power2.in', delay: 0.08, onComplete: () => setOut(true) });
+      const mine = (going = together([el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(-120px) skewX(9deg)', opacity: 0 }], { duration: 500, delay: 80, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', fill: 'forwards' })]));
+      mine.finished.then(
+        () => {
+          if (going !== mine) return;
+          el.classList.add('is-waiting');
+          stop();
+        },
+        () => {}
+      );
     };
 
-    // ── what the words do: → [a timeline, how to put it back] ────────────────
-    const ACTS = {
-      build(w) {
-        const all = w.querySelectorAll('.hl-l');
-        w.classList.add('is-drawn');
-        const t = gsap
-          .timeline()
-          .fromTo(all, { '--up': '4%', '--line': 1 }, { '--up': '97%', duration: 0.66, ease: 'steps(8)', stagger: 0.08 }, 0.16)
-          .to(all, { '--line': 0, duration: 0.3 }, '-=0.12');
-        return [t, () => (w.classList.remove('is-drawn'), gsap.set(all, { clearProps: '--up,--line' }))];
-      },
-      decode(w) {
-        const all = [...w.querySelectorAll('.hl-l')];
-        const real = all.map((l) => l.textContent);
-        const wide = all.map((l) => l.getBoundingClientRect().width);
-        all.forEach((l, i) => (l.style.width = `${wide[i]}px`)); // (whatever's in it, the box stays)
-        const at = { t: 0 };
-        let beat = -1;
-        const onUpdate = () => {
-          const now = Math.floor(at.t * 22);
-          if (now === beat) return;
-          beat = now;
-          const known = at.t * (all.length + 2.5) - 2.5; // it's all code for a moment first
-          all.forEach((l, i) => (l.textContent = i < known ? real[i] : CODE[(beat * 7 + i * 5) % CODE.length]));
-        };
-        return [gsap.timeline().to(at, { t: 1, duration: 1, ease: 'none', onUpdate }), () => all.forEach((l, i) => ((l.textContent = real[i]), (l.style.width = '')))];
-      },
-      give(w, e) {
-        const all = [...w.querySelectorAll('.hl-l')];
-        const from = Math.max(0, all.indexOf(e.target.closest('.hl-l')));
-        const t = gsap
-          .timeline({ defaults: { stagger: { each: 0.05, from }, transformOrigin: '50% 92%' } })
-          .to(all, { scaleY: 0.78, scaleX: 1.05, duration: 0.16, ease: 'power2.out' }, 0)
-          .to(all, { scaleY: 1, scaleX: 1, duration: 0.8, ease: 'elastic.out(1, 0.42)' }, 0.16);
-        return [t, () => gsap.set(all, { clearProps: 'all' })];
-      },
-      edit() {
-        draft.textContent = DRAFTS[(nth = (nth + 1) % DRAFTS.length)];
-        const t = gsap
-          .timeline({ defaults: { immediateRender: false } })
-          .to(line, { opacity: 0, duration: 0.15 })
-          .to(right, { yPercent: -112, duration: 0.32, ease: 'power2.in' }, 0.05)
-          .set(wrong, { visibility: 'visible' }, 0.05)
-          .fromTo(wrong, { yPercent: 112 }, { yPercent: 0, duration: 0.45, ease: 'expo.out' }, 0.27)
-          .add(correct(), '+=0.3');
-        return [t, () => gsap.set([right, wrong, strike, line], { clearProps: 'all' })];
-      },
-    };
-    const act = (w, e) => {
-      const name = w.dataset.act;
-      if (state !== 'set' || busy.has(name)) return;
-      const [t, undo] = ACTS[name](w, e);
-      const stop = () => (t.kill(), undo(), busy.delete(name));
-      busy.set(name, stop);
-      t.eventCallback('onComplete', stop);
-    };
-    // (a cursor on its way somewhere else isn't pointing at anything, and a finger's a tap, or it's scrolling)
-    let rest = 0;
-    const over = (e) => {
-      clearTimeout(rest);
-      const w = e.currentTarget;
-      if (e.pointerType === 'mouse') rest = setTimeout(() => act(w, e), 90);
-    };
-    const off = () => clearTimeout(rest);
-    const press = (e) => act(e.currentTarget, e);
-    const HEARS = { pointerenter: over, pointerleave: off, click: press };
-    for (const w of Object.values(words)) for (const [on, fn] of Object.entries(HEARS)) w.addEventListener(on, fn);
-    const offs = [onCue('lead', enter, true), onCue('edit', edit, true), onCue('gust', leave, true)];
+    const HEARS = { pointerenter: over, pointermove: over, pointerleave: off, pointerdown: press };
+    for (const [on, fn] of Object.entries(HEARS)) el.addEventListener(on, fn);
+    const again = () => live && measure();
+    window.addEventListener('scroll', again, { passive: true });
+    const offs = [onCue('lead', enter, true), onCue('gust', leave, true)];
     return () => {
-      off();
-      offs.forEach((stop) => stop());
-      for (const w of Object.values(words)) for (const [on, fn] of Object.entries(HEARS)) w.removeEventListener(on, fn);
-      settle();
+      for (const [on, fn] of Object.entries(HEARS)) el.removeEventListener(on, fn);
+      window.removeEventListener('scroll', again);
+      offs.forEach((fn) => fn());
+      stop();
     };
   }, []);
 
   return (
-    <h2 ref={ref} className={`headline ${className}${out ? ' is-waiting' : ''}`} aria-label={lines.join(' ')}>
+    <h2 ref={ref} className={START[+prefs.reduced] + className} aria-label={lines.join(' ')} data-content="">
       {lines.map((l) => (
         <span className="hl-line" key={l} aria-hidden="true">
-          <span className="hl-row">
-            {l.split(' ').map((w, i) => [i > 0 && ' ', <Word key={w} of={w} />])}
-          </span>
+          {l.split(' ').map((w, i) => [i > 0 && ' ', <Word key={w} of={w} />])}
         </span>
       ))}
     </h2>
   );
 }
 
-function Word({ of }) {
-  const act = ACT_OF[of.toLowerCase()];
-  const letters = [...of].map((c, i) => (
-    <span className="hl-l" key={i}>
+const Letters = ({ of, as }) =>
+  [...of].map((c, i) => (
+    <span className={as} key={i}>
       {c}
     </span>
   ));
-  if (act !== 'edit')
+
+function Word({ of }) {
+  const word = of.toLowerCase();
+  if (word === 'building')
     return (
-      <span className="hl-word" data-act={act}>
-        {letters}
+      <span className="hl-word hl-build">
+        <Letters of={of} as="hl-l" />
+      </span>
+    );
+  if (word !== 'obvious')
+    return (
+      <span className="hl-word">
+        <Letters of={of} as="hl-l" />
       </span>
     );
   return (
-    <span className="hl-word" data-act={act}>
-      <span className="hl-swap">
-        <span className="hl-right">{letters}</span>
-        <span className="hl-wrong">
-          <span className="hl-draft">{DRAFTS[0]}</span>
-          <svg className="hl-strike" viewBox="0 0 200 60" preserveAspectRatio="none">
-            <path pathLength="1" d="M-3 35C52 27 138 29 203 15 150 33 84 37 18 49" />
-          </svg>
-        </span>
+    <span className="hl-word hl-obvious">
+      {/* the red plate, under the ink: only ever seen when the two are apart */}
+      <span className="hl-plate">
+        <Letters of={of} as="hl-r" />
       </span>
-      <svg className="hl-under" viewBox="0 0 200 16" preserveAspectRatio="none">
-        <path pathLength="1" d="M2 7.5C58 3.6 138 2.6 198 5.2 150 6.6 96 8.4 58 12.6" />
-      </svg>
+      <Letters of={of} as="hl-l" />
     </span>
   );
 }

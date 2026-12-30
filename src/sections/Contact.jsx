@@ -68,7 +68,6 @@ export default function Contact() {
               as="h2"
               font="impact"
               className="contact-title"
-              spread={false}
               play="quote"
             >
               LET&rsquo;S TALK

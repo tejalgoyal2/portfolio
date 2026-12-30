@@ -1,114 +1,62 @@
 import { Fragment, useEffect, useRef } from 'react';
-import { gsap } from 'gsap';
 import { headPlay } from '../life/headPlay';
+import { prefs } from '../life/prefs';
+import { rise, together } from '../life/rise';
 import { onSeen } from '../life/seen';
-import { session } from '../life/store';
 
 /**
- * A headline that sets like movable type — each glyph drops, rotates a touch,
- * and slams into the stick on a back-ease. This is THE motion signature of the
- * site. On the last letter landing a faint red ink-spread blooms behind it; an
- * optional red ghost rides 3px off register and snaps into alignment (the riso
- * tell). Reduced-motion → plain appearance.
+ * A section's headline. It arrives the way the front page's does: its letters come up from behind
+ * their own baseline as one wave (src/life/rise.js), once, as soon as somebody's slowed down with
+ * it on the screen, or once it's a good way up, whichever's first (src/life/seen.js): a headline
+ * that isn't there yet is a hole in the page, wherever they've stopped.
  *
- *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)   misregister: bool
- *   play: the one small thing it does when it's pointed at, and what its letters do when they're
- *   clicked (src/life/headPlay.js), different for each
+ *   as: tag name   font: 'name' (Fraunces) | 'impact' (Anton)
+ *   play: the one small thing it does when it's pointed at or clicked (src/life/headPlay.js),
+ *   different for each
  *   a line break in the text is a line break in the headline
- *   It sets itself as soon as somebody's slowed down with it on the screen, or once it's a
- *   good way up, whichever's first (src/life/seen.js): a headline that isn't there yet is a
- *   hole in the page, wherever they've stopped.
+ *
+ * Reduced motion: it's there.
  */
-export default function KineticHeadline({
-  children,
-  as: Tag = 'h2',
-  font = 'name',
-  misregister = false,
-  className = '',
-  spread = true,
-  intro = false,
-  play = null,
-}) {
+export default function KineticHeadline({ children, as = 'h2', font = 'name', className = '', play = null }) {
+  const Tag = as;
   const rootRef = useRef(null);
   const text = String(children);
   const lines = text.split('\n').map((l) => l.split(' '));
 
   useEffect(() => {
     const root = rootRef.current;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let detach;
+    // (the classes are the effect's: what React's given never changes, so it never writes them)
+    root.classList.add('is-set');
+    if (prefs.reduced) return () => root.classList.remove('is-set');
+    root.classList.remove('is-set');
     let still;
-
-    const ctx = gsap.context(() => {
-      const chars = gsap.utils.toArray('.kh-char');
-      if (reduced) {
-        gsap.set(chars, { opacity: 1, yPercent: 0, rotateZ: 0 });
-        still = headPlay(root, play);
-        return;
-      }
-      const tl = gsap.timeline({ paused: true });
-      tl.fromTo(
-        chars,
-        { yPercent: 115, opacity: 0, rotateZ: () => gsap.utils.random(-7, 7) },
-        {
-          yPercent: 0,
-          opacity: 1,
-          rotateZ: 0,
-          ease: 'back.out(1.7)',
-          stagger: 0.025,
-          duration: 0.5,
-        }
-      );
-      // the type has set: now it can be played with
-      tl.eventCallback('onComplete', () => {
-        gsap.set(chars, { clearProps: 'transform' }); // (a letter that's only lying there needn't say where)
-        still?.();
-        still = headPlay(root, play);
-      });
-      if (misregister) {
-        tl.fromTo(
-          '.kh-ghost',
-          { x: 3, y: 3, opacity: 0.8 },
-          { x: 0, y: 0, opacity: 0, duration: 0.5, ease: 'power2.out' },
-          0.12
+    let up = null;
+    const detach = onSeen(
+      root,
+      () => {
+        root.classList.add('is-set', 'is-coming');
+        const letters = [...root.querySelectorAll('.kh-char')];
+        up = together(rise(letters, (i) => i * Math.min(22, 520 / letters.length)));
+        up.finished.then(
+          () => {
+            root.classList.remove('is-coming');
+            still = headPlay(root, play); // it's there: now it can be played with
+          },
+          () => {}
         );
-      }
-      if (spread) {
-        tl.fromTo(
-          '.kh-spread',
-          { scale: 0.5, opacity: 0 },
-          { scale: 1.5, opacity: 0.42, duration: 0.45, ease: 'power2.out' },
-          '>-0.15'
-        ).to('.kh-spread', { opacity: 0, scale: 1.7, duration: 0.5, ease: 'power1.out' });
-      }
-
-      // intro headlines wait for the loader to lift (press:loaded), or play at
-      // once if the loader already ran this session.
-      if (intro) {
-        const start = () => tl.play(0);
-        if (session.get('press-loaded')) start();
-        else {
-          window.addEventListener('press:loaded', start, { once: true });
-          detach = () => window.removeEventListener('press:loaded', start);
-        }
-      } else detach = onSeen(root, () => tl.play(0), { part: 0.6, by: 0.74, passed: true });
-    }, root);
-
+      },
+      { part: 0.6, by: 0.74, passed: true }
+    );
     return () => {
       detach?.();
+      up?.cancel();
       still?.();
-      ctx.revert();
+      root.classList.remove('is-set', 'is-coming');
     };
-  }, [text, misregister, spread, intro, play]);
+  }, [text, play]);
 
   return (
     <Tag ref={rootRef} className={`kinetic kinetic--${font} ${className}`} aria-label={text.replace('\n', ' ')}>
-      {spread && <span className="kh-spread" aria-hidden="true" />}
-      {misregister && (
-        <span className="kh-ghost" aria-hidden="true">
-          {text}
-        </span>
-      )}
       {/* (the gaps between its words are the headline's too: a click there's no mark on the paper) */}
       <span className="kh-set" aria-hidden="true" data-content="">
         {lines.map((words, li) => (
@@ -121,7 +69,7 @@ export default function KineticHeadline({
                     {ch}
                   </span>
                 ))}
-                {wi < words.length - 1 && <span className="kh-space">{' '}</span>}
+                {wi < words.length - 1 && <span className="kh-space">{' '}</span>}
               </span>
             ))}
           </Fragment>

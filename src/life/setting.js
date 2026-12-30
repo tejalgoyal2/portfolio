@@ -11,11 +11,10 @@ export const SETTING = {
   rules: -0.85, // the masthead's rules draw out as the ink arrives between them
   head: -0.55, // the running head, and the line over the name
   lead: 0.02, // the headline, never before the name's home
-  deck: 0.45, // the paragraph under it
-  cube: 0.65,
-  foot: 1.05, // scroll on
-  edit: 1.25, // and the headline's corrected, in red, once there's nothing else to look at
-  done: 1.3, // all of it: the rest of the page can wake up
+  deck: 0.36, // the paragraph under it
+  cube: 0.5,
+  foot: 0.8, // scroll on
+  done: 1.1, // all of it: the rest of the page can wake up
 };
 
 const passed = new Set();
