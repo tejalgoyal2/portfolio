@@ -5,6 +5,7 @@
 // to your stamp, the things to find tick off, and reduced motion leaves
 // everything readable. The gratitude API and Turnstile are stubbed, so
 // nothing here touches Cloudflare.
+import { STORY } from '../../src/data/lines.js';
 import { test, expect } from '@playwright/test';
 import { CERTIFICATES } from '../../src/data/certificates.js';
 
@@ -211,12 +212,12 @@ test('profile: a paragraph, what I like, education, three questions with a figur
   await open(page);
   await scrollTo(page, '.about-grid');
   const about = page.locator('.about');
-  await expect(about.locator('.about-standfirst')).toContainText('One habit never changed');
+  await expect(about.locator('.about-standfirst')).toHaveText(STORY);
   await expect(about.locator('.about-col--story .about-aside')).toContainText('math & quantum physics');
   await expect(about.locator('.asked-a a')).toHaveText(['bide', 'pitwall', 'dime']);
   await expect(about.locator('.asked-a a').first()).toHaveAttribute('href', 'https://bide.tgoyal.me');
   await expect(about.locator('.asked-one .fig')).toHaveCount(3);
-  await expect(about.locator('.asked-a').first()).toContainText(/closer \d+ days in a row/);
+  await expect(about.locator('.asked-a').first()).toContainText(/\d+ days in a row/);
   // pointed at, a figure runs, and when you leave it finishes what it was doing
   const bus = about.locator('.asked-one').first();
   await bus.scrollIntoViewIfNeeded();
@@ -854,7 +855,7 @@ test('headings: each does its thing for as long as it’s pointed at, and is as 
   expect(errors).toEqual([]);
 });
 
-test('headings: the profile’s shows how a letter’s drawn; the skills’ fills up, level, and its letters stay put', async ({ page }) => {
+test('headings: the profile’s shows how a letter’s drawn; in the skills’ the I knocks BUILD, and a click fills it up, level', async ({ page }) => {
   const errors = await open(page);
   await scrollTo(page, '[data-section="about"]', -60);
   const guides = page.locator('.about-headline .kh-guides');
@@ -872,12 +873,21 @@ test('headings: the profile’s shows how a letter’s drawn; the skills’ fill
   const places = () => letters.evaluateAll((all) => all.map((l) => { const r = l.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
   const level = () => letters.evaluateAll((all) => [...new Set(all.map((l) => l.style.backgroundSize))]);
   const was = await places();
+  // the I and BUILD's five, and nobody else
+  const moved = () => letters.evaluateAll((all) => all.map((l, i) => (l.getAnimations().length ? i : -1)).filter((i) => i >= 0));
+  await letters.nth(6).hover();
+  await expect.poll(moved).toEqual([4, 5, 6, 7, 8, 9]);
+  await page.mouse.move(5, 895);
+  await expect.poll(moved, { timeout: 4000 }).toEqual([]);
+  expect(await places()).toEqual(was);
   await letters.nth(6).click();
   await page.waitForTimeout(700);
   expect(await level()).toHaveLength(1); // the same all the way across
   expect((await level())[0]).toMatch(/^100% /);
-  expect(await places()).toEqual(was);
+  await page.mouse.move(5, 895);
   await expect.poll(level, { timeout: 4000 }).toEqual(['']);
+  await expect.poll(moved, { timeout: 4000 }).toEqual([]);
+  expect(await places()).toEqual(was);
   expect(errors).toEqual([]);
 });
 
@@ -979,6 +989,48 @@ test('certificates: anyone who wonders what the pictures are can ask', async ({ 
   await expect(how.getByRole('link', { name: '3Blue1Brown' })).toHaveAttribute('href', 'https://www.3blue1brown.com');
   await page.keyboard.press('Escape');
   await expect(how.locator('.how-note')).toBeHidden();
+});
+
+test('what’s far off isn’t painted, and nothing’s a pixel out for it', async ({ page }) => {
+  const errors = await open(page);
+  await scrollTo(page, '[data-section="contact"]', -60);
+  await expect.poll(() => page.locator('.is-far').count(), { timeout: 9000 }).toBeGreaterThan(4);
+  await expect(page.locator('[data-section="contact"]')).not.toHaveClass(/is-far/);
+  const places = () => page.evaluate(() => [document.documentElement.scrollHeight, ...[...document.querySelectorAll('#top > *')].map((e) => Math.round((e.getBoundingClientRect().top + window.scrollY) * 10) / 10)]);
+  const same = async () => {
+    const was = await places();
+    await page.evaluate(() => document.head.append(Object.assign(document.createElement('style'), { id: 'all', textContent: '.is-far{content-visibility:visible!important}' })));
+    expect(await places()).toEqual(was);
+    await page.evaluate(() => document.getElementById('all').remove());
+  };
+  await same();
+  // another width: they're let go of, measured, and pinned again
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(page.locator('.is-far')).toHaveCount(0);
+  await expect.poll(() => page.locator('.is-far').count(), { timeout: 9000 }).toBeGreaterThan(4);
+  await same();
+  // and what's in them can still be got to
+  await page.locator('.cert-pattern').first().focus();
+  await expect(page.locator('[data-section="certificates"]')).not.toHaveClass(/is-far/, { timeout: 5000 });
+  expect(errors).toEqual([]);
+});
+
+test('things to find: once it’s all found, it can be started again', async ({ page }) => {
+  await page.addInitScript(() => localStorage.getItem('press-finds') || localStorage.setItem('press-finds', JSON.stringify(['ripple', 'pen', 'twist', 'orbit', 'bug', 'boulder', 'sheet', 'car', 'duck', 'solved'])));
+  const errors = await open(page);
+  await page.getByRole('button', { name: 'Page settings' }).click();
+  const found = page.locator('.rh-finds li.is-found');
+  await expect(found).toHaveCount(10);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(found).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reset' })).toHaveCount(0);
+  // for good, and they can be found again
+  await page.reload();
+  await page.getByRole('button', { name: 'Page settings' }).click();
+  await expect(found).toHaveCount(0);
+  await page.locator('.rh-pen-pick').nth(3).click();
+  await expect(found).toHaveText(/Swap your pen/);
+  expect(errors).toEqual([]);
 });
 
 test('phone: things to find only lists what a phone can do', async ({ browser }) => {
@@ -1092,13 +1144,44 @@ test('the slingshot: it fires for as long as it’s pointed at, a click’s one 
   expect(errors).toEqual([]);
 });
 
-test('an old tab catches up: one reload when there’s a newer edition, and only one', async ({ page }) => {
-  let loads = 0;
-  page.on('load', () => loads++);
-  await page.route('**/edition.json', (r) => r.fulfill({ json: { edition: 'a-newer-one' } }));
-  await open(page);
-  await page.waitForTimeout(2500);
-  expect(loads).toBe(2);
+test('an old tab catches up, however unevenly the new edition is handed out', async ({ browser }) => {
+  const NEW = 'abcdef123456';
+  // what each request for the page is given, in turn (the last one goes on): the new edition, or the old
+  const visit = async (turns) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    let [loads, asked] = [0, 0];
+    page.on('load', () => loads++);
+    await page.route('**/edition.json', (r) => r.fulfill({ json: { edition: NEW } }));
+    await page.route((url) => url.pathname === '/', async (r) => {
+      const got = await r.fetch();
+      const body = await got.text();
+      const now = turns[Math.min(asked++, turns.length - 1)];
+      await r.fulfill({ response: got, body: now === 'new' ? body.replace(/(name="edition" content=")[^"]+/, `$1${NEW}`) : body });
+    });
+    await open(page);
+    await page.waitForTimeout(4500);
+    const edition = await page.locator('meta[name="edition"]').getAttribute('content');
+    await ctx.close();
+    return [loads, edition === NEW];
+  };
+  const [ready, notYet, unlucky, never] = await Promise.all([
+    visit(['old', 'new']), // it's there: one reload
+    visit(['old']), // it isn't anywhere yet: nothing's done
+    visit(['old', 'new', 'old', 'new']), // it was, and then the reload got the old one: another go
+    visit(['old', 'new', 'old', 'new', 'old', 'new', 'old', 'new', 'old', 'new', 'old']), // it can't go round and round
+  ]);
+  expect(ready).toEqual([2, true]);
+  expect(notYet).toEqual([1, false]);
+  expect(unlucky).toEqual([3, true]);
+  expect(never).toEqual([4, false]);
+});
+
+test('just published, and its own script isn’t there yet: it tries again by itself', async ({ page }) => {
+  let missing = 2;
+  await page.route(/\/assets\/index-[^/]+\.js$/, (r) => (missing-- > 0 ? r.fulfill({ status: 404, body: '' }) : r.continue()));
+  await page.goto('/');
+  await expect(page.locator('.mast-deck')).toBeAttached({ timeout: 15000 });
 });
 
 test('the bug: it dares you to, and only till you’ve had a go', async ({ page }) => {

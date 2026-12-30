@@ -120,7 +120,7 @@ by the browser. What hides them on the way is a clip that's only there with `.is
 |---|---|---|---|
 | about | `inspect` | the lines a letter's drawn on, round the one you're over | (nothing) |
 | projects | `sling` | the Y fires pebbles for as long as you're there | one more |
-| skills | `fill` | (nothing) | empties, and fills with ink, level all the way across |
+| skills | `build` | the I swings over and knocks BUILD | empties, and fills with ink, level all the way across. (The knock is `transform`, the ink is only paint: both can be going) |
 | certificates | `check` | the O's a box, and gets ticked | (nothing) |
 | experience | `tally` | a tally, stroke by stroke | (nothing) |
 | writing | `duck` | BEHIND ducks under the line | (nothing) |
@@ -136,6 +136,13 @@ never `window.scrollY` in a frame. Measure on `onLayout`, never per frame.
 - Stop the page with `window.__lenis.stop()` and always start it again: Loader, the resume, certificates, the plain page.
 - `goTo(key)` is the only way to a section: the menu, Scroll on.
 - `onSeen(el, fn, …)`: once, when somebody's looking. Words can come late, but never be missing.
+- What's more than a screen away isn't painted (`far.js`, `.is-far` on the children of `#top`, by `content-visibility`):
+  half of what the page cost on a slow machine was sorting layers nobody could see. Its height is pinned, so positions
+  can be measured as ever. Its animations are paused until it's near. A resize or new fonts let go of all of it at once.
+  The certificates' small drawings go sooner (`.certs.is-away`).
+
+**Add something that moves →** look at what it leaves behind: a canvas, `will-change` or a 3D transform is a layer for as
+long as it's on the page. And ask an element for its size in `onLayout`, never in a frame.
 
 | Section (`data-section`) | Ground | In the menu | What else lives there |
 |---|---|---|---|
@@ -209,10 +216,11 @@ That's `rotate` and `translate` on them; their tilt under the pointer is `transf
 |---|---|---|
 | session | `press-loaded` | the opening's been seen this visit |
 | session | `press-towed` | the plane has done its bit |
-| session | `press-edition` | the newer edition it has already reloaded for |
+| session | `press-edition` | the newer edition it has reloaded for, and how many times (`fresh.js`: three at most) |
+| session | `press-gone` | how many times the page has been loaded again because its script wasn't there yet (`index.html`) |
 | local (and session) | `press-duck` | the name you gave the duck and when you last came (and that you have been greeted this visit) |
 | local | `press-settings`, `press-nib` | Page settings, the cursor |
-| local | `press-finds` | things to find (`found()`) |
+| local | `press-finds` | things to find (`found()`, and `forget()` for the Reset) |
 | local | `press-pace` | how sharp this machine can take it, for a week |
 | local | `press-stamp-mine`, `press-letter-day` | your stamps on the gratitude sheet, and today's count |
 
