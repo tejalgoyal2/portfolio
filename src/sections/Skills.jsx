@@ -17,8 +17,8 @@ import { prefs } from '../life/prefs';
  * How it goes: when somebody slows down here the skills fly in as their icons and turn into
  * words (src/life/skillArrive.js); if they leave and come back, they do it again. Point at
  * one and it rolls over to its icon, and the line under the headline changes to it.
- * They're faintly there from the start, and go straight past at speed and they don't fly at
- * all: this section used to stand empty for whoever stopped a little early.
+ * There's nothing of a skill on the page till its icon's landed, not even faintly, and they
+ * come in early, so it never stands empty. Jump right past and they're simply there.
  * Left alone, one rolls over by itself now and then, until somebody's tried it.
  * Not used yet: a skill lighting up the projects it was used in.
  */
@@ -77,7 +77,7 @@ export default function Skills() {
       <div className="press-container">
         <header className="skills-head" data-depart="lift">
           <span className="kicker">Skills</span>
-          <KineticHeadline as="h2" font="impact" className="skills-headline" play="hammer">
+          <KineticHeadline as="h2" font="impact" className="skills-headline" play="fill">
             What I build with
           </KineticHeadline>
           <Reels at={at} was={was} />

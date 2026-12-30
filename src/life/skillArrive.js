@@ -8,20 +8,21 @@ import { SKILL_ICONS } from '../data/skillIcons';
 /**
  * The skills arrive as their own icons, assembling like type being set from
  * a scattered case. Each group sets off the moment it's on the screen and you've slowed
- * down. Scroll past at speed and it's simply there, without the show, and if you go on
- * while they're still flying they drop into place at once: nothing's left empty, and nothing
- * flies about over the next section. Go a good way off and it's put away
+ * down, or it's well up the screen. Jump right over it and it's simply there, without the
+ * show, and if you go on while they're still flying they drop into place at once: nothing's
+ * left empty, and nothing flies about over the next section. Go a good way off and it's put away
  * again, and it's quicker the next time you're back. Its icons come in all at
  * once from every side — one from the left, the next from the right, one from
  * far behind on the left (small, growing), one from past your shoulder on the
  * right (big, shrinking), and so on round — each on its own easy curve,
  * converging on the group. They move the way Tejal likes: most of the
- * distance early, then a long, gentle settle. Each one drops into its cell
- * like a sort into the stick: the icon shrinks away as the cell sets in place
- * with a small give.
+ * distance early, then a long, gentle settle. An icon doesn't land on its word, it turns into
+ * it: it comes to rest exactly where the cell keeps its own icon, the cell opens out from
+ * behind it, and it rolls over to the word, as it does when it's been pointed at.
  *
- * Until its icon lands a cell is only faintly there (from the very first paint:
- * Skills.jsx sets that up), so there's never an empty column to look at.
+ * Until its icon lands there's nothing of a cell on the page, not even faintly (from the very
+ * first paint: Skills.jsx sets that up). It was faint once, and looked like a bug (Tejal,
+ * 2026-12-30). It keeps its place, and a screen reader has it all along.
  *
  * Afterwards a cell shows its icon when asked — point at it, tap it, or let a
  * click's ripple on the paper nearby pass through it: the word rolls up out
@@ -47,8 +48,11 @@ const DIRS = [
   { k: 'behind-right', s: 0.2 },
   { k: 'front-left', s: 2.6 },
 ];
-const WAVE_GAP = 170; // ms at least between one group's arrival and the next
+const WAVE_GAP = 120; // ms at least between one group's arrival and the next
 const CALM = 520; // px/s: slower than this, and somebody's reading
+const HURRY = 2600; // and quicker than this, nobody's looking
+const FLYER = 36; // px across, on the way in
+const FACE = 22; // and in its cell (sections.css, .skill-face)
 const HINT = [2300, 3900]; // ms between one rolling over by itself and the next
 const KNOWS = 3; // skills tried before there's nothing left to hint at
 const NEAR_WAVE = 260; // px: cells this close to a ripple show their icons
@@ -137,6 +141,12 @@ export function startSkillArrive(section) {
     }
   };
 
+  /** Simply there: its word, and no fuss. */
+  const there = (slug) => {
+    if (!slug.matches(':hover')) slug.classList.remove('is-icon');
+    landed(slug);
+  };
+
   // ---- the arrival: a group at a time, once you're there and not just passing
   let quick = false; // it's been done before
   let nextAt = 0;
@@ -158,10 +168,12 @@ export function startSkillArrive(section) {
         const all = waiting.size === cats.length;
         waiting.delete(c);
         if (all) landedCount = 0;
-        cats[c].querySelectorAll('.skill').forEach(landed);
+        cats[c].querySelectorAll('.skill').forEach(there);
         continue;
       }
-      if (!calmFor || now < nextAt) continue;
+      // (still going, but it's this far up already: it's not left blank)
+      const due = r.top < scroll.vh * 0.6 && Math.abs(scroll.v) < HURRY;
+      if ((!calmFor && !due) || now < nextAt) continue;
       waiting.delete(c);
       nextAt = now + (quick ? WAVE_GAP * 0.5 : WAVE_GAP);
       Promise.race([loadIcons(), new Promise((r) => setTimeout(r, 600))]).then(() => assemble(c)); // (no icons yet: the words come by themselves)
@@ -174,7 +186,7 @@ export function startSkillArrive(section) {
     timers.clear();
     layer?.remove();
     layer = null;
-    cats.forEach((cat, c) => waiting.has(c) || cat.querySelectorAll('.skill').forEach(landed));
+    cats.forEach((cat, c) => waiting.has(c) || cat.querySelectorAll('.skill').forEach(there));
   };
   // put away, to be done again
   const reset = () => {
@@ -250,18 +262,21 @@ export function startSkillArrive(section) {
     const vh = window.innerHeight;
     const mine = [...cats[c].querySelectorAll('.skill')];
     // whatever happens (an icon that never loads), this group isn't left empty
-    later(() => mine.forEach((sl) => landed(sl)), mine.length * 40 + 2400);
+    later(() => mine.forEach(there), mine.length * 40 + 2400);
     mine.forEach((slug, i) => {
       if (slug.classList.contains('is-landed')) return;
       const url = urls?.[slug.dataset.skill];
       const r = slug.getBoundingClientRect();
       const slot = { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2 };
-      const delay = i * (quick ? 22 : 34) + rnd(0, 50);
-      const dur = quick ? rnd(620, 760) : rnd(920, 1120);
+      const delay = i * (quick ? 20 : 28) + rnd(0, 40);
+      const dur = quick ? rnd(600, 720) : rnd(800, 960);
       if (!url) {
         later(() => setIn(slug), delay + dur * 0.8);
         return;
       }
+      // its own icon, waiting in the cell (out of sight) for this one to come to rest over it
+      faceOf(slug);
+      slug.classList.add('is-icon');
       const dir = DIRS[(i + c * 2) % DIRS.length];
       const a = startOf(dir, slot, W, top, vh);
       // one easy curve in: a bend out to the side, then down onto the cell
@@ -274,37 +289,30 @@ export function startSkillArrive(section) {
         const v = 1 - u;
         const x = v * v * a.x + 2 * v * u * bend.x;
         const y = v * v * a.y + 2 * v * u * bend.y;
-        const sc = dir.s + (1 - dir.s) * u;
+        const sc = dir.s + (FACE / FLYER - dir.s) * u;
         frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sc.toFixed(3)})`, opacity: k === 0 ? 0 : 1, offset: t });
       }
       const img = document.createElement('img');
       img.className = 'skill-flyer';
       img.alt = '';
       img.src = url;
-      img.style.left = `${slot.x - 18}px`;
-      img.style.top = `${slot.y - 18}px`;
+      img.style.left = `${slot.x - FLYER / 2}px`;
+      img.style.top = `${slot.y - FLYER / 2}px`;
       layer.appendChild(img);
       const fly = img.animate(frames, { duration: dur, delay, easing: 'linear', fill: 'both' });
       fly.onfinish = () => {
-        // into the cell: the icon shrinks away as the cell sets in place
-        const out = img.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0.4)', opacity: 0 }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
-        out.onfinish = () => img.remove();
+        img.remove(); // (the cell's own is right there)
         setIn(slug);
       };
     });
   }
 
-  /** A cell sets in place: in from a touch small, with a little give. */
+  /** A cell opens out from behind its icon, and the icon rolls over to the word. */
   function setIn(slug) {
+    if (slug.classList.contains('is-landed') || waiting.size === cats.length) return;
     landed(slug);
-    slug.animate(
-      [
-        { transform: 'scale(0.86)', opacity: 0.22 },
-        { transform: 'scale(1.04)', opacity: 1, offset: 0.55 },
-        { transform: 'scale(1)', opacity: 1 },
-      ],
-      { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' }
-    );
+    slug.animate([{ clipPath: `inset(0 calc(50% - ${FACE / 2 + 5}px) round 3px)` }, { clipPath: 'inset(0 0 round 3px)' }], { duration: 460, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+    later(() => slug.matches(':hover') || slug.classList.remove('is-icon'), 90);
   }
 
   // ---- afterwards: the slugs show their icons
@@ -352,6 +360,7 @@ export function startSkillArrive(section) {
     const box = section.getBoundingClientRect();
     if (y < box.top - NEAR_WAVE || y > box.bottom + NEAR_WAVE) return;
     for (const slug of slugs) {
+      if (!slug.classList.contains('is-landed') && !prefs.reduced) continue;
       const r = slug.getBoundingClientRect();
       const dx = Math.max(r.left - x, 0, x - r.right);
       const dy = Math.max(r.top - y, 0, y - r.bottom);
