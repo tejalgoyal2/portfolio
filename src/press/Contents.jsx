@@ -4,13 +4,14 @@ import { groundBands } from '../life/ground';
 import { onLayout } from '../life/layout';
 import { NIBS, nib, nextNib, onNib } from '../life/nib';
 import { isFound, onFound } from '../life/discover';
-import { afterPrint } from '../life/idle';
 import { prefs } from '../life/prefs';
-import { SECTIONS } from '../data/sections';
+import { MENU } from '../data/sections';
 import PageSettings from './PageSettings';
+import SoundSwitch from './SoundSwitch';
+import { usePlainEdition } from './usePlainEdition';
 import { scroll } from '../life/scroll';
 import { goTo } from '../life/goTo';
-import { iconSet } from '../life/iconSet';
+import { penSet } from '../life/iconSet';
 
 /**
  * The running head — a band of glass across the top of the page, ruled off
@@ -26,8 +27,10 @@ import { iconSet } from '../life/iconSet';
  * trailing edge catching up, so it stretches on the way and gathers itself
  * as it lands.
  *
- * One click (or Enter) flies you to any section with Lenis. At its end sit
- * your cursor (click for the next one) and Page settings. As you get to each new section the
+ * One click (or Enter) flies you to any section with Lenis. The front page and the profile are
+ * one place up here, Home, which is what makes room for the way to everything on one plain
+ * page (PlainEdition.jsx). At its end sit your cursor (click for the next one), the sound
+ * and Page settings. As you get to each new section the
  * word Cursor turns into another one you could have, for a moment, while you're looking up
  * there anyway; once you've changed yours it never does it again.
  *
@@ -42,6 +45,7 @@ export default function Contents() {
   const [open, setOpen] = useState(false);
   const [pen, setPen] = useState(nib());
   const [icons, setIcons] = useState(null);
+  const plain = usePlainEdition();
   const barRef = useRef(null);
   const toggleRef = useRef(null);
   const listRef = useRef(null);
@@ -54,15 +58,8 @@ export default function Contents() {
 
   // the cursor button shows your cursor's icon
   useEffect(() => {
-    // the icon set is a big file: fetched once the page has printed, not with it
-    const stopIcons = afterPrint(() => {
-      iconSet().then(({ ICON }) => setIcons(ICON));
-    });
-    const offNib = onNib(setPen);
-    return () => {
-      stopIcons();
-      offNib();
-    };
+    penSet().then(setIcons);
+    return onNib(setPen);
   }, []);
   // a glimpse of another cursor, at each new section, until they've tried it
   const [peek, setPeek] = useState(null);
@@ -86,7 +83,7 @@ export default function Contents() {
   const place = useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
-    const narrow = window.matchMedia('(max-width: 900px)').matches;
+    const narrow = window.matchMedia('(max-width: 1060px)').matches;
     const w = narrow ? barRef.current.clientWidth : track.clientWidth;
     geo.current = {
       narrow,
@@ -102,12 +99,9 @@ export default function Contents() {
     let bounds = [];
     const measure = () => {
       const sy = window.scrollY;
-      bounds = SECTIONS.map(({ key }) => {
-        const el = document.querySelector(`[data-section="${key}"]`);
-        if (!el) return null;
-        const r = el.getBoundingClientRect();
-        return { top: r.top + sy, bottom: r.bottom + sy };
-      });
+      const boxes = MENU.map(({ key }) => document.querySelector(`[data-section="${key}"]`)?.getBoundingClientRect());
+      // (each lasts until the next one starts: Home is the front page and the profile)
+      bounds = boxes.map((r, i) => r && { top: r.top + sy, bottom: (boxes[i + 1]?.top ?? r.bottom) + sy });
       place();
     };
     measure();
@@ -165,7 +159,6 @@ export default function Contents() {
   // the ink slug: two edges on springs, the leading one quicker, so it stretches as it goes
   const slugRef = useRef(null);
   const currentRef = useRef(current);
-  currentRef.current = current;
   useEffect(() => {
     const el = slugRef.current;
     if (!el) return;
@@ -221,12 +214,13 @@ export default function Contents() {
     };
   }, []);
   useEffect(() => {
+    currentRef.current = current;
     slugRef.current?._move?.();
   }, [current]);
 
   const go = useCallback((i) => {
     setOpen(false);
-    goTo(SECTIONS[i].key);
+    goTo(MENU[i].key);
   }, []);
 
   // the narrow-screen list: Escape or a click elsewhere closes it
@@ -255,7 +249,7 @@ export default function Contents() {
       <div className="rh-bar">
         <p className="rh-here" aria-hidden="true">
           <span className="rh-label" key={current}>
-            {SECTIONS[current].label}
+            {MENU[current].label}
           </span>
         </p>
         <button
@@ -272,7 +266,7 @@ export default function Contents() {
           {/* the ink slug the current section is set on */}
           <span ref={slugRef} className="rh-slug" aria-hidden="true" />
           <ol ref={listRef} id="rh-list" className="rh-list">
-            {SECTIONS.map(({ key, label }, i) => (
+            {MENU.map(({ key, label }, i) => (
               <li key={key} className={i === current ? 'is-current' : undefined}>
                 <button
                   ref={(el) => (itemRefs.current[i] = el)}
@@ -284,6 +278,10 @@ export default function Contents() {
                 </button>
               </li>
             ))}
+            {/* (on a wide screen it has a cell of its own, below) */}
+            <li className="rh-list-plain">
+              <a {...plain.link}>Recruiter / Agent</a>
+            </li>
           </ol>
           <span ref={lineRef} className="rh-line" aria-hidden="true">
             <span ref={fillRef} className="rh-line-fill" />
@@ -293,6 +291,11 @@ export default function Contents() {
           </span>
         </div>
         <div className="rh-cells">
+          <div className="rh-plain-wrap">
+            <a className="rh-plain" {...plain.link}>
+              Recruiter / Agent
+            </a>
+          </div>
           <div className="rh-pen-wrap">
             <button
               type="button"
@@ -311,9 +314,13 @@ export default function Contents() {
               <span key={shownPen.name} className="rh-pen-icon" style={{ '--rot': `${shownPen.rot || 0}deg`, '--flip': shownPen.flip ? -1 : 1 }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
             </button>
           </div>
+          <div className="rh-sound-wrap">
+            <SoundSwitch />
+          </div>
           <PageSettings />
         </div>
       </div>
+      {plain.sheet}
     </nav>
   );
 }

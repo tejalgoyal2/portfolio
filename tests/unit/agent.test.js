@@ -4,7 +4,8 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { PROFILE } from '../../src/data/profile.js';
-import { BIDE } from '../../src/data/lines.js';
+import { BIDE, QUESTIONS, STORY } from '../../src/data/lines.js';
+import { EDUCATION } from '../../src/data/education.js';
 import { PROJECTS, LEADS } from '../../src/data/projects.js';
 import { EXPERIENCE } from '../../src/data/experience.js';
 import { BLOG_POSTS } from '../../src/data/blog.js';
@@ -33,9 +34,17 @@ describe('profile.js still says what the page says', () => {
     expect(hero).toContain('{DECK}');
     expect(PROFILE.headline).toBe('Building software that feels obvious');
   });
+  it('the Profile’s headline, paragraph and questions', () => {
+    // the page renders STORY, QUESTIONS and EDUCATION themselves; only its headline is said twice
+    const [headline] = PROFILE.about.split('. ');
+    expect(about).toContain(headline);
+    for (const x of ['{STORY}', 'QUESTIONS.map', 'EDUCATION.map']) expect(about).toContain(x);
+    expect(PROFILE.about).toContain(STORY);
+    for (const [q, name] of QUESTIONS) expect(PROFILE.about).toContain(`“${q}” became ${name}`);
+  });
   it('the numbers in About', () => {
     expect(about).toContain('numbers(days).map');
-    expect(PROFILE.numbers.map(([n]) => n)).toEqual(['8.82/9.0', String(BIDE.days), '200+', '90+']);
+    expect(PROFILE.numbers.map(([n]) => n)).toEqual([String(BIDE.days), '200+', '90+']);
     expect(about).toContain(PROFILE.favouriteSubjects.replace('&', '&'));
   });
   it('every desk of the Weekend Edition', () => {
@@ -91,34 +100,62 @@ describe('the text files', () => {
   });
 });
 
-describe('the agents’ edition', () => {
+describe('the plain page, /agents', () => {
   const md = toAgentsMarkdown(model);
-  const html = toAgentsHtml(model, '2026-12-25');
+  const html = toAgentsHtml(model, '2026-12-25', { icon: (n) => readFileSync(new URL(`../../src/life/icons/${n}.svg`, import.meta.url), 'utf8') });
+  const main = html.slice(html.indexOf('<main data-plain>'), html.indexOf('</main>'));
+  const [margin] = main.match(/<div class="margin" aria-hidden="true">.*<\/div>/);
+  const seen = main.replace(margin, '');
 
-  it('has all of it: every role, project, skill, certificate, and where to check what', () => {
-    for (const e of EXPERIENCE) expect(md).toContain(e.story);
-    for (const p of PROJECTS) expect(md).toContain(p.name);
-    for (const [s, used] of Object.entries(SKILL_USED)) expect(md, s).toContain(used);
-    for (const c of CERTIFICATES) expect(md).toContain(c.name);
-    for (const h of PROFILE.highlights) {
-      expect(md).toContain(h.text);
-      if (h.check) expect(md).toContain(h.check[1]);
+  it('has all of it: every role with its dates, degree, project, skill and certificate', () => {
+    for (const e of EXPERIENCE) for (const x of [e.role, e.org, e.period, e.story]) expect(md).toContain(x);
+    for (const e of EDUCATION) for (const x of [e.degree, e.school, e.period, e.mark[0]]) expect(md).toContain(x);
+    for (const p of PROJECTS) {
+      expect(md).toContain(`### ${p.name}\n`);
+      for (const url of Object.values(p.links)) expect(md).toContain(url);
     }
+    for (const s of Object.keys(SKILL_USED)) expect(md, s).toContain(s);
+    for (const c of CERTIFICATES) expect(md).toContain(c.name);
     expect(md).not.toMatch(/undefined|\[object|\[\]\(/);
   });
-  it('says what it can’t show, near the top, not at the bottom in small print', () => {
-    expect(PROFILE.limits.length).toBeGreaterThanOrEqual(3);
-    for (const l of PROFILE.limits) expect(md).toContain(l);
-    expect(md.indexOf(PROFILE.limits[0])).toBeLessThan(md.indexOf('## Experience'));
+  it('is in the order somebody hiring wants it, and what’s for software comes last', () => {
+    expect(md.match(/^## .+$/gm).map((h) => h.slice(3))).toEqual(['Experience', 'Education', 'Skills', 'Projects', 'Certificates and awards', 'Writing', 'Contact', 'For software']);
   });
-  it('is the same page in HTML, with nothing hidden in it and no script', () => {
-    const seen = html.replace(/<style>[^]*?<\/style>/, '');
+  it('is me talking, and only says what helps', () => {
+    for (const text of [md, seen]) expect(text).not.toMatch(/\b(he|him|his|he’s|he's)\b|in his words|ask him|agents[’'] edition|can[’']t show you|not public/i);
+  });
+  it('puts the link where a highlight can be checked beside its project', () => {
+    for (const h of PROFILE.highlights.filter((x) => x.check)) {
+      expect(PROJECTS.some((p) => p.name === h.project), h.text).toBe(true);
+      const at = md.indexOf(`### ${h.project}\n`);
+      expect(md.slice(at, md.indexOf('\n### ', at + 5))).toContain(h.check[1]);
+    }
+  });
+  it('is the same page in HTML, with no script, and nothing out of sight but the drawings', () => {
     for (const h of md.match(/^## .+$/gm)) expect(seen).toContain(`>${h.slice(3)}</h2>`);
+    for (const h of md.match(/^### .+$/gm)) expect(seen).toContain(`>${h.slice(4).replace('&', '&amp;')}</h3>`);
     expect(seen.match(/<h1/g)).toHaveLength(1);
-    expect(seen).not.toMatch(/<script|<!--|hidden|display:\s*none|undefined/);
-    expect(seen.length).toBeLessThan(60000);
-    // a table's cells line up whichever way it's set
-    for (const t of md.split('\n\n').filter((b) => b.startsWith('|'))) expect(new Set(t.split('\n').map((l) => l.replace(/\\\|/g, '').split('|').length)).size).toBe(1);
+    expect(html).not.toMatch(/<script|undefined/);
+    expect(seen).not.toMatch(/<!--|hidden|style=/);
+    expect(margin.match(/<svg viewBox/g).length).toBeGreaterThan(5);
+    expect(margin).not.toMatch(/<(text|title|desc|a|image)\b/);
+    expect(html.length).toBeLessThan(70000);
+  });
+  it('has a target for every jump, and says a thing’s id once', () => {
+    const ids = [...main.matchAll(/ id="([^"]+)"/g)].map((x) => x[1]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const jumps = [...main.matchAll(/href="#([^"]+)"/g)].map((x) => x[1]);
+    expect(jumps.length).toBeGreaterThan(5);
+    for (const j of jumps) expect(ids).toContain(j);
+    // and for every card a tool answers with
+    for (const d of toDocuments(model)) if (d.url.startsWith('https://tgoyal.me/agents#')) expect(ids, d.title).toContain(d.url.split('#')[1]);
+  });
+  it('can be lifted out and put in a sheet: one style, one main, nothing that means the whole window', () => {
+    expect(html.match(/<style data-plain>/g)).toHaveLength(1);
+    expect(html.match(/<main data-plain>/g)).toHaveLength(1);
+    const css = html.match(/<style data-plain>([^]*?)<\/style>/)[1];
+    expect(css).not.toMatch(/:root|\bhtml\b|\bbody\b|position:\s*fixed|\d(vw|vh)\b/);
+    expect(css).not.toMatch(/(^|[},])\[data-plain\]/); // that would be the <style> as well
   });
   it('escapes what it prints', () => {
     const evil = buildModel({ ...model, projects: [{ ...PROJECTS[0], name: '<img src=x onerror=alert(1)>', links: { live: 'https://a.b/"onmouseover="x' } }] });
@@ -139,7 +176,7 @@ describe('resume.json and the server card', () => {
       if (w.endDate) expect(w.endDate >= w.startDate).toBe(true);
     }
     expect(r.work.filter((w) => !w.endDate)).toHaveLength(1);
-    expect(r.education[0]).toMatchObject({ studyType: 'M.Eng.', area: 'Applied Data Science' });
+    expect(r.education[0]).toMatchObject({ studyType: 'M.Eng.', area: 'Applied Data Science', startDate: '2025', endDate: '2026' });
     expect(r.certificates.length + r.awards.length).toBe(CERTIFICATES.length);
     expect(JSON.stringify(r)).not.toMatch(/undefined|null/);
     expect(r.basics.email).toBeUndefined();
@@ -159,7 +196,7 @@ describe('resume.json and the server card', () => {
 
 describe('the highlights are true', () => {
   // every claim must still be in the data or the page it came from
-  const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('data/lines.js') + src('sections/About.jsx') + src('press/OffTheClock.jsx');
+  const haystack = JSON.stringify([EXPERIENCE, PROJECTS, EDUCATION]) + src('data/lines.js') + src('sections/About.jsx') + src('press/OffTheClock.jsx');
   it('every proof string is still on the page or in its data', () => {
     expect(PROFILE.highlights.length).toBeGreaterThanOrEqual(5);
     for (const h of PROFILE.highlights) {
@@ -169,17 +206,9 @@ describe('the highlights are true', () => {
   });
 });
 
-describe('what he’s like to work with', () => {
-  it('is things that happened, each of them on the page or in its data', () => {
-    expect(PROFILE.character.length).toBeGreaterThanOrEqual(3);
-    const haystack = JSON.stringify([EXPERIENCE, PROJECTS]) + src('data/lines.js') + src('sections/About.jsx') + src('press/OffTheClock.jsx');
-    for (const c of PROFILE.character) {
-      expect(c.proof.length, c.text).toBeGreaterThan(0);
-      for (const needle of c.proof) expect(haystack, `${c.text} → ${needle}`).toContain(needle);
-    }
-  });
-  it('and no adjectives: no best, greatest, rockstar, ninja or top-tier', () => {
-    expect(toAgentsMarkdown(model)).not.toMatch(/\b(greatest|rock ?star|ninja|top[- ]tier|world[- ]class|genius|10x|passionate|seasoned)\b/i);
+describe('how it’s all said', () => {
+  it('has no adjectives about me: no best, greatest, rockstar, ninja or top-tier', () => {
+    for (const text of [toAgentsMarkdown(model), toLlmsTxt(model)]) expect(text).not.toMatch(/\b(greatest|rock ?star|ninja|top[- ]tier|world[- ]class|genius|10x|passionate|seasoned)\b/i);
   });
 });
 
@@ -203,11 +232,12 @@ describe('a job description, held up against the site', () => {
   it('and says what there’s nothing about, instead of leaving it out', () => {
     expect(r.inShort.nothingFound).toEqual(expect.arrayContaining(['Kafka', 'Redis', 'SAP']));
     expect(r.asked.find((a) => /Kafka/.test(a.asksFor)).nothingFoundFor).toEqual(['Redis', 'Kafka'].filter((t) => r.inShort.nothingFound.includes(t)).sort((a, b) => ['Redis', 'Kafka'].indexOf(a) - ['Redis', 'Kafka'].indexOf(b)));
-    expect(r.worthAsking.join(' ')).toMatch(/Kafka/);
+    expect(r.worthAsking).toMatch(/Kafka[^]*not the same as no/);
+    expect(matchRole(model, 'Python').worthAsking).toBeUndefined();
   });
-  it('years asked for come with his dates, to be judged by whoever’s asking', () => {
+  it('years asked for come with my dates, to be judged by whoever’s asking', () => {
     expect(r.yearsAskedFor).toBe(5);
-    expect(r.hisHistory[0]).toMatchObject({ from: '2026-05', to: 'now', months: 8 });
+    expect(r.history[0]).toMatchObject({ from: '2026-05', to: 'now', months: 8 });
   });
   it('knows a language from a word', () => {
     expect(termsIn('go to market, going above and beyond, swift decisions, rusty')).toEqual([]);
@@ -357,8 +387,8 @@ describe('/mcp', () => {
   });
   it('every tool answers with something true and whole', async () => {
     const about = (await call('about')).structuredContent;
-    expect(about.done).toHaveLength(PROFILE.highlights.length);
-    expect(about.cannotBeToldFromHere).toEqual(PROFILE.limits);
+    expect(about.highlights).toHaveLength(PROFILE.highlights.length);
+    expect(about.education[0]).toContain('8.82/9.0');
     expect((await call('match_role', { description: 'Rust and Kafka' })).structuredContent.inShort).toMatchObject({ inProjectsOrResearch: ['Rust'], nothingFound: ['Kafka'] });
     expect((await call('evidence', { topic: 'federated learning' })).structuredContent.found[0].kind).toBe('research');
     expect((await call('evidence', { topic: 'zzzqqq' })).structuredContent.note).toMatch(/not the same as no/);
@@ -373,7 +403,7 @@ describe('/mcp', () => {
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toContain('There are:');
   });
-  it('has the pages as resources, and a prompt for looking at him fairly', async () => {
+  it('has the pages as resources, and a prompt for looking at me fairly', async () => {
     for (const { uri } of RESOURCES) expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri } })).result.contents[0].text.length).toBeGreaterThan(1000);
     expect((await rpc({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'x' } })).error.code).toBe(-32602);
     const { prompts } = (await rpc({ jsonrpc: '2.0', id: 1, method: 'prompts/list' })).result;
@@ -421,6 +451,13 @@ describe('an address that isn’t one', () => {
     expect(page).toContain('href="/"');
     expect(page).toContain('href="/agents"');
     expect(page).toContain('noindex');
+  });
+});
+
+describe('tgoyal.me/recruiter', () => {
+  it('is another way to the plain page, for good', () => {
+    const redirects = readFileSync(new URL('../../public/_redirects', import.meta.url), 'utf8');
+    for (const from of ['/recruiter', '/recruiters']) expect(redirects).toMatch(new RegExp(`^${from}\\s+/agents\\s+301$`, 'm'));
   });
 });
 

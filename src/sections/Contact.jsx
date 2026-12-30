@@ -4,6 +4,7 @@ import Resume from '../press/Resume';
 import { onSeen } from '../life/seen';
 import RoadCar from '../press/RoadCar';
 import GratefulFor from '../press/GratefulFor';
+import { usePlainEdition } from '../press/usePlainEdition';
 // the marks themselves (src/life/brands, from thesvg, MIT — see its LICENSE), as plain asset URLs
 import gmailIcon from '../life/brands/gmail.svg?url';
 import githubIcon from '../life/brands/github.svg?url';
@@ -42,6 +43,7 @@ const going = ({ mail, external }) =>
 
 export default function Contact() {
   const rootRef = useRef(null);
+  const plain = usePlainEdition();
 
   useEffect(() => {
     const root = rootRef.current;
@@ -119,11 +121,12 @@ export default function Contact() {
         <footer className="contact-colophon">
           <p className="contact-colophon-text">
             Written, set and occasionally broken by me (and Claude).{' '}
-            <a href="/agents">Are you an AI agent? Click&nbsp;here.</a>
+            <a {...plain.link}>Recruiter, or an AI agent? There’s a plain page for&nbsp;you.</a>
           </p>
         </footer>
       </div>
       <RoadCar />
+      {plain.sheet}
     </section>
   );
 }

@@ -2,3 +2,10 @@
 # GitHub's default one is fine.
 /github  https://github.com/tejalgoyal2  302
 /github/ https://github.com/tejalgoyal2  302
+
+# the plain page at /agents is for recruiters as much as for agents, so it answers to their name
+# too. (These never reach functions/agents.js: no function has these addresses, so this file does.)
+/recruiter   /agents  301
+/recruiter/  /agents  301
+/recruiters  /agents  301
+/recruiters/ /agents  301

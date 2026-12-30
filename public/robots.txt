@@ -3,7 +3,7 @@
 # or fetches a page because someone asked it a question. A bot with its own group here
 # ignores the "*" group, so each group repeats the two paths that stay private.
 #
-# Everything on one page:  https://tgoyal.me/agents  (markdown: /agents.md)
+# My resume on one page:   https://tgoyal.me/agents  (markdown: /agents.md)
 # Ask through MCP:         https://tgoyal.me/mcp
 # The short index:         https://tgoyal.me/llms.txt
 

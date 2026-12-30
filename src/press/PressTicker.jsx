@@ -27,7 +27,7 @@ const news = (days) => [
   { t: 'VOID IS OUT FOR MAC, FREE AND OPEN SOURCE' },
   { t: 'CHAINLOG: 592 CRASHES, NOTHING LOST' },
   { t: 'WIKI: ONE NEW LESSON, EVERY DAY' },
-  { t: 'AI AGENTS: THERE’S A PAGE HERE FOR YOU' },
+  { t: 'RECRUITERS AND AI AGENTS: THERE’S A PLAIN PAGE UP IN THE MENU' },
 ];
 
 function Run({ items }) {

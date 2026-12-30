@@ -1,4 +1,4 @@
-// / — the page; or, for whoever asks for markdown, the agents' edition (lib/agent-serve.js).
+// / — the page; or, for whoever asks for markdown, the plain page (lib/agent-serve.js).
 import { serve } from '../lib/agent-serve.js';
 
 export const onRequest = (context) => {
