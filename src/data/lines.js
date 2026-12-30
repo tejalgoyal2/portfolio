@@ -32,10 +32,3 @@ export const QUESTIONS = [
   ['Can tracking money feel like texting a friend?', 'dime', 'https://dime.tgoyal.me',
     'It can when texting is all you do. dime works out what you meant, files it, and tells you what a friend would.'],
 ];
-
-/** The numbers, for the pages made for machines and recruiters: [figure, what it is]. */
-export const numbers = (days = BIDE.days) => [
-  [String(days), 'days in a row bide has predicted the city’s buses better than the official feed'],
-  ['200+', 'new co-op students I’ve spoken to about finding a placement'],
-  ['90+', 'countries this site gets visitors from each month'],
-];

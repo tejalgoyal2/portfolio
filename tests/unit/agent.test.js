@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { PROFILE } from '../../src/data/profile.js';
-import { BIDE, QUESTIONS, STORY } from '../../src/data/lines.js';
+import { QUESTIONS, STORY } from '../../src/data/lines.js';
 import { EDUCATION } from '../../src/data/education.js';
 import { PROJECTS, LEADS } from '../../src/data/projects.js';
 import { EXPERIENCE } from '../../src/data/experience.js';
@@ -46,8 +46,7 @@ describe('profile.js still says what the page says', () => {
       expect(answer.split(name)).toHaveLength(2); // (that's where its link goes)
     }
   });
-  it('the numbers, and what I like', () => {
-    expect(PROFILE.numbers.map(([n]) => n)).toEqual([String(BIDE.days), '200+', '90+']);
+  it('what I like', () => {
     expect(about).toContain(PROFILE.favouriteSubjects.replace('&', '&'));
   });
   it('every desk of the Weekend Edition', () => {

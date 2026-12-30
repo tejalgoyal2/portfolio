@@ -1,4 +1,4 @@
-import { DECK, HEADLINE, QUESTIONS, STORY, numbers } from './lines.js';
+import { DECK, HEADLINE, QUESTIONS, STORY } from './lines.js';
 import { EDUCATION } from './education.js';
 
 // The facts the page says in its own JSX (Hero, About, OffTheClock, Contact) that no
@@ -17,7 +17,6 @@ export const PROFILE = {
   about: `I like knowing how things work. ${STORY} Some of those questions, and what they turned into: ${QUESTIONS.map(([q, name]) => `“${q}” became ${name}`).join(', ')}.`,
   favouriteSubjects: "math & quantum physics (and computers, obviously)",
   education: EDUCATION,
-  numbers: numbers(),
   offTheClock: [
     ["Sports", "I played badminton at state level.", "I’ve also run the TC10K, slowly."],
     ["Puzzles", "I solve Rubik’s cubes for speed.", "The one on this page solves itself as you scroll down."],
