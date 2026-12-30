@@ -58,6 +58,8 @@
     <!-- the build puts the whole page inside #root as plain HTML (scripts/agent-layer.mjs). With
          scripts it's put away before it's ever seen; without them, or if they never arrive,
          it's the page -->
+    <!-- just published, and this page's own script or styles aren't everywhere yet: again in a moment, three times at most -->
+    <script>addEventListener('error',function(e){var t=e.target,u=t&&(t.src||t.rel==='stylesheet'&&t.href);if(!u||!/^(SCRIPT|LINK)$/.test(t.tagName)||u.indexOf('/assets/')<0)return;try{var n=+sessionStorage.getItem('press-gone')||0;if(n<3){sessionStorage.setItem('press-gone',n+1);setTimeout(function(){location.reload()},1500*(n+1))}}catch(x){}},true)</script>
     <script>document.documentElement.classList.add('js');setTimeout(function(){if(document.querySelector('[data-plain-page]'))document.documentElement.classList.remove('js')},12000)</script>
     <style>html.js [data-plain-page]{display:none}[data-plain-page]{max-width:46rem;margin:0 auto;padding:3rem 1.25rem;font-size:1.1rem;line-height:1.5}[data-plain-page] :is(h1,h2,h3,p,ul){margin:0 0 .8em}[data-plain-page] :is(h1,h2,h3){line-height:1.1}[data-plain-page] h2{margin-top:1.8em}[data-plain-page] h1{font-size:2.4rem}[data-plain-page] h2{font-size:1.7rem}[data-plain-page] h3{font-size:1.25rem}[data-plain-page] a{color:#a3131b;text-decoration:underline}[data-plain-page] ul{padding-left:1.2em;list-style:disc}</style>
 
