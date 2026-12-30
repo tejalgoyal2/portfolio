@@ -141,7 +141,10 @@ export function createPresence(view, hitBtn) {
     glideX = Math.max(-1600, Math.min(1600, vx));
     glideY = Math.max(-1600, Math.min(1600, vy));
   }
-  const state = { x: 0, y: 0, r: 0, seen: false, big: 0 };
+  // `home`: which of its two spots it's in ('hero', 'contact'), all of it there and full size, or
+  // '' anywhere else. `restY` is where it is without the float; `pinned`: there, it stays put
+  // on the screen while the page goes by, rather than going with it
+  const state = { x: 0, y: 0, r: 0, seen: false, home: '', restY: 0, pinned: false };
 
   // the jelly: a squash along each of the cube's own axes, on a quick bouncy spring
   const sq = [0, 0, 0];
@@ -193,7 +196,8 @@ export function createPresence(view, hitBtn) {
       sx = slot.x + slot.w / 2;
       sy = slot.y + slot.h / 2 - scroll.y;
       ss = slot.w;
-      t = smoothstep(H * 0.42, -H * 0.04, sy);
+      // (never before the page has moved, however tall the window: at the top, it's home)
+      t = smoothstep(Math.min(H * 0.42, slot.y + slot.h / 2), -H * 0.04, sy);
     }
     if (first || reduced) {
       dockX.snap(dockX.target);
@@ -210,8 +214,9 @@ export function createPresence(view, hitBtn) {
     // slid out past the right edge while something wide goes by
     const out = clamp(away.value, 0, 1.1) * (W - dockX.value + ds * 0.6);
     let cx = lerp(sx, dockX.value + out, t);
-    let cy = lerp(sy, dockY.value, t) + float * (1 - t * 0.6);
-    let big = slot ? 1 - t : 0; // how far it's grown towards one of its two spots on the page
+    let restY = lerp(sy, dockY.value, t);
+    let cy = restY + float * (1 - t * 0.6);
+    let home = slot && t < 0.001 ? 'hero' : '';
     // the finale: out of the margin and into its spot in Let's talk
     if (finale) {
       const fy = finale.y + finale.h / 2 - scroll.y;
@@ -220,9 +225,13 @@ export function createPresence(view, hitBtn) {
       if (u > 0) {
         cx = lerp(cx, finale.x + finale.w / 2, u);
         // it comes up the page with its spot as far as the middle of the screen, and stops
-        cy = lerp(cy, (stays ? Math.max(fy, H * 0.5) : fy) + float * 0.6, u);
+        const to = stays ? Math.max(fy, H * 0.5) : fy;
+        restY = lerp(restY, to, u);
+        cy = lerp(cy, to + float * 0.6, u);
         size = lerp(size, finale.w, u);
-        big = Math.max(big, u);
+        // (as far as it gets: in a very tall window the page ends before its spot's half way up)
+        const most = smoothstep(H * 1.05, H * 0.5, finale.y + finale.h / 2 - scroll.max);
+        home = most > 0.5 && u > most - 0.001 ? 'contact' : '';
       }
     }
     const rad = Math.max(0, size / 2);
@@ -275,7 +284,9 @@ export function createPresence(view, hitBtn) {
     state.x = cx;
     state.y = cy;
     state.r = rad;
-    state.big = big;
+    state.home = home;
+    state.restY = restY;
+    state.pinned = home === 'contact' && stays;
     state.near = near;
     state.hopping = hopping;
     // more of it on the screen than off, wherever it's meant to be: that's all there is to it

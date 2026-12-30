@@ -1,20 +1,20 @@
 /**
- * The banner tow over Writing: a little line-drawn prop plane (the same hand
- * as the car and the van, src/life/car.js) flying right to left with a plain
- * red streamer on a rope behind it, and the first clipping tied on behind that, so
- * the posts come onto the spread pulled in by the plane. Blog.jsx flies it
- * (where the plane is, where the first card is); this only draws.
+ * The plane that brings the posts in to Writing: a little line-drawn prop plane (the same hand
+ * as the car and the van, src/life/car.js) with a rope from its tail to the string the clippings
+ * hang on. Blog.jsx flies it, and moves the row from the same numbers; this only draws.
  *
- * One SVG layer over the strip, in CSS px. The plane bobs and its propeller
- * spins, the banner ripples from its leading edge back, the ropes sag. When
- * the plane lets go, the card's rope drops away and trails off with it.
- * Transforms and attributes on a handful of nodes; nothing else on the page.
+ * It's a small SVG that's moved about by its transform; inside, only the rope, the propeller and
+ * the plane's pitch are written. The rope is as long as it is: with the two ends close together
+ * it hangs, pulled straight it twangs, and let go of it trails out behind the plane.
  *
- *   const tow = createTow(host, { small })
- *   tow.draw({ x, y, cardX, cardY, unhook, t })  // x, y: the plane's tail
- *   tow.size  // { plane, rope, banner, tail, len } in px; len: tail to card
- *   tow.hide(); tow.destroy()
+ *   const tow = createTow(host)
+ *   tow.draw({ x, y, reach, drop, tied, pitch, t }, dt)
+ *     // x, y: the plane's tail, in the host; reach, drop: from there to where it's tied on
+ *   tow.rope       // how long the rope is, px
+ *   tow.destroy()
  */
+import { Spring } from './spring';
+
 const NS = 'http://www.w3.org/2000/svg';
 
 // facing right in its own units (nose at x 86, tail hook at x 2, y 23); drawn mirrored
@@ -29,88 +29,58 @@ const PLANE = `
   <circle class="tow-wheel" cx="44" cy="35.4" r="2.8"/>
   <circle class="tow-hub" cx="86.2" cy="22.4" r="2.2"/>
   <ellipse class="tow-prop" cx="87.6" cy="22.4" rx="1.3" ry="10"/>`;
-const PLANE_W = 90;
+const K = 1.35; // the plane's scale
+const ROPE = 150;
+// the tail hook, in the drawing: room for the plane before it and the rope after
+const [HX, HY] = [136, 64];
 
-export function createTow(host, { small = false } = {}) {
-  const k = small ? 0.9 : 1.35; // the plane's scale
-  const size = {
-    plane: PLANE_W * k,
-    rope: small ? 22 : 34, // tail to banner
-    banner: small ? 120 : 200,
-    tail: small ? 64 : 110, // banner to card
-    h: small ? 18 : 26,
-  };
-  size.len = size.rope + size.banner + size.tail;
-
+export function createTow(host) {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'tow');
   svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('width', HX + ROPE + 20);
+  svg.setAttribute('height', 150);
   svg.innerHTML = `
-    <path class="tow-rope" data-r="1"/>
-    <path class="tow-rope" data-r="2"/>
-    <path class="tow-banner"/>
-    <g class="tow-plane"><g transform="scale(${-k} ${k})">${PLANE}</g></g>`;
+    <path class="tow-rope"/>
+    <circle class="tow-ring" r="3.2"/>
+    <g class="tow-plane"><g transform="translate(${HX + 2 * K} ${HY - 23 * K}) scale(${-K} ${K})">${PLANE}</g></g>`;
   host.appendChild(svg);
-  const rope1 = svg.querySelector('[data-r="1"]');
-  const rope2 = svg.querySelector('[data-r="2"]');
-  const cloth = svg.querySelector('.tow-banner');
+  const rope = svg.querySelector('.tow-rope');
+  const ring = svg.querySelector('.tow-ring');
   const plane = svg.querySelector('.tow-plane');
   const prop = svg.querySelector('.tow-prop');
 
   const f = (n) => n.toFixed(1);
-  let shown = false;
+  // how far it hangs: quick to follow, and springy when it's pulled straight
+  const sag = new Spring(0, 0.26, 0.32);
+  let loose = 0; // 0 tied on, 1 trailing out behind
+  let first = true;
 
-  /** x, y: where the plane's tail hook is; cardX/Y: the card's corner; unhook 0..1 as it lets go. */
-  function draw({ x, y, cardX, cardY, unhook = 0, t }) {
-    if (!shown) {
-      svg.classList.add('is-on');
-      shown = true;
-    }
-    const pitch = Math.sin(t * 2.3) * 2.2;
-    // the drawing's tail hook is at (2, 23) in its own units; mirrored, it sits at -2k
-    plane.setAttribute('transform', `translate(${f(x + 2 * k)} ${f(y - 23 * k)}) rotate(${pitch.toFixed(2)} ${f(-2 * k)} ${f(23 * k)})`);
+  function draw({ x, y, reach, drop, tied, pitch, t }, dt) {
+    svg.style.transform = `translate3d(${f(x - HX)}px,${f(y - HY)}px,0)`;
+    plane.setAttribute('transform', `rotate(${pitch.toFixed(2)} ${HX} ${HY})`);
     prop.setAttribute('ry', (10 * Math.abs(Math.cos(t * 41))).toFixed(2));
 
-    // the banner, rippling from its leading edge (on the left) back
-    const bx = x + size.rope;
-    const by = y + 3 + Math.sin(t * 2.3 - 0.6) * 2;
-    const h = size.h;
-    const N = 10;
-    const top = [];
-    const bot = [];
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const px = bx + u * size.banner;
-      const amp = 1.2 + u * 3.6;
-      const w = Math.sin(t * 7.5 - u * 6.5) * amp;
-      top.push(`${f(px)} ${f(by - h / 2 + w)}`);
-      bot.push(`${f(px)} ${f(by + h / 2 + w * 0.8)}`);
-    }
-    // a swallowtail at the trailing end
-    const tail = `${f(bx + size.banner - h * 0.45)} ${f(by + Math.sin(t * 7.5 - 6.5) * 4.6)}`;
-    cloth.setAttribute('d', `M${top.join('L')}L${tail}L${bot.reverse().join('L')}Z`);
-
-    // the ropes: a little sag each
-    rope1.setAttribute('d', `M${f(x)} ${f(y)}Q${f(x + size.rope / 2)} ${f(y + 5)} ${f(bx)} ${f(by - h / 2 + 4)}`);
-    const ex = bx + size.banner;
-    const ey = by + Math.sin(t * 7.5 - 6.5) * 4.8;
-    // once it lets go the card end falls away and trails behind the banner
-    const tx = cardX + (ex + 26 - cardX) * unhook;
-    const ty = cardY + (ey + 54 - cardY) * unhook;
-    const sag = 10 + 18 * unhook;
-    rope2.setAttribute('d', `M${f(ex)} ${f(ey)}Q${f((ex + tx) / 2)} ${f(Math.max(ey, ty) + sag)} ${f(tx)} ${f(ty)}`);
-    rope2.style.opacity = (1 - unhook * 0.85).toFixed(2);
+    if (!tied) loose += (1 - loose) * (1 - Math.exp(-7 * dt));
+    // where the far end is: on the string, or wherever the wind has it
+    const ex = reach + (ROPE * 0.95 - reach) * loose;
+    const ey = drop + (12 + Math.sin(t * 13) * 7 - drop) * loose;
+    // a rope this long between two points this far apart hangs about so much
+    const chord = Math.min(ROPE, Math.hypot(ex, ey));
+    sag.target = tied ? Math.sqrt(0.375 * chord * (ROPE * 1.004 - chord)) : 0;
+    if (first) sag.snap(sag.target);
+    else sag.step(dt);
+    first = false;
+    const wave = Math.sin(t * 13 + 2.1) * 9 * loose;
+    const hang = sag.value * 1.33;
+    rope.setAttribute(
+      'd',
+      `M${HX} ${HY}C${f(HX + ex * 0.33)} ${f(HY + ey * 0.33 + hang - wave)} ${f(HX + ex * 0.67)} ${f(HY + ey * 0.67 + hang + wave)} ${f(HX + ex)} ${f(HY + ey)}`
+    );
+    ring.setAttribute('cx', f(HX + ex));
+    ring.setAttribute('cy', f(HY + ey));
+    svg.classList.add('is-on');
   }
 
-  return {
-    size,
-    draw,
-    hide() {
-      svg.classList.remove('is-on');
-      shown = false;
-    },
-    destroy() {
-      svg.remove();
-    },
-  };
+  return { draw, rope: ROPE, destroy: () => svg.remove() };
 }

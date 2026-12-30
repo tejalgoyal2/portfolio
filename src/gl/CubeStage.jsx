@@ -9,8 +9,9 @@ import { whole } from '../life/whole';
  * What it is: a Rubik's cube that keeps the reader company. It starts mixed up on the front
  * page, waits in the margin, and is solved, a turn at a time, by scrolling down. Up does
  * nothing. In Let's talk it's big again and stays put while the page goes by behind it.
- * Once it's solved, and big, there's a button under it to shuffle it again. The last turn
- * is never played where nobody can see it, so there's always the hop and the stickers.
+ * Once it's solved, big and at rest in one of those two places, there's a button under it to
+ * shuffle it again, gone as soon as the cube sets off. The last turn is never played where
+ * nobody can see it, so there's always the hop and the stickers.
  *
  * Where things are:
  *   src/cube/solve.js      the solves (add one: node scripts/cube/starts.mjs finds them)
@@ -80,7 +81,7 @@ export default function CubeStage() {
         className="cube-handle"
         aria-label="Rubik's cube. It solves itself as you scroll down. Press U, D, F, B, R or L to turn a face, or S to shuffle it."
       />
-      <button ref={againRef} type="button" className="cube-again" tabIndex={-1} data-ui>
+      <button ref={againRef} type="button" className="cube-again" disabled data-ui>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M3.5 7h3.2c5 0 5.6 10 10.6 10h3.2M3.5 17h3.2c1.7 0 2.9-1.2 3.8-2.7M13.6 9.6C14.500 8.1 15.700 7 17.300 7h3.200M18 4.300 20.700 7 18 9.700M18 14.300 20.700 17 18 19.700" />
         </svg>

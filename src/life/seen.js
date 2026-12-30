@@ -15,7 +15,7 @@ import { scroll } from './scroll';
  *
  * Two rules, then, for what's put on this page. What people come to read (a headline, a
  * figure) uses `by` and `passed`: it can be seen late, never missed, and never leaves a hole
- * where somebody's stopped. What's there for show (the plane over the writing) uses neither:
+ * where somebody's stopped. What's there only for show uses neither:
  * it waits, and what's under it is there all along.
  */
 const STEPS = Array.from({ length: 21 }, (_, i) => i / 20);

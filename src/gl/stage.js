@@ -2,10 +2,11 @@
 // off; it pauses when the tab is hidden, and it's drawn from the shared gsap.ticker, never
 // a second rAF. Scrolling down lets the moves of the solve out, evenly enough that anyone
 // who reads to the end sees it finish in Let's talk; scrolling up does nothing, so going
-// back and forth gets it there sooner. When it's solved, and big (on the front page
-// and in Let's talk), there's a small button under it that mixes it up again. It only draws when something on screen changed, by enough to see: a turn in
-// flight, the cube moving (its slow turn, the float, a drag), the canvas moving. A cube
-// tucked away off screen costs next to nothing.
+// back and forth gets it there sooner. When it's solved, and home (on the front page
+// or in Let's talk), there's a small button under it that mixes it up again. It only
+// draws when something on screen changed, by enough to see: a turn in flight, the cube
+// moving (its slow turn, the float, a drag), the canvas moving. A cube tucked away off
+// screen costs next to nothing.
 import { gsap } from 'gsap';
 import { Director } from '../cube/director';
 import { SOLVES } from '../cube/solve';
@@ -18,6 +19,7 @@ import { createPresence } from './presence';
 import { throwStickers } from './stickers';
 import { clack } from '../life/sound';
 import { scroll } from '../life/scroll';
+import { onLayout } from '../life/layout';
 import { groundAt } from '../life/ground';
 import { found } from '../life/discover';
 import { pace as machine, onPace } from '../life/pace';
@@ -133,25 +135,47 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
   hitBtn?.addEventListener('keydown', onKey);
   again?.addEventListener('click', shuffle);
 
-  // the button that mixes it up: under the cube when it's solved and big enough to play with.
+  // The button that mixes it up. It belongs to the cube's two homes, not to the cube: it's
+  // offered once the cube's solved, full size and settled in one of them, with the page at rest,
+  // and it goes the moment the cube sets off. So it never rides along, and scrolling to and fro
+  // over the edge can't flicker it: that never comes to rest. It's put in place while nobody can
+  // see it and stays there: on the page, or on the screen where the cube stays put too.
   // Mixed up already, there's nothing for it to do
-  let offered = false;
-  let offeredAt = '';
-  const offer = (st) => {
-    const on = !hidden && director.solved && !st.hopping && st.seen && st.big > (offered ? 0.4 : 0.5);
-    if (on !== offered) {
-      offered = on;
-      again?.classList.toggle('is-on', on);
-      if (again) again.tabIndex = on ? 0 : -1;
-    }
-    if (!on || !again) return;
-    again.dataset.ground = groundAt(st.y);
+  const SETTLE = 0.25; // s at home and still (and longer than the fade: it's gone before it's moved)
+  let offered = '';
+  let still = 0;
+  let moved = false;
+  const place = (st) => {
+    const r = st.r * 0.98;
     // under it, or over it where there's no room under
-    const under = st.y + st.r * 0.98 + 40 < h;
-    const [bw, x] = [again.offsetWidth, st.x];
-    const at = `translate3d(${Math.round(Math.min(w - bw - 8, Math.max(8, x - bw / 2)))}px,${Math.round(under ? st.y + st.r * 0.98 : st.y - st.r * 0.98 - 34)}px,0)`;
-    if (at !== offeredAt) again.style.transform = offeredAt = at;
+    const y = st.restY + r + 40 < h ? st.restY + r : st.restY - r - 34;
+    const bw = again.offsetWidth;
+    const x = Math.min(w - bw - 8, Math.max(8, st.x - bw / 2));
+    again.style.position = st.pinned ? 'fixed' : 'absolute';
+    again.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y + (st.pinned ? 0 : scroll.y))}px,0)`;
+    again.dataset.ground = groundAt(y);
+    moved = false;
   };
+  /** Once a frame, with how the cube stands; with nothing, there's no cube to speak of. */
+  const offer = (st, dt = 0) => {
+    if (!again) return;
+    const home = st && director.solved && !st.hopping && st.seen ? st.home : '';
+    if (offered) {
+      if (home === offered) return moved && place(st);
+      offered = '';
+      still = 0;
+      // (whoever pressed it from the keyboard is left on the cube, not nowhere)
+      if (document.activeElement === again) hitBtn?.focus({ preventScroll: true });
+    } else {
+      still = home && Math.abs(scroll.v) < 20 ? still + dt : 0;
+      if (still < SETTLE) return;
+      offered = home;
+      place(st);
+    }
+    again.classList.toggle('is-on', !!offered);
+    again.disabled = !offered;
+  };
+  const offLayout = onLayout(() => (moved = true));
 
   // each turn, as it starts: a jelly squash along its axis, and, for one you made, the click of the plastic
   let lastActive = null;
@@ -210,7 +234,7 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
       }
       dirty = true;
     }
-    if (!shownOn || !solid.alive()) return;
+    if (!shownOn || !solid.alive()) return offer(null);
     presence.update(dt);
     const st = presence.state;
     if (director.active && director.active !== lastActive && !director.instant) onTurn(director.active);
@@ -220,7 +244,7 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
       presence.celebrate();
       if (!prefs.reduced) throwStickers(host, st);
     }
-    offer(st);
+    offer(st, dt);
     // the cubies only move while a turn is in flight, or the moment one lands
     if (director.active || !laidOut) {
       view.update();
@@ -281,6 +305,8 @@ export async function startStage(canvas, hitBtn, host, again, shown = null) {
       window.removeEventListener('resize', resize);
       hitBtn?.removeEventListener('keydown', onKey);
       again?.removeEventListener('click', shuffle);
+      offer(null);
+      offLayout();
       offPrefs();
       offPace();
       presence.dispose();

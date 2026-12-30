@@ -20,6 +20,10 @@ import { iconSet } from '../life/iconSet';
  * wanders in, because there's always another one. When you first get to it, it dares you to
  * (three times at most, and not once you've had a go), or nobody'd know it can be clicked.
  *
+ * It's steered, not placed: what changes is how fast it's turning, a little at a time, so
+ * every path is a curve, the edges and your pointer included, and it faces the way it goes.
+ * While there's one to hunt, the cursor over its stretch of paper is a crosshair.
+ *
  * (Three lives was too hard, and slower than this too easy. These are the speeds it
  * started with, and they're right: Tejal, 2026-12-26.)
  *
@@ -35,6 +39,10 @@ const LEAP = 560; // px/s, for as long as a jump lasts
 const JINK_FOR = 0.2; // s
 const BREATH = 0.22; // what a jump costs, out of 1
 const PANT = 0.95; // s it needs to get it back
+// the fastest it can swing round (rad/s), and how quickly it gets into a turn (1/s)
+const AMBLE = { most: 2.2, ease: 4 };
+const DART = { most: 7, ease: 10 };
+const DODGE = { most: 10, ease: 25 };
 const REACH = 23; // px: a click this close to its middle has hit it
 const DARES = ['bet you can’t click me', 'go on. click me', 'scared of a little bug?'];
 const DARE_AGAIN = 7; // s between them
@@ -42,6 +50,16 @@ const GLOAT = 'i’m fast af baby';
 const TAUNTS = ['too slow!', 'nope', 'zoom zoom', 'nice try'];
 const PUFFED = ['huff… huff…', 'one sec…', 'ok ok, timeout'];
 const any = (list) => list[(Math.random() * list.length) | 0];
+const within = (n, most) => Math.max(-most, Math.min(most, n));
+// how hard one pair of edges pushes it back along an axis: nothing in the open, more the
+// further into the margin it's headed
+const shove = (p, size, m) => {
+  const near = (d) => {
+    const k = Math.max(0, Math.min(1, (m - d) / m));
+    return k * k * (3 - 2 * k);
+  };
+  return near(p) - near(size - p);
+};
 
 // its headstone, hand-drawn
 const STONE = `<svg viewBox="0 0 36 34" aria-hidden="true">
@@ -96,8 +114,11 @@ export default function Bug() {
     measure();
     const offLayout = onLayout(measure);
 
-    const b = { x: 0, y: 0, th: 0, v: SPEED, t: 0 };
+    // where, which way (th), how fast (v), how fast it's turning (w), how much it feels
+    // like turning (whim), and how far round its stride it is (walk)
+    const b = { x: 0, y: 0, th: 0, v: SPEED, w: 0, whim: 0, t: 0, walk: 0 };
     let sayFor = 0;
+    let dash = 0; // how much its speed lines show
     let sayW = 0;
     let chased = 0; // s, this one
     let gloated = false;
@@ -124,11 +145,13 @@ export default function Bug() {
       b.y = edge === 0 ? Math.random() * H : edge === 1 ? H + 20 : -20;
       b.th = Math.atan2(H / 2 - b.y, W / 2 - b.x);
       if (prefs.reduced) Object.assign(b, { x: W * 0.6, y: H * 0.5 });
-      chased = jink = pant = 0;
+      chased = jink = pant = dash = b.w = b.whim = 0;
+      b.v = SPEED;
       breath = 1;
       gloated = false;
       alive = true;
       bug.classList.remove('is-squashed');
+      zone.classList.add('is-hunting');
     };
 
     // ---- the dare: once somebody's stopped here, till they've had a go
@@ -140,7 +163,6 @@ export default function Bug() {
     const io = new IntersectionObserver(([e]) => (on = e.isIntersecting));
     io.observe(zone);
 
-    let dash = 0;
     const tick = (time, deltaMs) => {
       if (!on || !alive || document.hidden) return;
       const dt = Math.min(0.05, deltaMs / 1000);
@@ -152,13 +174,11 @@ export default function Bug() {
         const close = far < NEAR;
         pant = Math.max(0, pant - dt);
         jink = Math.max(0, jink - dt);
-        let want = b.th + Math.sin(b.t * 0.9) * 0.9 * dt + (Math.random() - 0.5) * 1.6 * dt;
         let speed = SPEED;
         if (pant) {
           speed = close ? SPEED * 1.6 : 0; // it can hardly walk
           breath = Math.min(1, breath + (dt / PANT) * 0.95);
         } else if (close) {
-          want = Math.atan2(b.y - py, b.x - px);
           speed = FLEE;
           chased += dt;
           if (!jink && far < JINK) {
@@ -169,22 +189,43 @@ export default function Bug() {
               // out from under it, sideways, to whichever side has the room
               breath -= BREATH;
               jink = JINK_FOR;
-              side = Math.cos(want + 1.35) * (W / 2 - b.x) + Math.sin(want + 1.35) * (H / 2 - b.y) > 0 ? 1 : -1;
+              const away = Math.atan2(b.y - py, b.x - px);
+              side = Math.cos(away + 1.35) * (W / 2 - b.x) + Math.sin(away + 1.35) * (H / 2 - b.y) > 0 ? 1 : -1;
             }
           }
         } else breath = Math.min(1, breath + dt * 0.22);
-        if (jink) {
-          want += side * 1.35;
-          speed = LEAP;
+
+        // the edges, felt a little ahead of itself, and sooner the faster it's going
+        const margin = 26 + b.v * 0.2;
+        const ex = shove(b.x + Math.cos(b.th) * b.v * 0.2, W, Math.min(margin, W * 0.35));
+        const ey = shove(b.y + Math.sin(b.th) * b.v * 0.2, H, Math.min(margin, H * 0.35));
+        const wall = Math.min(1, Math.hypot(ex, ey));
+        // how far round it is to a heading (dead behind: carry on the way it's turning)
+        const off = (to) => {
+          const d = Math.atan2(Math.sin(to - b.th), Math.cos(to - b.th));
+          return Math.abs(d) > 2.7 ? Math.abs(d) * Math.sign(b.w || side) : d;
+        };
+        // it wanders by whim: a turn that drifts, not somewhere new to point
+        b.whim += -b.whim * 1.2 * dt + (Math.random() - 0.5) * 4.8 * Math.sqrt(dt);
+        const gait = jink ? DODGE : close && !pant ? DART : AMBLE;
+        let turn = b.whim * (1 - wall) + (wall ? off(Math.atan2(ey, ex)) * 3 * wall : 0);
+        if (jink || close) {
+          // away from you, bent off the walls, and leaning to one side so a corner can't hold it
+          const far1 = far || 1;
+          const ax = (b.x - px) / far1;
+          const ay = (b.y - py) / far1;
+          const d = off(Math.atan2(ay + ax * side * 0.35 + ey * 2.5, ax - ay * side * 0.35 + ex * 2.5) + (jink ? side * 1.35 * (1 - wall) : 0));
+          turn = d * (jink ? 14 : 6);
+          // (a jump is slower while it's still coming round)
+          if (jink) speed = LEAP * (0.65 + 0.35 * Math.max(0, Math.cos(d)));
         }
-        // keep to the paper: turn back towards the middle near the edges
-        const m = 24;
-        if (b.x < m || b.x > W - m || b.y < m || b.y > H - m) want = Math.atan2(H / 2 - b.y, W / 2 - b.x);
-        const turn = Math.atan2(Math.sin(want - b.th), Math.cos(want - b.th));
-        b.th += turn * Math.min(1, dt * (jink ? 40 : speed > SPEED ? 9 : 2.5));
-        b.v += (speed - b.v) * Math.min(1, dt * (jink ? 30 : pant ? 12 : 5));
+        b.w += (within(turn, gait.most) - b.w) * (1 - Math.exp(-dt * gait.ease));
+        b.th += b.w * dt;
+        b.v += (speed - b.v) * (1 - Math.exp(-dt * (jink ? 18 : pant ? 12 : 5)));
         b.x = Math.max(-24, Math.min(W + 24, b.x + Math.cos(b.th) * b.v * dt));
         b.y = Math.max(-24, Math.min(H + 24, b.y + Math.sin(b.th) * b.v * dt));
+        // its stride: counted off the ground it covers, longer when it runs
+        b.walk += (b.v * dt) / (3 + b.v / 60);
         if (!gloated && chased > 1.3) {
           gloated = true;
           taunt = chased + 3;
@@ -205,8 +246,10 @@ export default function Bug() {
         }
       }
       if (sayFor > 0 && (sayFor -= dt) <= 0) hush();
-      // its legs going: a little waddle as it walks; speed lines when it hurries
-      const waddle = prefs.reduced ? 0 : pant ? Math.sin(b.t * 16) * 2.5 : Math.sin(b.t * (b.v / 3)) * 7;
+      // its legs going: a waddle in step with the ground, a heave when it's stood panting;
+      // speed lines when it hurries
+      const moving = Math.min(1, b.v / SPEED);
+      const waddle = prefs.reduced ? 0 : Math.sin(b.walk) * 5 * moving + (pant ? Math.sin(b.t * 16) * 2.5 * (1 - moving) : 0);
       bug.style.transform = `translate3d(${(b.x - 20).toFixed(1)}px,${(b.y - 20).toFixed(1)}px,0) rotate(${((b.th * 180) / Math.PI + 90 + waddle).toFixed(1)}deg)`;
       dash += ((b.v > SPEED * 2.2 ? 1 : 0) - dash) * Math.min(1, dt * 10);
       bug.style.setProperty('--dash', dash.toFixed(2));
@@ -224,6 +267,7 @@ export default function Bug() {
     const got = () => {
       alive = false;
       hush();
+      zone.classList.remove('is-hunting'); // your own pen back
       bug.classList.add('is-squashed');
       found('bug');
       // its soul floats up out of it, swaying, and fades
@@ -271,7 +315,9 @@ export default function Bug() {
     // on it, that's it; beside it, it jumps
     const press = (e) => {
       if (!on || !alive || e.button || e.target.closest?.('a, button')) return;
-      const far = Math.hypot(e.clientX - left - b.x, e.clientY - (docTop - scroll.y) - b.y);
+      // (measured now, so it's exactly what the crosshair's centre is over)
+      const r = zone.getBoundingClientRect();
+      const far = Math.hypot(e.clientX - r.left - b.x, e.clientY - r.top - b.y);
       if (far < REACH) {
         e.stopPropagation(); // (not a ripple as well)
         got();
@@ -295,7 +341,7 @@ export default function Bug() {
   }, []);
 
   return (
-    <div ref={zoneRef} className="cf-bugzone" aria-hidden="true">
+    <div ref={zoneRef} className="cf-bugzone" aria-hidden="true" data-pen="crosshair">
       <span ref={bugRef} className="cf-bug is-squashed">
         <svg className="cf-bug-dash" viewBox="0 0 40 30">
           <path d="M12 2v12M20 6v18M28 2v12" />
