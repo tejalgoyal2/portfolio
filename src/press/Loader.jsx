@@ -5,7 +5,6 @@ import { fontsReady } from '../life/fonts';
 import { cue, openPage } from '../life/setting';
 import { forgetIt, perform, warmType, warmUp } from '../opening';
 import { prefs } from '../life/prefs';
-import { settings } from '../life/settings';
 import { session } from '../life/store';
 import OpeningSound from './OpeningSound';
 
@@ -210,7 +209,7 @@ export default function Loader() {
 
   return (
     <div ref={rootRef} className="press-loader" role="status" aria-label="Starting the press">
-      {!prefs.reduced && settings.sound && createPortal(<OpeningSound />, document.body)}
+      {!prefs.reduced && createPortal(<OpeningSound />, document.body)}
       {/* the blank sheet, its own layer so it can thin away by opacity alone */}
       <span className="loader-paper" aria-hidden="true" />
       <div className="loader-sheet">

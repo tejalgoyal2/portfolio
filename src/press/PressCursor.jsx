@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { nib, onNib, NIBS, LOANERS } from '../life/nib';
 import { bus } from '../life/bus';
-import { iconSet } from '../life/iconSet';
+import { penSet } from '../life/iconSet';
 
 /**
  * The cursor is your pen: one of the site's pointy pencil icons, its tip
@@ -23,6 +23,10 @@ import { iconSet } from '../life/iconSet';
  * It's inked for whatever is actually under it — the first solid background
  * up the tree, a paper card on the ink spread included — easing between ink
  * and cream. Fine pointers only; on touch the OS cursor stays.
+ *
+ * There's always a cursor. Yours is hidden in the same step that puts the pen
+ * where it was, and never before: not while the page loads, not under the
+ * opening (the pen is the topmost thing on the page, over the film as well).
  */
 const STATES = [];
 const ALL_PENS = () => [...NIBS, ...LOANERS];
@@ -60,8 +64,10 @@ export default function PressCursor() {
   const leanRef = useRef(null);
   const iconRef = useRef(null);
   const markRef = useRef(null);
+  const upright = useRef(false);
   const [fine] = useState(() => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches);
   const [system, setSystem] = useState(() => nib().name === 'system');
+  const [inked, setInked] = useState(false); // there's a pen to show: until then, your own cursor
 
   // the pen's icon: loaded with the rest of the icons, swapped on request
   useEffect(() => {
@@ -78,6 +84,8 @@ export default function PressCursor() {
       el.innerHTML = icons[n.icon || n.name] || '';
       el.style.setProperty('--rot', `${n.rot}deg`);
       el.style.setProperty('--flip', n.flip ? '-1' : '1');
+      // (one that points with its middle, a crosshair or the turning arrow, stays upright)
+      upright.current = n.tip[0] === 12 && n.tip[1] === 12;
       el.style.setProperty('--tx', `${(-n.tip[0] * k).toFixed(2)}px`);
       el.style.setProperty('--ty', `${(-n.tip[1] * k).toFixed(2)}px`);
       if (animate) gsap.fromTo(leanRef.current, { scale: 0.3 }, { scale: 1, duration: 0.55, ease: 'back.out(2.2)', overwrite: true });
@@ -103,12 +111,11 @@ export default function PressCursor() {
       paint(want ? ALL_PENS().find((x) => x.name === want) || mine : mine);
     };
     gsap.ticker.add(choose);
-    iconSet().then(({ ICON }) => {
-      if (cancelled) return;
-      // no pens to be had: your own cursor, rather than none at all
-      if (!ICON.pencil) return setSystem(true);
-      icons = ICON;
+    penSet().then((pens) => {
+      if (cancelled || !pens.pencil) return; // (no pens to be had: your own cursor stays)
+      icons = pens;
       paint(nib(), false);
+      setInked(true);
     });
     const off = onNib((n) => paint(n));
     return () => {
@@ -124,10 +131,9 @@ export default function PressCursor() {
   }, [fine]);
 
   useEffect(() => {
-    if (!fine || system) return;
+    if (!fine || system || !inked) return;
 
     const html = document.documentElement;
-    html.classList.add('cursor-hidden');
     const pen = penRef.current;
     const mark = markRef.current;
     const lean = gsap.quickTo(leanRef.current, 'rotation', { duration: 0.6, ease: 'power3' });
@@ -147,7 +153,9 @@ export default function PressCursor() {
     // (flip between two ways of saying "hidden": a style change, but the OS cursor never shows)
     const fix = () => html.classList.toggle('cursor-alt');
     const soon = () => (menuUntil = performance.now() + 5000);
+    const leave = () => pen.classList.remove('is-on');
     const move = (e) => {
+      if (e.target.closest?.('dialog')) return leave(); // (your own, in there)
       const x = e.clientX;
       const y = e.clientY;
       // the tip is the pointer: no lag at all
@@ -155,6 +163,7 @@ export default function PressCursor() {
       if (!seen || !pen.classList.contains('is-on')) {
         seen = true;
         pen.classList.add('is-on');
+        html.classList.add('cursor-hidden');
       }
       const now = performance.now();
       if (now < menuUntil && now - lastFix > 140) {
@@ -168,7 +177,7 @@ export default function PressCursor() {
       // and leans into the stroke, a little
       const vx = x - lastX;
       lastX = x;
-      lean(Math.max(-16, Math.min(16, vx * 0.9)));
+      lean(upright.current ? 0 : Math.max(-16, Math.min(16, vx * 0.9)));
       const d = darkUnder(e.target);
       if (d !== dark) {
         dark = d;
@@ -176,7 +185,6 @@ export default function PressCursor() {
         mark.dataset.ground = d ? 'ink' : 'paper';
       }
     };
-    const leave = () => pen.classList.remove('is-on');
     const onMenu = () => {
       soon();
       pen.classList.remove('is-on');
@@ -227,7 +235,7 @@ export default function PressCursor() {
       document.removeEventListener('visibilitychange', onFocus);
       gsap.ticker.remove(sync);
     };
-  }, [fine, system]);
+  }, [fine, system, inked]);
 
   if (!fine) return null;
 

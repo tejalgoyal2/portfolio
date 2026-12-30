@@ -9,3 +9,14 @@ export const iconSet = () =>
     set = null; // (it can be tried again)
     return { ICON: {}, ICONS: [] };
   }));
+
+/** Just the ones a cursor can be, which is a small file: name → SVG string. */
+let pens = null;
+export const penSet = () =>
+  (pens ||= import('./pens').then(
+    (m) => m.PENS,
+    () => {
+      pens = null;
+      return {};
+    }
+  ));

@@ -15,7 +15,7 @@
     <!-- For machines: the llms.txt that describes this site, and who else I am on the web.
          The files are made at build time from src/data (scripts/agent-layer.mjs). -->
     <link rel="describedby" type="text/plain" href="/llms.txt" title="llms.txt" />
-    <link rel="alternate" type="text/markdown" href="/agents.md" title="The agents' edition, in markdown" />
+    <link rel="alternate" type="text/markdown" href="/agents.md" title="My resume on one page, in markdown" />
     <link rel="me" href="https://github.com/tejalgoyal2" />
     <link rel="me" href="https://www.linkedin.com/in/tejalgoyal" />
     <link rel="me" href="https://tejalgoyal2.github.io" />
@@ -55,13 +55,10 @@
     <!-- Theme color — newsprint cream -->
     <meta name="theme-color" content="#f4efe6" />
 
-    <!-- the pen is the cursor from the very first paint (src/press/PressCursor.jsx takes over), so the OS one never flashes -->
-    <script>try{if(matchMedia('(pointer: fine)').matches&&localStorage.getItem('press-nib')!=='system')document.documentElement.classList.add('cursor-hidden')}catch(e){}</script>
-
     <!-- the build puts the whole page inside #root as plain HTML (scripts/agent-layer.mjs). With
          scripts it's put away before it's ever seen; without them, or if they never arrive,
          it's the page -->
-    <script>document.documentElement.classList.add('js');setTimeout(function(){if(document.querySelector('[data-plain-page]'))document.documentElement.classList.remove('js','cursor-hidden')},12000)</script>
+    <script>document.documentElement.classList.add('js');setTimeout(function(){if(document.querySelector('[data-plain-page]'))document.documentElement.classList.remove('js')},12000)</script>
     <style>html.js [data-plain-page]{display:none}[data-plain-page]{max-width:46rem;margin:0 auto;padding:3rem 1.25rem;font-size:1.1rem;line-height:1.5}[data-plain-page] :is(h1,h2,h3,p,ul){margin:0 0 .8em}[data-plain-page] :is(h1,h2,h3){line-height:1.1}[data-plain-page] h2{margin-top:1.8em}[data-plain-page] h1{font-size:2.4rem}[data-plain-page] h2{font-size:1.7rem}[data-plain-page] h3{font-size:1.25rem}[data-plain-page] a{color:#a3131b;text-decoration:underline}[data-plain-page] ul{padding-left:1.2em;list-style:disc}</style>
 
     <!-- security headers are real HTTP headers, in public/_headers -->
