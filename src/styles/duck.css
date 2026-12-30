@@ -56,7 +56,7 @@
 .dk-chat { position: absolute; left: 12px; bottom: calc(var(--dk) * 1.2 + 52px); display: flex; flex-direction: column; width: min(19rem, calc(100vw - 24px)); max-height: min(22rem, calc(100dvh - var(--dk) * 1.2 - 130px)); color: var(--ink); border-radius: 26px 30px 24px 28px / 28px 24px 30px 25px; pointer-events: auto; animation: dk-in 0.34s var(--ease-stamp) 0.2s backwards; transform-origin: 3rem 100%; }
 @keyframes dk-in { from { opacity: 0; transform: translateY(8px) scale(0.86); } }
 .dk-chat header { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0.6rem 0 1.05rem; }
-.dk-chat header span { font-family: var(--font-read); font-size: 0.95rem; font-style: italic; line-height: 1.2; color: var(--ink-soft); }
+.dk-chat header span { font-family: var(--font-read); font-size: 1rem; line-height: 1.2; color: var(--ink-soft); }
 .dk-chat header button { width: 2rem; height: 2rem; font-size: 1.35rem; line-height: 1; color: var(--ink-soft); background: none; border: 0; cursor: pointer; }
 .dk-chat header button:hover { color: var(--ink); }
 .dk-chat ul { display: flex; flex-direction: column; gap: 0.5rem; min-height: 2.6rem; margin: 0; padding: 0.35rem 1.1rem 0.7rem; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; }

@@ -7,7 +7,6 @@ import { isFound, onFound } from '../life/discover';
 import { prefs } from '../life/prefs';
 import { MENU } from '../data/sections';
 import PageSettings from './PageSettings';
-import SoundSwitch from './SoundSwitch';
 import { usePlainEdition } from './usePlainEdition';
 import { scroll } from '../life/scroll';
 import { goTo } from '../life/goTo';
@@ -29,8 +28,8 @@ import { penSet } from '../life/iconSet';
  *
  * One click (or Enter) flies you to any section with Lenis. The front page and the profile are
  * one place up here, Home, which is what makes room for the way to everything on one plain
- * page (PlainEdition.jsx). At its end sit your cursor (click for the next one), the sound
- * and Page settings. As you get to each new section the
+ * page (PlainEdition.jsx). At its end sit your cursor (click for the next one) and Page
+ * settings (the sound's in there). As you get to each new section the
  * word Cursor turns into another one you could have, for a moment, while you're looking up
  * there anyway; once you've changed yours it never does it again.
  *
@@ -313,9 +312,6 @@ export default function Contents() {
               </span>
               <span key={shownPen.name} className="rh-pen-icon" style={{ '--rot': `${shownPen.rot || 0}deg`, '--flip': shownPen.flip ? -1 : 1 }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: penSvg }} />
             </button>
-          </div>
-          <div className="rh-sound-wrap">
-            <SoundSwitch />
           </div>
           <PageSettings />
         </div>

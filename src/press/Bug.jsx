@@ -25,7 +25,8 @@ import { iconSet } from '../life/iconSet';
  * While there's one to hunt, the cursor over its stretch of paper is a crosshair.
  *
  * (Three lives was too hard, and slower than this too easy. These are the speeds it
- * started with, and they're right: Tejal, 2026-12-26.)
+ * started with, and they're right: Tejal, 2026-12-26. A teeny bit harder, though, 2026-12-30:
+ * it's a little smaller to hit, and gets its breath back a little sooner.)
  *
  * One small element moved with a transform, only while it's on screen; its
  * place on the page is measured when the layout changes, never per frame.
@@ -38,12 +39,12 @@ const JINK = 74; // px: this close and it jumps
 const LEAP = 560; // px/s, for as long as a jump lasts
 const JINK_FOR = 0.2; // s
 const BREATH = 0.22; // what a jump costs, out of 1
-const PANT = 0.95; // s it needs to get it back
+const PANT = 0.86; // s it needs to get it back
 // the fastest it can swing round (rad/s), and how quickly it gets into a turn (1/s)
 const AMBLE = { most: 2.2, ease: 4 };
 const DART = { most: 7, ease: 10 };
 const DODGE = { most: 10, ease: 25 };
-const REACH = 23; // px: a click this close to its middle has hit it
+const REACH = 20; // px: a click this close to its middle has hit it
 const DARES = ['bet you can’t click me', 'go on. click me', 'scared of a little bug?'];
 const DARE_AGAIN = 7; // s between them
 const GLOAT = 'i’m fast af baby';

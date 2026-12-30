@@ -5,12 +5,13 @@ import { DRIFT_LEVELS, settings, setSetting, onSettings } from '../life/settings
 import { prefs } from '../life/prefs';
 import { findsHere, isFound, onFound } from '../life/discover';
 import { penSet } from '../life/iconSet';
+import { clack, warmSound } from '../life/sound';
 
 /**
  * Page settings — a small card that drops from the running head with the
  * things on this page you can play with: your pen, how many icons float on the
- * paper, whether a click ripples,
- * whether the cube keeps you company. Nothing here is needed to read the page.
+ * paper, whether a click ripples, whether there's any sound (this is the only switch for it
+ * once the page is up), whether the cube keeps you company. Nothing here is needed to read the page.
  * Escape, a click elsewhere or the button again closes it. It's as wide as it needs to be to
  * fit on any screen without scrolling: add to the shorter column.
  */
@@ -57,6 +58,14 @@ export default function PageSettings() {
     };
   }, [open, icons]);
 
+
+  // turned on, it says so, with a click of the cube
+  const sound = (on) => {
+    setSetting('sound', on);
+    if (!on) return;
+    warmSound();
+    clack(0.12);
+  };
 
   return (
     <div ref={wrapRef} className={`rh-settings${open ? ' is-open' : ''}`}>
@@ -137,7 +146,7 @@ export default function PageSettings() {
             <span>The cube keeps me company</span>
           </label>
           <label className="rh-switch">
-            <input type="checkbox" checked={s.sound} onChange={(e) => setSetting('sound', e.target.checked)} />
+            <input type="checkbox" checked={s.sound} onChange={(e) => sound(e.target.checked)} />
             <span>Sounds</span>
           </label>
           <label className="rh-switch">

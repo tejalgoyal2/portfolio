@@ -10,7 +10,9 @@ import { HREF, plainly } from '../life/plainPage';
  * instead, in a sheet, and closing it puts you back exactly where you were.
  *
  * The address changes with it: Back closes it, a copied link opens the page, and so does a
- * reload. The page underneath stops while it's open (it can't be seen, so it needn't be drawn).
+ * reload. The page underneath stops while it's open (it can't be seen, so it needn't be drawn),
+ * and its scroll bar goes: there's one page to scroll, so there's one bar. It stays exactly as
+ * wide as it was meanwhile, so nothing in it moves.
  * It has a shadow root to itself, so neither page's styles can reach the other's. In there
  * your own cursor stands in for the pen: it's for reading. If it can't be had, the link's
  * just a link.
@@ -37,6 +39,9 @@ export default function PlainEdition({ content, onGone }) {
     const onBack = () => d.close();
     window.addEventListener('popstate', onBack);
     window.__lenis?.stop();
+    const [html, { body }] = [document.documentElement, document];
+    body.style.width = `${body.getBoundingClientRect().width}px`;
+    html.classList.add('is-covered');
     d.showModal();
     host.current.focus();
     // (once the sheet's up; anything that animates again wakes it by itself)
@@ -46,6 +51,8 @@ export default function PlainEdition({ content, onGone }) {
       gsap.ticker.wake();
       window.removeEventListener('popstate', onBack);
       root.removeEventListener('click', onJump);
+      html.classList.remove('is-covered');
+      body.style.width = '';
       window.__lenis?.start();
       if (window.history.state?.plain) window.history.back();
       else if (window.location.pathname === HREF) window.history.replaceState(null, '', from);

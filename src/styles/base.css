@@ -68,6 +68,12 @@ html {
   scrollbar-width: thin;
   scrollbar-color: var(--red) transparent;
 }
+/* there's something else to scroll, or nothing yet: the page's own bar isn't shown. With the
+   plain page over it (PlainEdition.jsx) even the room for it goes, or there'd be a strip of
+   nothing beside that one's */
+html:is(.press-booting, :has(dialog[open])) { scrollbar-color: transparent transparent; }
+dialog { scrollbar-color: var(--red) transparent; } /* (it's inherited, and that's the one that's wanted) */
+html.is-covered { overflow: hidden; scrollbar-gutter: auto; }
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;
