@@ -845,7 +845,8 @@ html.cursor-hidden .plain-sheet.plain-sheet button { cursor: pointer !important;
 }
 .rh-finds li.is-found { color: var(--ink); }
 .rh-finds li.is-found .rh-find-box { color: var(--red); }
-.rh-finds li.is-found .rh-find-box::after {
+/* the tick's always there: pulled in when it's found, and let out, one after another, on a reset */
+.rh-find-box::after {
   content: '';
   position: absolute;
   left: 0.22rem;
@@ -855,7 +856,14 @@ html.cursor-hidden .plain-sheet.plain-sheet button { cursor: pointer !important;
   border: solid var(--red);
   border-width: 0 2px 2px 0;
   rotate: 40deg;
+  clip-path: inset(100% 0 0 100%);
+  transition: clip-path 0.2s ease-in calc(var(--i) * 38ms);
 }
+.rh-finds li.is-found .rh-find-box::after { clip-path: inset(0); }
+.rh-find-box, .rh-finds li { transition: color 0.2s calc(var(--i) * 38ms); }
+.rh-finds-all button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.16em; cursor: pointer; }
+.rh-finds-all.is-over { opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0s 0.3s; }
+.rh-finds-all button:hover { text-decoration-thickness: 2.5px; }
 .rh-finds-all { margin: 0.6rem 0 0; font-family: var(--font-pen); font-size: 1.2rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--red); }
 @keyframes rh-panel-in {
   from { opacity: 0; translate: 0 -4px; }

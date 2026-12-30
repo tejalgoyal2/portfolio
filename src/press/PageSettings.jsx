@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { NIBS, SYSTEM, nib, setNib, onNib } from '../life/nib';
 import { DRIFT_LEVELS, settings, setSetting, onSettings } from '../life/settings';
 import { prefs } from '../life/prefs';
-import { findsHere, isFound, onFound } from '../life/discover';
+import { findsHere, forget, isFound, onFound } from '../life/discover';
 import { penSet } from '../life/iconSet';
 import { clack, warmSound } from '../life/sound';
 
@@ -11,7 +11,7 @@ import { clack, warmSound } from '../life/sound';
  * Page settings — a small card that drops from the running head with the
  * things on this page you can play with: your pen, how many icons float on the
  * paper, whether a click ripples, whether there's any sound (this is the only switch for it
- * once the page is up), whether the cube keeps you company. Nothing here is needed to read the page.
+ * once the page is up), whether the cube and the duck are about. Nothing here is needed to read the page.
  * Escape, a click elsewhere or the button again closes it. It's as wide as it needs to be to
  * fit on any screen without scrolling: add to the shorter column.
  */
@@ -21,11 +21,13 @@ export default function PageSettings() {
   const [s, setS] = useState({ ...settings });
   const [icons, setIcons] = useState(null);
   const [, setFinds] = useState(0);
+  const [undone, setUndone] = useState(false); // just reset: its last line fades where it is, and the card stays the size it was
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
   const id = useId();
   // worked out each render, so it follows the window and the motion setting
   const finds = findsHere();
+  const all = finds.every((f) => isFound(f.key));
 
   useEffect(() => {
     const c = onFound(() => setFinds((n) => n + 1));
@@ -58,7 +60,12 @@ export default function PageSettings() {
     };
   }, [open, icons]);
 
-
+  // all of it, from the start. (The word that was clicked goes with it: whoever's on the keyboard stays here)
+  const again = () => {
+    btnRef.current?.focus({ preventScroll: true });
+    setUndone(true);
+    forget();
+  };
   // turned on, it says so, with a click of the cube
   const sound = (on) => {
     setSetting('sound', on);
@@ -75,7 +82,10 @@ export default function PageSettings() {
         className="rh-settings-btn"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setUndone(false);
+          setOpen((o) => !o);
+        }}
       >
         <span className="rh-settings-word">Page settings</span>
         <svg className="rh-settings-glyph" viewBox="0 0 20 20" aria-hidden="true">
@@ -143,7 +153,7 @@ export default function PageSettings() {
           </label>
           <label className="rh-switch">
             <input type="checkbox" checked={s.cube} onChange={(e) => setSetting('cube', e.target.checked)} />
-            <span>The cube keeps me company</span>
+            <span>The cube</span>
           </label>
           <label className="rh-switch">
             <input type="checkbox" checked={s.sound} onChange={(e) => sound(e.target.checked)} />
@@ -162,15 +172,20 @@ export default function PageSettings() {
             Things to find · {finds.filter((f) => isFound(f.key)).length} / {finds.length}
           </legend>
           <ul>
-            {finds.map((f) => (
-              <li key={f.key} className={isFound(f.key) ? 'is-found' : undefined}>
+            {finds.map((f, i) => (
+              <li key={f.key} className={isFound(f.key) ? 'is-found' : undefined} style={{ '--i': i }}>
                 <span className="rh-find-box" aria-hidden="true" />
                 {f.label}
                 <span className="sr-only">{isFound(f.key) ? ' (found)' : ' (not yet)'}</span>
               </li>
             ))}
           </ul>
-          {finds.every((f) => isFound(f.key)) && <p className="rh-finds-all">You found everything. Thanks for playing.</p>}
+          {(all || undone) && (
+            <p className={`rh-finds-all${all ? '' : ' is-over'}`} aria-hidden={!all}>
+              You found everything. Thanks for playing.{' '}
+              <button type="button" onClick={again} disabled={!all}>Reset</button>
+            </p>
+          )}
         </fieldset>
         </div>
         <p className="rh-credit">

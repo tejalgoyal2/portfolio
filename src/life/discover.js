@@ -1,11 +1,12 @@
 /**
  * Things to find — the little things on the page that do something, as a
  * list in Page settings that ticks itself off as you come across them (you
- * can't tick them by hand). Remembered on this device: a per-viewer
+ * can't tick them by hand). Once it's all found, it can be started again. Remembered on this device: a per-viewer
  * convenience, so plain localStorage, and the page works the same without it.
  *
  *   found('twist')   → marks one found (once), tells anyone listening
- *   isFound('twist') / onFound(fn) → read it, or hear about it
+ *   isFound('twist') / onFound(fn) → read it, or hear about it (nothing's passed when it's all been forgotten)
+ *   forget()         → none of it's found
  */
 import { prefs } from './prefs';
 import { local, parsed } from './store';
@@ -46,6 +47,12 @@ export function found(key) {
   got.add(key);
   local.set(KEY, JSON.stringify([...got]));
   listeners.forEach((fn) => fn(key));
+}
+
+export function forget() {
+  got.clear();
+  local.set(KEY, '[]');
+  listeners.forEach((fn) => fn());
 }
 
 export function onFound(fn) {
