@@ -103,9 +103,16 @@ export default function Certificates() {
   const [open, setOpen] = useState(null); // the one whose picture is up
   const eqRef = useRef(null);
   const dialog = useRef(null);
+  const root = useRef(null);
   const wait = useRef(0);
 
   useEffect(() => () => clearTimeout(wait.current), []);
+  // two dozen drawings, each a layer the browser sorts in every frame: only while they could be seen
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => root.current?.classList.toggle('is-away', !e.isIntersecting), { rootMargin: '25% 0px' });
+    io.observe(root.current);
+    return () => io.disconnect();
+  }, []);
   useEffect(() => {
     if (!open) return;
     dialog.current.showModal();
@@ -130,7 +137,7 @@ export default function Certificates() {
   };
 
   return (
-    <section className="certs" aria-label="Certificates and awards" data-ground="paper" data-section="certificates">
+    <section ref={root} className="certs" aria-label="Certificates and awards" data-ground="paper" data-section="certificates">
       <div className="press-container">
         <header className="certs-head" data-depart="lift">
           <span className="kicker">Certificates and awards</span>

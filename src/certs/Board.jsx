@@ -57,6 +57,7 @@ export default function Board({ cert, eqRef }) {
     let shown = 0; // how much of the overlay is showing
     let seen = false;
     let k = 1;
+    let thin = 0.95; // the line, in px. (Known, never asked for in a frame: the answer costs a layout)
 
     const make = (v, t = 0) => {
       const c = e.make(v, t);
@@ -65,7 +66,7 @@ export default function Board({ cert, eqRef }) {
     };
     const label = (v) => eqRef.current?.querySelectorAll('.live').forEach((el) => (el.textContent = write(e, v)));
     const clear = (x) => x.clearRect(0, 0, x.canvas.width, x.canvas.height);
-    const width = () => (cv.clientWidth < 260 ? 0.7 : 0.95);
+    const width = () => thin;
     const full = () => {
       clear(g);
       paint(g, now, wash, { k, width: width() });
@@ -159,6 +160,7 @@ export default function Board({ cert, eqRef }) {
     const size = () => {
       const changed = fit(cv);
       fit(top);
+      thin = cv.clientWidth < 260 ? 0.7 : 0.95;
       k = cv.width / cv.clientWidth || 1;
       if (!changed || !now) return;
       if (drawn >= 1) full();

@@ -74,6 +74,8 @@ html {
 html:is(.press-booting, :has(dialog[open])) { scrollbar-color: transparent transparent; }
 dialog { scrollbar-color: var(--red) transparent; } /* (it's inherited, and that's the one that's wanted) */
 html.is-covered { overflow: hidden; scrollbar-gutter: auto; }
+/* more than a screen away (src/life/far.js): there, and as tall as it was, but not painted */
+.is-far { content-visibility: auto; }
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;

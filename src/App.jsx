@@ -3,6 +3,7 @@ import { usePressScroll } from './press/usePressScroll';
 import { startInkLines } from './life/inkLines';
 import { startArrivals } from './life/arrive';
 import { startBanners } from './life/banners';
+import { startFar } from './life/far';
 import { afterPrint } from './life/idle';
 import { startFonts } from './life/fonts';
 import { useRest, whole } from './life/whole';
@@ -55,10 +56,12 @@ export default function App({ rest = null }) {
         const stopInk = startInkLines();
         const stopArrivals = startArrivals();
         const stopBanners = startBanners();
+        const stopFar = startFar();
         return () => {
           stopInk();
           stopArrivals();
           stopBanners();
+          stopFar();
         };
       }, whole),
     []

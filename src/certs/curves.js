@@ -158,7 +158,7 @@ export function elliptic(a) {
   const s = sheet();
   const S = 3.1;
   const f = (x, b) => x * x * x + a * x + b;
-  const inside = (x, y) => hypot(x, y) <= S;
+  const inside = (x, y) => x * x + y * y <= S * S;
   for (let b = -13; b <= 13.01; b += 1) {
     // the stretches of x where the curve exists
     const runs = [];
