@@ -1,7 +1,6 @@
 // Each role as a short dispatch in my own words, and a few figures from it
 // (counted up as they arrive). `from` and `to` say the period again for machines, and `url`
-// is the employer's own site. "shadow AI" in a story rattles into place as it's reached
-// (Experience.jsx).
+// is the employer's own site.
 export const EXPERIENCE = [
   {
     role: "Software and AI Engineer Co-op", org: "British Columbia Investment Management Corporation (BCI)", url: "https://www.bci.ca",

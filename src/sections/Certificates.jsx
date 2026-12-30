@@ -21,7 +21,7 @@ import How from '../certs/How';
  * Rules: every curve is worked out here, never a stored picture. It has to be plain to anybody
  * that these are graphs, so keep a few that everybody knows, and leave the question
  * about them (How.jsx) right after the sentence: on the far side of the page nobody ever saw
- * it, and as a red button it shouted. Just a line of text with an eye by it. The facts are short, checked and
+ * it, and as a red button it shouted. A line of red text with an eye by it. The facts are short, checked and
  * linked. All of it fits one screen on a desktop.
  *
  * Certificates and awards, each drawn by an equation of its own. Each subject
@@ -33,6 +33,13 @@ import How from '../certs/How';
 const HOLD = 420; // how long to rest on one before it counts (certificates.css fills a line for as long)
 const src = (c) => `/certificates/${c.image}.webp`;
 
+/** What was won, and a way to see it. */
+const Award = ({ cert, onOpen }) => (
+  <button type="button" className="cert-mark" onClick={() => onOpen(cert)} aria-haspopup="dialog" aria-label={`Award: ${cert.short}. See the certificate`}>
+    Award
+  </button>
+);
+
 function Card({ cert, holder, going, onOpen }) {
   const e = equationOf(cert);
   // the red number is written by the board as it changes; this is where it starts
@@ -41,7 +48,7 @@ function Card({ cert, holder, going, onOpen }) {
     <div className={`cert-card${going ? ' is-going' : ''}`} aria-hidden={going || undefined} inert={going}>
       <h3>{cert.name}</h3>
       <p className="cert-by">
-        {cert.award && <b>Award</b>}
+        {cert.award && <Award cert={cert} onOpen={onOpen} />}
         {cert.issuer}, {when(cert)}
         {cert.url && (
           <a href={cert.url} target="_blank" rel="noopener noreferrer">
@@ -167,7 +174,7 @@ export default function Certificates() {
                       <Thumb cert={c} nth={i} />
                     </button>
                     <Name cert={c} onOpen={setOpen} />
-                    {c.award && <span className="cert-mark">Award</span>}
+                    {c.award && <Award cert={c} onOpen={setOpen} />}
                   </li>
                 ))}
               </Row>

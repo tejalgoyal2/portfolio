@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { EXPERIENCE } from '../data/experience';
 import KineticHeadline from '../press/KineticHeadline';
-import Redacted from '../press/Redacted';
 import CountUp from '../press/CountUp';
 import { onLayout } from '../life/layout';
 
@@ -12,7 +11,7 @@ import { onLayout } from '../life/layout';
  * What it is: where I've worked, newest first, each told as a short dispatch with a few
  * figures from it.
  * To add a job: an entry at the top of src/data/experience.js, and take `active` off the last
- * one (give it a `to`). The line down the margin, the count-ups, the agents' edition,
+ * one (give it a `to`). The line down the margin, the count-ups, the plain page,
  * resume.json and the MCP server follow by themselves.
  * Rules: what I did and what came of it, first person, no resume verbs. Three figures at most,
  * and each one I could explain in an interview. Nothing about a colleague by name, and no
@@ -23,9 +22,8 @@ import { onLayout } from '../life/layout';
  * its ink background, so the bright text is legible no matter where the scroll
  * sits (no scrubbed layer to desync). Every entry shows in full — role, place,
  * a short dispatch of what I actually did, and a few figures from it — so
- * there's no hover-expand to reflow the page. One security phrase rattles into place
- * as you reach it, in the same ink as the rest. Entrance
- * staggers in once; reduced motion just reads it static.
+ * there's no hover-expand to reflow the page. Entrance staggers in once; reduced
+ * motion just reads it static.
  *
  * As you scroll the ledger, a red line of ink draws itself down the left
  * margin — not ruled straight: it winds down in long, easy bends like a snake,
@@ -34,22 +32,6 @@ import { onLayout } from '../life/layout';
  * galley on the way out (src/life/arrive.js), and the figures count up as
  * they arrive.
  */
-const REDACT = 'shadow AI';
-
-function Plain({ text }) {
-  const i = text.indexOf(REDACT);
-  if (i === -1) return text;
-  return (
-    <>
-      {text.slice(0, i)}
-      <Redacted trigger="scroll">
-        {REDACT}
-      </Redacted>
-      {text.slice(i + REDACT.length)}
-    </>
-  );
-}
-
 export default function Experience() {
   const rootRef = useRef(null);
   const [reduced] = useState(
@@ -216,7 +198,7 @@ export default function Experience() {
                   )}
                 </p>
                 <p className="led-story" data-ink>
-                  <Plain text={entry.story} />
+                  {entry.story}
                 </p>
                 {entry.figures.length > 0 && (
                   <dl className="led-figs" data-arrive-items="tick">
