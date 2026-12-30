@@ -11,7 +11,7 @@ import { onSeen } from '../life/seen';
  *
  *   bide      a bus goes past the time they said, and stops at the one bide said. The marks on
  *             the road are minutes, and the red's how late it is
- *   pitwall   the tyres fade, and somebody has to call it: three sets of them, two stops
+ *   pitwall   the tyres wear and the car slows, till somebody says stop: three sets, two stops
  *   dime      a text goes off, and the answer comes back
  *
  * A figure's finished drawing is what's there, always, and it makes sense standing still. Pointed
@@ -54,11 +54,11 @@ const FIGS = {
   pitwall: (
     <>
       <path className="fig-line" d="M22 8V108H356" />
-      <text x="0" y="0" transform="translate(13 60) rotate(-90)" textAnchor="middle">pace</text>
+      <text x="0" y="0" transform="translate(13 60) rotate(-90)" textAnchor="middle">speed</text>
       <text x="356" y="124" textAnchor="end">laps</text>
       <path className="fig-run fig-pace" pathLength="1" d="M28 20C72 22 108 40 128 72L133 98L139 20C184 22 216 40 236 72L241 98L247 20C284 22 318 34 346 58" />
       {[['a', 137], ['b', 245]].map(([k, x]) => (
-        <text key={k} x={x + 9} y="92" className={`fig-pen fig-call-${k}`}>box!</text>
+        <text key={k} x={x + 9} y="92" className={`fig-pen fig-call-${k}`}>stop!</text>
       ))}
       {[['soft', 80], ['medium', 187], ['hard', 296]].map(([k, x]) => (
         <g key={k} className={`fig-set-${k}`}>

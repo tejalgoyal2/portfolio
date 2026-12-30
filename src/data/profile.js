@@ -14,14 +14,14 @@ export const PROFILE = {
   headline: HEADLINE.join(" "),
   deck: DECK,
   // About's headline, its paragraph and its questions, as plain text
-  about: `I like knowing how things work. ${STORY} Some of those questions, and what they turned into: ${QUESTIONS.map(([q, name]) => `“${q}” became ${name}`).join(', ')}.`,
+  about: `I like knowing how things work. ${STORY} Some questions, and what they turned into: ${QUESTIONS.map(([q, name]) => `“${q}” became ${name}`).join(', ')}.`,
   favouriteSubjects: "math & quantum physics (and computers, obviously)",
   education: EDUCATION,
   offTheClock: [
     ["Sports", "I played badminton at state level.", "I’ve also run the TC10K, slowly."],
     ["Puzzles", "I solve Rubik’s cubes for speed.", "The one on this page solves itself as you scroll down."],
     ["Kitchen", "I bake a banana bread I’m proud of.", "Brownies, too."],
-    ["Community", "My brother and I started an NGO.", "It has planted 1,000+ trees so far."],
+    ["Community", "My brother and I started an NGO.", "It has planted 1,000+ trees and taught 200+ underprivileged kids."],
   ],
   // The short version, in numbers that are already on the page (Experience, Projects, Education). Each `proof` is a
   // string that must still appear there: tests/unit/agent.test.js fails if one stops being true.
