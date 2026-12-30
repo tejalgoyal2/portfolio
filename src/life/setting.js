@@ -5,16 +5,17 @@
  *
  * Seconds, counted from the moment the name is whole and at home. The Hero runs
  * the clock (src/sections/Hero.jsx); anything that isn't the Hero's to move
- * (the headline's ink, the cube, the icons in the margins) asks to be told.
+ * (the headline, the cube, the icons in the margins) asks to be told.
  */
 export const SETTING = {
   rules: -0.85, // the masthead's rules draw out as the ink arrives between them
   head: -0.55, // the running head, and the line over the name
-  lead: -0.4, // the headline
-  deck: 0.35, // the paragraph under it
-  cube: 0.6,
-  foot: 1, // scroll on
-  done: 1.25, // all of it: the rest of the page can wake up
+  lead: 0.02, // the headline, never before the name's home
+  deck: 0.45, // the paragraph under it
+  cube: 0.65,
+  foot: 1.05, // scroll on
+  edit: 1.25, // and the headline's corrected, in red, once there's nothing else to look at
+  done: 1.3, // all of it: the rest of the page can wake up
 };
 
 const passed = new Set();

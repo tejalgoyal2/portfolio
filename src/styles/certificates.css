@@ -27,9 +27,9 @@
 @keyframes card-out { to { opacity: 0; visibility: hidden; } }
 .cert-card h3 { margin: 0; font-family: var(--font-read); font-size: clamp(1.35rem, 1.8vw, 1.65rem); font-weight: 500; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
 .cert-by { margin: 0.3rem 0 0; font-family: var(--font-read); font-size: 1.05rem; color: var(--ink-soft); }
-.cert-by b { margin-right: 0.5em; font-weight: 400; color: var(--red-deep); }
 .cert-by :is(a, button) { margin-left: 0.9em; padding: 0; font: inherit; color: var(--red-deep); background: none; border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
 .cert-by :is(a, button):hover { text-decoration-thickness: 2px; }
+.cert-by .cert-mark { display: inline; margin: 0 0.7em 0 0; }
 .cert-eq { margin: 1.1rem 0 0.95rem; overflow-x: auto; overflow-y: hidden; padding-block: 0.15rem; }
 .cert-eq math { display: block math; width: max-content; margin: 0; font-family: "STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math, serif; font-size: clamp(1.2rem, 1.65vw, 1.5rem); text-align: left; }
 .cert-eq mtd { padding: 0.12em 0; text-align: left; }
@@ -42,7 +42,7 @@
 /* what they are, for anyone who asks (How.jsx): an eye, and a note under it */
 .certs-head { position: relative; z-index: 3; }
 .how { font-family: var(--font-read); }
-.how summary { display: flex; align-items: center; width: fit-content; gap: 0.35em; font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--ink); cursor: pointer; list-style: none; }
+.how summary { display: flex; align-items: center; width: fit-content; gap: 0.35em; font-size: clamp(1.05rem, 1.3vw, 1.2rem); line-height: 1.45; color: var(--red); cursor: pointer; list-style: none; }
 .how summary::-webkit-details-marker { display: none; }
 .how summary > span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; transition: text-underline-offset 0.2s; }
 .how summary:hover > span { text-underline-offset: 0.12em; text-decoration-thickness: 2px; }
@@ -106,7 +106,8 @@
 :is(a, button).cert-name { cursor: pointer; }
 :is(a, button).cert-name:hover { color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .cert.is-on .cert-name { color: var(--ink); }
-.cert-mark { display: block; margin-top: 0.1rem; font-size: 0.95rem; color: var(--red-deep); }
+.cert-mark { display: block; width: fit-content; margin: 0.1rem 0 0; padding: 0; font: inherit; font-size: 0.95rem; color: var(--red-deep); background: none; border: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; cursor: pointer; }
+.cert-mark:hover { text-decoration-thickness: 2px; }
 .certs :is(.cert-pattern, .cert-name, .cert-row-nav button, .cert-by a, .cert-by button):focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 
 /* the certificate itself, over the page (the window is the resume's) */

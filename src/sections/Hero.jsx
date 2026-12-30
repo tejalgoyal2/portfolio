@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { gsap } from 'gsap';
-import EngravedHeadline from '../press/EngravedHeadline';
+import FrontHeadline from '../press/FrontHeadline';
 import Nameplate from '../press/Nameplate';
 import Thinking from '../press/Thinking';
 import { DECK, HEADLINE } from '../data/lines';
@@ -224,7 +224,7 @@ export default function Hero() {
             </button>
           )}
           <div className="mast-copy">
-            <EngravedHeadline lines={HEADLINE} className="mast-headline" />
+            <FrontHeadline lines={HEADLINE} className="mast-headline" />
             <p className="mast-deck">{DECK}</p>
           </div>
 

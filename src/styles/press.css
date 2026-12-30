@@ -43,7 +43,7 @@ html.cursor-hidden.cursor-alt * {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 9999;
+  z-index: 10010; /* over everything, the opening too (10000 to 10002, sections.css) */
   pointer-events: none;
   will-change: transform;
 }
@@ -188,18 +188,6 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
   }
 }
 
-/* ── Split-flap board (Redacted.jsx) ─────────────────────────────────────────
- * Each character on its own flap, locked to its own width; a flip is a quick
- * squash through the hinge. */
-.flapboard { white-space: nowrap; }
-.flap {
-  display: inline-block;
-  text-align: center;
-  transform-origin: 50% 55%;
-}
-.flapboard--red .flap { color: var(--red); }
-[data-ground="ink"] .flapboard--red .flap { color: #fe433e; }
-
 /* ── Stamps ──────────────────────────────────────────────────────────────── */
 .press-stamp {
   display: inline-block;
@@ -266,13 +254,16 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 /* a letter that's acting something out is drawn over itself (src/life/letters.js) */
 .kh-actor { position: absolute; z-index: 1; overflow: visible; pointer-events: none; fill: currentColor; }
 .kh-actor .kh-band { fill: none; stroke: var(--red); stroke-width: 42; stroke-linecap: round; stroke-linejoin: round; }
-.kh-actor .kh-stone { fill: var(--paper); stroke: var(--ink); stroke-width: 28; }
-.kh-char.is-acting { color: transparent; }
-/* what a click on a headline throws off it */
-.kh-bit { position: absolute; z-index: 2; pointer-events: none; font-family: var(--font-pen); font-size: 1.7rem; font-weight: 700; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--red); }
-.kh-bit svg { display: block; width: 1.7rem; height: 1.7rem; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-[data-ground='ink'] .kh-bit { color: var(--red-wet); }
-[data-ground='red'] .kh-bit { color: var(--paper); }
+.kh-stone { fill: var(--paper); stroke: var(--ink); stroke-width: 28; }
+.kh-char.is-acting { color: transparent !important; } /* (whatever colour it's been given) */
+/* the slingshot: any of it can be taken hold of. A swipe up or down it still scrolls the page */
+.is-sling { cursor: grab; touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
+.kh-actor.is-sling path:not(.kh-band) { pointer-events: auto; }
+@media (pointer: coarse) { .is-sling { -webkit-user-select: none; user-select: none; } }
+/* and its stones, once they've left it: over the whole page, off no edge of it */
+.kh-air { position: absolute; top: 0; left: 0; width: 100%; height: 0; overflow-x: clip; z-index: 5; pointer-events: none; }
+.kh-air span { position: absolute; top: 0; left: 0; }
+.kh-air svg { display: block; width: 100%; height: 100%; overflow: visible; }
 [data-ground='ink'] .kh-pen { stroke: var(--red-wet); }
 [data-ground='red'] .kh-pen { stroke: var(--paper); }
 .kh-ghost {
@@ -304,14 +295,36 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
   .kh-char { opacity: 1; }
 }
 
-/* ── The front page's engraved headline (src/life/engrave.js) ─────────────── */
-.engraved { position: relative; width: fit-content; max-width: 100%; font-family: var(--font-impact); font-weight: 400; color: var(--ink); cursor: default; }
-.eng-line { display: block; white-space: nowrap; }
-.eng-ink { position: absolute; pointer-events: none; visibility: hidden; max-width: none; }
-.engraved.is-waiting .eng-set { opacity: 0; }
-/* while the ink moves, the canvas is the headline */
-.engraved.is-engraving .eng-ink { visibility: visible; }
-.engraved.is-engraving .eng-set { color: transparent; }
+/* ── The front page's headline (FrontHeadline.jsx) ────────────────────────── */
+.headline { width: fit-content; max-width: 100%; font-family: var(--font-impact); font-weight: 400; color: var(--ink); cursor: default; }
+.headline.is-waiting { visibility: hidden; }
+.hl-line, .hl-row { display: block; white-space: nowrap; }
+/* the lines come up from behind their own baselines */
+.headline.is-coming .hl-line { clip-path: inset(0 -0.3em); }
+.hl-word { position: relative; display: inline-block; }
+/* each letter has a box of its own, always, so one that moves takes nothing with it */
+.hl-l { display: inline-block; text-align: center; }
+/* a box as wide as the word that belongs there; whatever else is tried has to fit it */
+.hl-swap { position: relative; display: block; clip-path: inset(0 -0.12em); }
+.hl-right { display: block; }
+.hl-wrong { position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 100%; }
+.hl-strike { position: absolute; left: -4%; top: 0; width: 108%; height: 100%; }
+.hl-under { position: absolute; left: -1%; top: 0.95em; width: 102%; height: 0.13em; }
+:is(.hl-strike, .hl-under) { overflow: visible; max-width: none; fill: none; stroke: var(--red); stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.hl-strike { stroke-width: 5; }
+.hl-under { stroke-width: 2.6; }
+:is(.hl-strike, .hl-under) path { stroke-dasharray: 1 1.1; }
+.hl-strike path { stroke-dashoffset: 1.05; } /* (a hair past the end, or its round tip shows) */
+/* a drawing of itself, and how much of it has been built (--up) */
+.is-drawn .hl-l {
+  --up: 4%;
+  --line: 1;
+  color: transparent;
+  background: linear-gradient(to top, var(--ink) var(--up), transparent var(--up));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 0.016em color-mix(in oklch, var(--red) calc(var(--line) * 100%), transparent);
+}
 
 /* ── Interactive stamp ────────────────────────────────────────────────────── */
 button.press-stamp {
@@ -747,6 +760,7 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
 .rh-settings.is-open .rh-settings-btn { opacity: 1; }
 .rh-settings-btn:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
 .rh-settings-glyph {
+  flex: none;
   width: 18px;
   height: 18px;
   fill: none;
@@ -755,9 +769,88 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
   stroke-linecap: round;
 }
 .rh-settings-glyph circle { fill: var(--rh-glass); transition: transform 0.4s var(--ease-stamp); }
-.rh-settings-btn:hover .rh-settings-glyph circle:first-of-type { transform: translateX(-5px); }
-.rh-settings-btn:hover .rh-settings-glyph circle:last-of-type { transform: translateX(5px); }
+/* the sliders are pushed over for as long as the settings are open, and back when they close */
+.rh-settings.is-open .rh-settings-glyph circle:first-of-type { transform: translateX(-7px); }
+.rh-settings.is-open .rh-settings-glyph circle:last-of-type { transform: translateX(7px); }
 @media (max-width: 1180px) { .rh-settings-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+
+/* everything on one plain page, for whoever's in a hurry (PlainEdition.jsx) */
+.rh-plain-wrap { padding: 0 0.5rem; }
+.rh-plain, .rh-list-plain a {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 calc(0.6rem - 0.16em) 0 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.rh-plain:hover { color: var(--paper); background: var(--red); border-color: var(--red); }
+.running-head[data-ground="red"] .rh-plain:hover { color: var(--red-stock); background: var(--paper); border-color: var(--paper); }
+.rh-plain:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.rh-list .rh-list-plain { display: none; }
+/* the sound: on, or not */
+.rh-sound { display: grid; place-items: center; width: 38px; height: 100%; color: inherit; opacity: 0.8; cursor: pointer; }
+.rh-sound:hover { opacity: 1; }
+.rh-sound:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+.rh-sound svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.spk-wave { stroke-dasharray: 1; animation: pen-drawn 0.3s ease-out both; }
+.spk-wave--far { animation-delay: 0.1s; }
+@media (prefers-reduced-motion: reduce) { .spk-wave { animation: none; } }
+
+/* the plain page, over this one */
+.plain-sheet {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+}
+.plain-sheet[open] { animation: plain-in 0.42s var(--ease-set) both; }
+.plain-sheet.is-leaving { animation: plain-out 0.2s ease-in both; }
+.plain-sheet.is-still { animation: none; }
+.plain-sheet::backdrop { background: none; }
+@keyframes plain-in { from { opacity: 0; transform: translateY(5vh); } }
+@keyframes plain-out { to { opacity: 0; transform: translateY(3vh); } }
+html.cursor-hidden .plain-sheet.plain-sheet,
+html.cursor-hidden .plain-sheet.plain-sheet * { cursor: auto !important; }
+html.cursor-hidden .plain-sheet.plain-sheet button { cursor: pointer !important; }
+.plain-page { outline: none; }
+.plain-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 1.4rem;
+  height: 0;
+  padding-right: clamp(0.8rem, 2vw, 1.6rem);
+  font-family: var(--font-data);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.plain-bar > * { position: relative; top: 1.7rem; color: var(--ink); background: var(--paper); text-decoration: none; }
+.plain-bar a { padding: 0.45rem 0.2rem; }
+.plain-bar a:hover { color: var(--red); }
+.plain-bar button { padding: 0.45rem 0.7rem; border: 1.5px solid var(--ink); border-radius: 3px; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.plain-bar button:hover { color: var(--paper); background: var(--red); border-color: var(--red); }
+.plain-bar :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+@media (max-width: 1420px) { /* (its column would run under them: lib/agent-content.js has the same number) */
+  .plain-bar { height: 44px; background: var(--paper); border-bottom: 1px solid color-mix(in oklch, var(--ink) 16%, transparent); }
+  .plain-bar > * { top: 0; }
+}
+@media print { .plain-bar { display: none; } }
 
 /* the settings card */
 .rh-panel {
@@ -934,7 +1027,7 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
 }
 .rh-panel-foot a { color: var(--red); }
 
-@media (max-width: 900px) {
+@media (max-width: 1060px) { /* (Contents.jsx asks the same) */
   .running-head { height: 44px; }
   .rh-bar { max-width: none; padding: 0 0 0 14px; }
   .rh-here,
@@ -969,6 +1062,9 @@ html:has(.rh-pen:hover) .press-pen-lean { opacity: 0; }
     transition: opacity 0.2s var(--ease-set), transform 0.25s var(--ease-set);
   }
   .rh-list li { display: block; }
+  .rh-plain-wrap { display: none; }
+  .rh-list .rh-list-plain { display: block; margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px solid color-mix(in oklch, var(--ink) 16%, transparent); }
+  .rh-list-plain a { display: flex; height: auto; padding: 0.7rem 0.9rem; border: 0; font-size: 0.72rem; color: var(--red); }
   .rh-list button { display: flex; width: 100%; padding: 0.7rem 0.9rem; font-size: 0.72rem; opacity: 0.8; transition: none; }
   .rh-list .is-current button,
   .running-head[data-ground="red"] .rh-list .is-current button { color: var(--paper); background: var(--red); opacity: 1; }

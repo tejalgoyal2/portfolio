@@ -119,9 +119,10 @@ html.cube-off .cube-handle,
 html.cube-off .cube-again,
 html.cube-off .cube-notes { visibility: hidden; }
 
-/* mix it up again: it rides just under the cube, whenever that's big (src/gl/stage.js) */
+/* mix it up again: just under the cube, once it's home. src/gl/stage.js puts it there, on the
+   page or on the screen, and says when */
 .cube-again {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
   z-index: 9;
@@ -141,9 +142,9 @@ html.cube-off .cube-notes { visibility: hidden; }
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.35s, visibility 0.35s;
+  transition: opacity 0.2s, visibility 0.2s;
 }
-.cube-again.is-on { opacity: 1; visibility: visible; transition-delay: 0.25s; }
+.cube-again.is-on { opacity: 1; visibility: visible; }
 .cube-again svg { width: 1.4em; height: 1.4em; fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: scale 0.4s var(--ease-stamp); }
 .cube-again:hover svg { scale: 1.2; }
 .cube-again:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
