@@ -13,9 +13,9 @@ import { actor, between, clamp01, inkOf, mix, run, track } from './letters';
  *
  *   inspect  how things work: the lines a typeface is drawn on, and the letter you're over
  *            between its two edges, with how wide it is. Nothing but the lines moves. Select some
- *            of it and that's measured instead, in units and in ducks
+ *            of it and that's measured instead, in ducks
  *   build    what I build with: the I swings over and knocks BUILD in, and it shakes. Click it and
- *            it's a drawing, and fills up with ink from the bottom, dead level all the way across.
+ *            it's a glass of ink: it empties, and it's poured full again, with waves on it.
  *            (One's `transform`, the other's only paint, so they can both be going)
  *   check    homework: the first O is jelly. It spreads into a box and wobbles there, the rest of
  *            the word is bumped along by it, and it gets ticked in red pen
@@ -379,12 +379,17 @@ const PLAYS = {
  * (press.css, .kh-guides), so it glides from letter to letter by itself.
  *
  * Select some of it, and that's what's measured. There's no block of colour over the letters:
- * they open up into drawings of themselves, each in the space it takes. Under them's how wide each
- * one is, and what that comes to; and up from behind them come as many ducks as they're long. (The
- * last one's cut where they end: it's a measurement.) Twice on a word is the word, and three times
- * is all of it.
+ * they open up into drawings of themselves, each in the space it takes, and ducks walk in along the
+ * top of them until they're as long as it is (src/life/ducks.js). That's the only number it says.
+ *
+ * The two are one thing: the same lines go round the letter you're over, or round what's selected,
+ * and there's always one or the other for as long as you're on it. So:
+ *   a press       lets go of what was selected, wherever it is, and starts again from there
+ *   two clicks    the word;  three: all of it;  a fourth: nothing, and round again
+ *   let go of it  and it's the letter under the pointer again, without it having to move
+ *   scrolled      the lines go when the headline's gone from under the pointer. What's selected stays
  */
-const DUCK = 0.3; // of the letters' size: how wide the ones it's measured in are
+const WIDE = 0.3; // of the letters' size: how wide the ducks it's measured in are
 function inspect(root) {
   const LINES = ['cap height', 'x-height', 'baseline', 'descender'];
   const set = root.querySelector('.kh-set');
@@ -392,19 +397,20 @@ function inspect(root) {
   let on = null; // the letter that's being looked at
   let el = null;
   let away = 0;
+  let mouse = null; // where the pointer is, while it's on it
   let picked = []; // what's selected
-  let flock = []; // the ducks there are
-  let up = 0; // and how many of them are up
+  let row = null; // the ducks (a promise of them)
   root.classList.add('is-ruled');
 
   const build = () => {
     el = document.createElement('span');
     el.className = 'kh-guides';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `${LINES.map((l) => `<i class="kh-line"><b>${l}</b></i>`).join('')}<i class="kh-edge"></i><i class="kh-edge"></i><em></em><span class="kh-sum"></span><span class="kh-flock"></span><span class="kh-ducks"></span>`;
+    el.innerHTML = `${LINES.map((l) => `<i class="kh-line"><b>${l}</b></i>`).join('')}<i class="kh-edge"></i><i class="kh-edge"></i><em></em><canvas class="kh-flock"></canvas><span class="kh-ducks"></span>`;
     root.append(el);
   };
   const at = (part) => part.parentElement.offsetLeft + part.offsetLeft;
+  const lineOf = (part) => part.parentElement.offsetTop;
   /** The lines go to the row this one's on, and the edges to either side of `from` to `to`. Returns where that all is. */
   const rule = (char, from = at(char), to = from + char.offsetWidth) => {
     if (!el) build();
@@ -423,10 +429,13 @@ function inspect(root) {
       Object.assign(r.style, { left: `${start}px`, width: `${end - start}px`, translate: `0 ${(y + heights[i]).toFixed(1)}px` });
     });
     const [top, tall] = [y + heights[0], heights[3] - heights[0]];
+    // (what's selected is tinted between the outer two, and no higher: that's where the ducks are)
+    root.style.setProperty('--cap', `${(base + heights[0]).toFixed(1)}px`);
+    root.style.setProperty('--tall', `${tall.toFixed(1)}px`);
     el.querySelectorAll('.kh-edge').forEach((e, i) => Object.assign(e.style, { height: `${tall.toFixed(1)}px`, translate: `${(i ? to : from).toFixed(1)}px ${top.toFixed(1)}px` }));
     if (!el.classList.contains('is-on')) void el.offsetWidth; // (they're there, before they're seen)
     el.classList.add('is-on');
-    return { size, top, foot: top + tall };
+    return { size, top, start, end };
   };
   // (in units: a thousand to the size it's set at, as a typeface is drawn)
   const units = (px, size) => Math.round((px / size) * 1000);
@@ -442,12 +451,15 @@ function inspect(root) {
     note.textContent = `${char.textContent} ${units(char.offsetWidth, size)}`;
     note.style.translate = `${(at(char) + char.offsetWidth / 2).toFixed(1)}px ${top.toFixed(1)}px`;
   };
-  const leave = () => {
+  const unlook = () => {
     clearTimeout(away);
     on?.classList.remove('is-read');
     on = null;
     if (!picked.length) el?.classList.remove('is-on');
   };
+  const leave = () => ((mouse = null), unlook());
+  /** The letter the pointer's on, asked of the page: it may not have moved since. */
+  const under = () => mouse && document.elementsFromPoint(mouse.x, mouse.y).find((e) => e.classList.contains('kh-char') && set.contains(e));
 
   // ── selected ──
   /** What's selected of it, its spaces too if they're between two letters that are. */
@@ -471,60 +483,86 @@ function inspect(root) {
     picked.forEach((p) => !now.includes(p) && p.classList.remove('is-picked'));
     now.forEach((p) => p.classList.add('is-picked'));
     picked = now;
-    if (!now.length) {
-      el?.classList.remove('is-on', 'is-sum');
-      return count(0);
-    }
-    leave();
-    // (it can go over the end of a line. The lines and the ducks go with the row it ends on)
-    const rowOf = (p) => p.parentElement.offsetTop;
-    const row = now.filter((p) => rowOf(p) === rowOf(now.at(-1)));
-    const [from, to] = [at(row[0]), at(row.at(-1)) + row.at(-1).offsetWidth];
-    const long = now.reduce((n, p) => n + p.offsetWidth, 0);
-    const { size, top, foot } = rule(row[0], from, to);
+    if (!now.length) return done();
+    unlook();
+    // (on a phone it can go over the end of a line. The lines and the ducks go with the row it ends on)
+    const here = now.filter((p) => lineOf(p) === lineOf(now.at(-1)));
+    const [from, to] = [at(here[0]), at(here.at(-1)) + here.at(-1).offsetWidth];
+    const { size, top, start, end } = rule(here[0], from, to);
     el.classList.add('is-sum');
-    const sum = el.querySelector('.kh-sum');
-    // each one's number under it, where there's room for them, and what they come to
-    const each = size > 50 ? row.map((p) => `<b style="left:${(at(p) + p.offsetWidth / 2 - from).toFixed(1)}px">${units(p.offsetWidth, size)}</b>`) : [];
-    sum.innerHTML = `${each.join('')}<strong style="left:${(to - from).toFixed(1)}px">${each.length > 1 || !each.length ? `= ${units(long, size).toLocaleString('en-CA')}` : ''}</strong>`;
-    sum.style.translate = `${from.toFixed(1)}px ${foot.toFixed(1)}px`;
-    // and in ducks. (They'd be standing in the line above, on any row but the first)
-    const wide = size * DUCK;
-    const standing = rowOf(row[0]) === rowOf(parts[0]) && size > 50;
-    const pen_ = el.querySelector('.kh-flock');
-    Object.assign(pen_.style, { width: `${(to - from).toFixed(1)}px`, left: `${from.toFixed(1)}px`, top: `${top.toFixed(1)}px`, '--duck': `${wide.toFixed(2)}px` });
-    pen_.style.setProperty('--duck', `${wide.toFixed(2)}px`);
     const said = el.querySelector('.kh-ducks');
-    const n = long / wide;
-    said.textContent = settings.duck ? `${n.toFixed(1)} ducks` : '';
     said.style.translate = `${to.toFixed(1)}px ${top.toFixed(1)}px`;
-    count(standing && settings.duck ? Math.ceil(n) : 0);
+    const before = now.reduce((n, p) => n + (here.includes(p) ? 0 : p.offsetWidth), 0); // (what's on the rows above)
+    const wide = size * WIDE;
+    if (settings.duck) march({ from, to, start, end, top, wide, before: before / wide });
+    else said.textContent = `${units(before + to - from, size).toLocaleString('en-CA')} units`;
     if (now.length > 1) found('ruler');
   };
-  /** This many of them up, one after another. */
-  const count = async (n) => {
-    if (n === up) return;
-    const was = up;
-    up = n;
-    const pen_ = el?.querySelector('.kh-flock');
-    if (!pen_) return;
-    pen_.style.setProperty('--face', `url("${await duckling()}")`);
-    for (let i = flock.length; i < up; i++) flock.push(pen_.appendChild(document.createElement('i')));
-    void pen_.offsetWidth;
-    flock.forEach((d, i) => {
-      const gap = Math.min(26, 420 / Math.max(1, Math.abs(n - was)));
-      d.style.transitionDelay = `${Math.round(i < up ? Math.max(0, i - was) * gap : 0)}ms`;
-      d.classList.toggle('is-up', i < up);
+  /** In they come. */
+  const march = async ({ from, to, start, end, top, wide, before }) => {
+    const mine = picked;
+    const canvas = el.querySelector('.kh-flock');
+    const line = `${wide} ${start} ${top}`;
+    if (canvas.dataset.line !== line) {
+      row?.then((r) => r.stop());
+      canvas.dataset.line = line;
+      row = import('./ducks').then(({ flock }) => flock(canvas, { wide, long: end - start, ink: getComputedStyle(root).getPropertyValue('--ink').trim() || '#1d1510' }));
+    }
+    const ducks = await row;
+    if (mine !== picked) return; // (it's something else by now)
+    canvas.style.left = `${start.toFixed(1)}px`;
+    canvas.style.top = `${top.toFixed(1)}px`;
+    const said = el.querySelector('.kh-ducks');
+    ducks.measure(from - start, to - start, (n, all) => {
+      const says = all ? `${(before + n).toFixed(1)} ducks` : `${Math.floor(before + n)}`;
+      if (says !== said.textContent) said.textContent = says;
     });
   };
-  // a word, for two clicks, and for three all of it (each letter's a box of its own, so left to itself
+  /** Nothing's selected: back to the letter that's pointed at, if there's one. */
+  const done = () => {
+    row?.then((r) => !picked.length && r.stop());
+    if (!el) return;
+    el.classList.remove('is-sum');
+    const char = under();
+    if (char) look(char);
+    else el.classList.remove('is-on');
+  };
+
+  // A press on something that's selected would pick it up, to be dragged somewhere. Here it lets go of it
+  // and starts another from where it is, which is what a press anywhere else does by itself
+  let pulling = false;
+  const caret = ({ clientX: x, clientY: y }) => {
+    const c = document.caretPositionFromPoint?.(x, y);
+    const r = c ? null : document.caretRangeFromPoint?.(x, y);
+    return c ? [c.offsetNode, c.offset] : r && [r.startContainer, r.startOffset];
+  };
+  const press = (e) => {
+    if (e.button || e.detail > 1 || e.shiftKey || !picked.length) return;
+    const sel = window.getSelection();
+    const from = caret(e);
+    sel.removeAllRanges();
+    if (!from) return;
+    e.preventDefault();
+    sel.collapse(...from);
+    pulling = true;
+  };
+  const pull = (e) => {
+    if (!pulling) return;
+    if (!(e.buttons & 1)) return void (pulling = false);
+    const to = caret(e);
+    if (to) window.getSelection().extend(...to);
+  };
+  // A word, for two clicks, and for three all of it (each letter's a box of its own, so left to itself
   // the browser would take one letter for a word). On the click, not the press: the browser's own idea
   // of what's selected comes in between
   const take = (e) => {
     if (e.detail < 2 || e.button) return;
+    const sel = window.getSelection();
+    const turn = e.detail % 3;
+    if (turn === 1) return sel.removeAllRanges();
     const w = e.target.closest?.('.kh-word');
-    const all = [...(e.detail === 2 && w ? w : set).querySelectorAll('.kh-char')];
-    window.getSelection().setBaseAndExtent(all[0].firstChild, 0, all.at(-1).firstChild, 1);
+    const all = [...(turn === 2 && w ? w : set).querySelectorAll('.kh-char')];
+    sel.setBaseAndExtent(all[0].firstChild, 0, all.at(-1).firstChild, 1);
   };
   // (and copied, it's words: the spaces are boxes too, and the browser would leave them out)
   const copy = (e) => {
@@ -532,17 +570,19 @@ function inspect(root) {
     e.preventDefault();
     e.clipboardData.setData('text/plain', picked.map((x) => x.textContent).join(''));
   };
-  set.addEventListener('click', take);
-  set.addEventListener('copy', copy);
-  document.addEventListener('selectionchange', measure);
+  const HEARS = [[set, 'mousedown', press], [set, 'click', take], [set, 'copy', copy], [set, 'dragstart', (e) => e.preventDefault()], [window, 'pointermove', pull], [document, 'selectionchange', measure]];
+  HEARS.forEach(([who, type, fn]) => who.addEventListener(type, fn));
 
   return {
-    over: (e) => look(e.target.closest?.('.kh-char')),
+    over(e) {
+      mouse = { x: e.clientX, y: e.clientY };
+      look(e.target.closest?.('.kh-char'));
+    },
     leave,
     // (a tap: long enough to read it)
     tap(e) {
       look(e.target.closest?.('.kh-char'));
-      away = setTimeout(leave, 2600);
+      away = setTimeout(unlook, 2600);
     },
     /** Another width: measured again, if there's anything to. */
     again() {
@@ -552,69 +592,94 @@ function inspect(root) {
       measure();
     },
     stop() {
-      set.removeEventListener('click', take);
-      set.removeEventListener('copy', copy);
-      document.removeEventListener('selectionchange', measure);
+      HEARS.forEach(([who, type, fn]) => who.removeEventListener(type, fn));
       picked.forEach((p) => p.classList.remove('is-picked'));
       picked = [];
       leave();
+      row?.then((r) => r.stop());
       root.classList.remove('is-ruled');
       el?.remove();
     },
   };
 }
-/** The duck in the corner, as a picture: the same drawing, in a heavier pen, being so much smaller. */
-let small = null;
-const duckling = () =>
-  (small ||= import('../press/duckArt').then(({ DUCK: art }) => {
-    const css = getComputedStyle(document.documentElement);
-    const ink = css.getPropertyValue('--ink').trim() || '#1d1510';
-    const style = `<style>path{fill:none;stroke-linecap:round;stroke-linejoin:round}.dk-line{stroke:${ink};stroke-width:5.4}.dk-body{fill:oklch(98.5% 0.008 85)}.dk-beak{fill:oklch(85% 0.165 88);stroke-width:4}.dk-leg{stroke:oklch(74% 0.155 75);stroke-width:5.6}.dk-hat{display:none}</style>`;
-    return `data:image/svg+xml,${encodeURIComponent(art.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('aria-hidden="true">', `>${style}`))}`;
-  }));
 const pad = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
 
 // ── what a click does ──────────────────────────────────────────────────────
 
-/** A drawing of itself, filled with ink from the bottom: one level, the whole way across. */
+/**
+ * A glass of ink. The headline's one glass, however many letters (or lines) there are: it goes
+ * down, all the way across at once, and it's poured full again, wherever it was clicked. The
+ * surface is never flat while it's moving: two waves cross it, one each way, higher the harder it's
+ * going, and they die down as it settles. Clicked while it's at it, it's knocked, and it sloshes.
+ *
+ * All of it's the letters' own background, showing through them: under the surface it's solid, and
+ * the surface is one long wave that every letter shows its own piece of. So it's only paint.
+ */
+const WAVE = (ink) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="20" viewBox="0 0 200 20" preserveAspectRatio="none"><path fill="${ink}" d="M0 20V${Array.from({ length: 41 }, (_, i) => `${i ? 'L' : ''}${i ? i * 5 : ''}${i ? ' ' : ''}${(10 - 10 * Math.sin((i / 40) * Math.PI * 2)).toFixed(2)}`).join('')}V20Z"/></svg>`)}")`;
 function fill(root) {
   let going = null;
+  let knocked = 0; // ms, when it was clicked again
   const WORN = ['-webkit-text-fill-color', '-webkit-text-stroke-width', '-webkit-text-stroke-color', 'background-image', 'background-repeat', 'background-position', 'background-size', '-webkit-background-clip', 'background-clip'];
+  const [OUT, IN, FULL, END] = [820, 900, 2700, 3500]; // ms: it's empty; it's being poured; it's full; it's still
   return {
     click() {
-      if (going) return;
-      const all = [...root.querySelectorAll('.kh-char')];
-      const { base, top, size } = inkOf(all[0]);
-      const h = all[0].offsetHeight;
-      const [low, high] = [(h - base) / h - 0.02, (h - top) / h + 0.02]; // where there's ink to be
+      if (going) return void (knocked = going.at());
+      knocked = -1e4;
+      const box = root.getBoundingClientRect();
+      const all = [...root.querySelectorAll('.kh-char')].map((el) => ({ el, style: el.style, x: el.parentElement.offsetLeft + el.offsetLeft, y: el.parentElement.offsetTop + el.offsetTop, ...inkOf(el) }));
+      const size = all[0].size;
+      const [top, foot] = [Math.min(...all.map((l) => l.y + l.top)), Math.max(...all.map((l) => l.y + l.base))];
       const pen_ = Math.max(1.2, size * 0.02);
-      all.forEach((l) =>
-        Object.assign(l.style, {
+      const ink = getComputedStyle(all[0].el).color;
+      const wave = WAVE(ink);
+      // two waves, as long as the letters are tall and a bit, and one longer
+      const long = [size * 1.15, size * 1.9];
+      all.forEach(({ style }) =>
+        Object.assign(style, {
           webkitTextFillColor: 'transparent',
           webkitTextStrokeColor: 'currentColor',
-          backgroundImage: 'linear-gradient(currentColor, currentColor)',
-          backgroundRepeat: 'no-repeat',
-          backgroundPosition: '0 100%',
+          backgroundImage: `${wave}, ${wave}, linear-gradient(${ink}, ${ink})`,
+          backgroundRepeat: 'repeat-x, repeat-x, no-repeat',
           webkitBackgroundClip: 'text',
           backgroundClip: 'text',
         })
       );
+      const speed = size * 0.0021; // px a ms, the way across
+      let was = 0;
+      const gone = [0, 0]; // how far each wave's gone along
+      let high = 0; // how high they are: 0 to 1
       going = run(
-        1900,
+        END,
         (t) => {
-          const level = 1 - between(t, 0, 340) + between(t, 480, 1700);
-          const line = pen_ * (between(t, 0, 120) - between(t, 1640, 1900));
-          for (const { style } of all) {
-            style.backgroundSize = `100% ${(mix(low, high, level) * 100).toFixed(2)}%`;
-            style.webkitTextStrokeWidth = `${line.toFixed(2)}px`;
+          const dt = t - was;
+          was = t;
+          // out in a rush that slows to nothing, and in at a steady pour, easing off at the brim
+          const u = clamp01(t / OUT);
+          const v = clamp01((t - IN) / (FULL - IN));
+          const level = t < IN ? 1 - u * u * (3 - 2 * u) : 1 - (1 - v) ** 1.7;
+          const rough = Math.max(t < IN ? 0.75 * between(t, 0, 200) : 1 - 0.75 * v, Math.exp(-(t - knocked) / 420)) * (1 - between(t, FULL - 100, END - 150));
+          high += (rough - high) * Math.min(1, dt / 130);
+          gone[0] += speed * dt * (0.55 + 0.6 * high);
+          gone[1] -= speed * dt * (0.4 + 0.5 * high);
+          // (over the brim at one end and under the floor at the other, waves and all)
+          const tall = [size * 0.105 * high, size * 0.075 * high].map((h) => Math.max(0.01, h));
+          const over = Math.max(...tall);
+          const at = mix(foot + size * 0.02, top - over - size * 0.02, level);
+          const line = pen_ * (between(t, 0, 160) - between(t, FULL, END - 200));
+          for (const l of all) {
+            const y = at - l.y; // the lowest the surface gets, in this letter
+            l.style.backgroundPosition = `${(gone[0] - l.x).toFixed(1)}px ${(y + over - tall[0]).toFixed(2)}px, ${(gone[1] - l.x).toFixed(1)}px ${(y + over - tall[1]).toFixed(2)}px, 0 ${(y + over).toFixed(2)}px`;
+            l.style.backgroundSize = `${long[0].toFixed(1)}px ${(tall[0] + 1).toFixed(2)}px, ${long[1].toFixed(1)}px ${(tall[1] + 1).toFixed(2)}px, 100% ${Math.max(0, box.height).toFixed(0)}px`;
+            l.style.webkitTextStrokeWidth = `${line.toFixed(2)}px`;
           }
         },
         () => {
           going = null;
-          all.forEach((l) => WORN.forEach((p) => l.style.removeProperty(p)));
+          all.forEach(({ style }) => WORN.forEach((p) => style.removeProperty(p)));
         }
       );
     },
+    busy: () => !!going,
     stop: () => going?.cancel(),
   };
 }
@@ -699,7 +764,7 @@ export function headPlay(root, kind) {
     at.turn = 0;
     try {
       do {
-        going = play(root, at);
+        going = answer?.busy?.() ? [] : play(root, at); // (one thing at a time: nothing knocks a glass that's being poured)
         await Promise.all(going.map((a) => a.finished));
         at.turn++;
         if (here) await new Promise((r) => setTimeout(r, REST[kind]));
@@ -752,6 +817,7 @@ export function headPlay(root, kind) {
     [set, 'pointermove', enter],
     [set, 'pointerleave', leave],
     [set, 'pointerover', over],
+    [set, 'pointermove', over],
     [set, 'pointerdown', down],
     [set, 'mousedown', select],
     [set, 'click', click],
