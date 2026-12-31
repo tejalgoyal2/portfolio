@@ -1913,14 +1913,16 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
 .grateful-set:focus-visible { outline: 2px dashed var(--paper); outline-offset: 4px; }
 .grateful-how {
   margin: 0.6rem 0 0.9rem;
-  min-height: 1.5em;
-  font-family: var(--font-data);
-  font-size: 0.64rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  min-height: 1.4em;
+  font-family: var(--font-read);
+  font-size: 1.08rem;
+  line-height: 1.4;
   color: var(--paper);
-  opacity: 0.7;
+  opacity: 0.86;
 }
+/* (as tall as the longest of what it says, so the sheet doesn't jump when that changes) */
+@media (max-width: 1000px) { .grateful-how { min-height: 2.8em; } }
+@media (max-width: 480px) { .grateful-how { min-height: 4.2em; } }
 
 .grateful-sheet {
   position: relative;
@@ -1995,6 +1997,14 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
 }
 .gstamp-ghost.is-on { opacity: 0.5; }
 .gstamp-ghost .gstamp-face::after { display: none; }
+/* and before it's over the sheet: where it could go, in outline, with a word beside it in pen */
+.gstamp-hint { --ink: var(--red); position: absolute; pointer-events: none; translate: -50% -50%; rotate: -4deg; animation: gstamp-hint 0.42s var(--ease-stamp) both; transition: opacity 0.15s; }
+.gstamp-hint .gstamp-face { border-style: dashed; outline: 0; opacity: 0.62; }
+.gstamp-hint .gstamp-face::after { display: none; }
+.gstamp-hint i { position: absolute; left: calc(100% + 0.5rem); top: 50%; translate: 0 -50%; font: 700 1.35rem/1 var(--font-pen); white-space: nowrap; color: var(--color-ink); }
+@keyframes gstamp-hint { from { opacity: 0; scale: 1.25; } }
+@media (hover: hover) { .grateful-sheet:hover .gstamp-hint { opacity: 0; } }
+@media (max-width: 720px) { .gstamp-hint i { left: 50%; top: calc(100% + 0.9rem); translate: -50% -50%; } }
 .grateful-empty {
   position: absolute;
   inset: 0;
@@ -2014,7 +2024,7 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
   .gstamp-face { font-size: 0.82rem; border-width: 1.5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gstamp.is-fresh { animation: none; }
+  .gstamp.is-fresh, .gstamp-hint { animation: none; }
 }
 
 /* ── The road along the bottom, and the car (RoadCar.jsx, src/gl/car-stage.js) */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TURNSTILE_SITEKEY } from '../data/site';
 import { found } from '../life/discover';
+import { prefs } from '../life/prefs';
 import { local, parsed } from '../life/store';
 
 /**
@@ -16,9 +17,11 @@ import { local, parsed } from '../life/store';
  * Grateful for — the stamp sheet. A sheet of cream paper
  * on the red, covered in rubber-stamped words: things people passing through
  * were grateful for, each pressed down wherever they chose. Not a question
- * put to anyone and not a form: you type your word or two, it becomes a
- * stamp that follows your pointer over the sheet, and you press it down where
- * you like (or press Enter and it finds a spot). Each stamp is inked in one of
+ * put to anyone and not a form: you type your word or two, and it's already on
+ * the sheet, in outline, in an empty spot ("here?"), and then in another ("or
+ * here?"), because being told you can press it anywhere didn't tell anybody
+ * (Tejal, 2026-12-30). Over the sheet it follows your pointer, and you press it
+ * down where you like (or press Enter and it goes where it was shown). Each stamp is inked in one of
  * a few colours and lands at its own angle; the older ones have faded a
  * little. Anonymous, up to three a day. Your own stay where you put them for
  * you, even while they wait for a quick check.
@@ -57,13 +60,15 @@ const looks = (word, x, y) => {
   return { ink: INKS[h % INKS.length], rot: ((h >>> 3) % 1700) / 100 - 8.5 };
 };
 // a spot for a stamp that wasn't placed by hand: away from the edges, away from the last few
-function freeSpot(stamps) {
+// (and a good way off from anywhere in `been`)
+function freeSpot(stamps, been = []) {
   let best = { x: 0.5, y: 0.5 };
   let far = -1;
   for (let k = 0; k < 24; k++) {
     const x = 0.12 + Math.random() * 0.76;
     const y = 0.18 + Math.random() * 0.64;
-    const d = Math.min(1, ...stamps.slice(-14).map((s) => Math.hypot((s.x - x) * 1.6, s.y - y)));
+    const away = (s) => Math.hypot((s.x - x) * 1.6, s.y - y);
+    const d = Math.min(1, ...stamps.slice(-14).map(away), ...been.map((s) => away(s) * 0.5));
     if (d > far) {
       far = d;
       best = { x, y };
@@ -71,6 +76,8 @@ function freeSpot(stamps) {
   }
   return best;
 }
+// said beside it, one spot after another; it stays at the last
+const HERE = ['here?', 'or here?', 'or over here?', 'anywhere, really'];
 const within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const keyOf = (s) => `${s.word}|${s.x}|${s.y}`;
 
@@ -192,6 +199,26 @@ export default function GratefulFor() {
   const word = value.trim().replace(/\s+/g, ' ');
   const canStamp = open && !!word && (state === 'idle' || state === 'error');
 
+  // where it could go, shown on the sheet itself from the first letter you type
+  const [hint, setHint] = useState(null); // { x, y, n }
+  const taken = useRef([]);
+  useEffect(() => {
+    taken.current = stamps;
+  });
+  useEffect(() => {
+    if (!canStamp) return;
+    const been = [];
+    let t = 0;
+    const next = () => {
+      const { x, y } = freeSpot([...taken.current, ...been], been);
+      been.push({ x, y });
+      setHint({ x, y, n: been.length - 1 });
+      if (been.length < HERE.length && !prefs.reduced) t = setTimeout(next, 1900);
+    };
+    next();
+    return () => (clearTimeout(t), setHint(null));
+  }, [canStamp]);
+
   const stamp = async (at) => {
     if (!canStamp) return;
     // letters in any language, accents and all (the same rule the server keeps)
@@ -200,7 +227,7 @@ export default function GratefulFor() {
       setNote('One or two words, letters only. It’s an old press.');
       return;
     }
-    const spot = at || freeSpot(stamps);
+    const spot = at || hint || freeSpot(stamps);
     const x = Math.round(within(spot.x, 0.06, 0.94) * 1000) / 1000;
     const y = Math.round(within(spot.y, 0.1, 0.9) * 1000) / 1000;
     // it lands straight away; the check happens while the ink dries
@@ -291,8 +318,9 @@ export default function GratefulFor() {
   for (const m of saved) if (!shown.some((s) => keyOf(s) === keyOf(m))) shown.push({ ...m, mine: true });
   const n = shown.length;
 
-  let how = 'A word or two, anonymous. Then press it anywhere.';
-  if (word && state === 'idle') how = 'Now press it anywhere on the sheet.';
+  const press = prefs.fine ? 'click' : 'tap';
+  let how = `Type a word or two, then ${press} any empty spot on the sheet. It gets stamped right there, for everyone to see. No names.`;
+  if (word && state === 'idle') how = `Good word. Now ${press} the sheet wherever you want it.`;
   else if (note) how = note;
   else if (!open) how = 'The press is warming up.';
   else if (state === 'done') how = 'That’s three. See you tomorrow.';
@@ -360,6 +388,12 @@ export default function GratefulFor() {
           ))}
         </ul>
         {n === 0 && <p className="grateful-empty">A clean sheet. Go on, be first.</p>}
+        {canStamp && hint && (
+          <span key={hint.n} className="gstamp-hint" style={{ left: `${(hint.x * 100).toFixed(2)}%`, top: `${(hint.y * 100).toFixed(2)}%` }} aria-hidden="true">
+            <span className="gstamp-face">{word.toLowerCase()}</span>
+            <i>{HERE[hint.n]}</i>
+          </span>
+        )}
         {canStamp && (
           <span ref={ghostRef} className="gstamp-ghost" aria-hidden="true">
             <span className="gstamp-face">{word.toLowerCase()}</span>
