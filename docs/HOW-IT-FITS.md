@@ -50,14 +50,26 @@ every cue at once, in order, so a listener must cope with the next cue coming be
 The film's moments are frames of it (`AT` in `film.js`, 23.976 a second). The halves fly home on `T` in `flow.js`; how
 long that takes is `HOME`, and every cue is counted from the end of it.
 
-**He's 29 drawings**, off his two clips frame by frame: 12 of him from the side (he runs in, waits, slashes) and 17 of him
-kneeling, his own hand pushing the sword home. They're one little film, `him.mp4`: colour in the top half, his outline in the
-bottom half. It's never played. `drawings` in `film.js` goes to each frame in turn and puts it on a shelf on the graphics card,
-two at a time, before anything starts; if it can't, Kern does the opening. It all goes when the opening does.
-- `POSE` and `KNEE` say where his sword and his feet are in the drawings: new drawings want new numbers.
-- `F.ground` is where he stands and `F.floor` where he kneels. On a tall screen that's lower, so he's clear of the name.
-- `there` to `hand` is the small gap between the slash and the sword going home.
+**He's 32 drawings**, always from the side, and he never turns round (it looked wrong when he did): 12 with the sword in its
+sheath (he runs in, waits, slashes) and 20 with it out (he stops, whips it round, puts it away). They're one little film,
+`him.mp4`: colour in the top half, his outline in the bottom half. It's never played. `drawings` in `film.js` goes to each frame
+in turn and puts it on a shelf on the graphics card, two at a time, before anything starts; if it can't, Kern does the opening.
+It all goes when the opening does.
+- `POSE` and `OUT` say where his sword and his feet are in the drawings: new drawings want new numbers.
+- `HOME` is which drawing's up, in frames after `go`. `WHIP` and `WHEN` are where the sword's point is in four of them, for the
+  arc of light: move one and move the other.
+- `there` to `flick` is the small gap between the slash and the sword going home.
 - `scrape` starts the sound, which has its own click in it: it stays 4 frames before `click` (a unit test holds it).
+
+**On a slow machine** (`weak.mjs` in docs/opening-tools/him times all of these):
+| If | Then |
+|---|---|
+| the film won't be here in time, by how fast it's coming (`due` in `reel.js`) | Kern goes on at once, and what's left of the download is stopped |
+| frames are slow to draw (`warm`), or come late | fewer dots to the inch, and `pace.js` tells the rest of the page |
+| there's no graphics card, or 4 GB of memory or less | that from the start, and his drawings are half the size |
+| there's under 1 GB of memory, or data saving's on | Kern |
+
+Nothing in it may wait for the graphics card with the page standing still: `settled` in `webgl.js` says when it's done.
 
 **Change the opening →** check first visit, skip by click, key and scroll, the replay, and a phone.
 `the front page sets itself in order` (e2e) holds the order with the mouse moving.

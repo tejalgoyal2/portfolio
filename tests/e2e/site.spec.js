@@ -1033,6 +1033,23 @@ test('a browser that keeps nothing, or has no 3D, still gets the whole page', as
   );
 });
 
+test('the opening: on a slow line Kern goes on early, and nobody goes on downloading a film they won’t see', async ({ page }) => {
+  const line = await page.context().newCDPSession(page);
+  await line.send('Network.enable');
+  await line.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 2e5, uploadThroughput: 1e5 });
+  const let_go = [];
+  const came = [];
+  page.on('requestfailed', (r) => /\.mp4/.test(r.url()) && let_go.push(r.url()));
+  page.on('requestfinished', (r) => /\.mp4/.test(r.url()) && came.push(r.url()));
+  await open(page, { fresh: true });
+  await expect(page.locator('.cut-stage')).toBeAttached({ timeout: 15000 });
+  await expect(page.locator('.cut-stage.reel')).toHaveCount(0);
+  await expect.poll(() => let_go.length).toBeGreaterThan(0);
+  await expect(page.locator('.press-loader')).toHaveCount(0, { timeout: 14000 });
+  expect(let_go.length + came.length).toBe(2); // (his face, and him: neither's asked for again)
+  expect(let_go.length).toBeGreaterThan(came.length);
+});
+
 test('the opening can’t hold the page up, even if none of it arrives', async ({ page }) => {
   await page.route(/\/(film|cut)-[\w-]+\.js|\.mp4/, (r) => r.abort());
   await page.route('**/api/gratitude', (r) => r.fulfill({ json: { open: true, stamps: [] } }));
