@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import clipUrl from './clip.mp4';
-import himUrl from './him.webp';
+import himUrl from './him.mp4';
 import handsUrl from './hands.webp';
 import { cue } from '../life/setting';
 import { slow } from '../life/pace';
@@ -23,38 +23,44 @@ import { HOME, letterpress, scrapPress, setName, warmPress } from './letterpress
  */
 const get = (url) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`no ${url}`))));
 /** A picture, opened up off the page's own thread. */
-async function open(url, premultiplyAlpha = 'none') {
+async function open(url) {
   const blob = await get(url);
   try {
-    return await createImageBitmap(blob, { premultiplyAlpha, colorSpaceConversion: 'none', imageOrientation: 'flipY' });
+    return await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'flipY' });
   } catch {
     const img = Object.assign(new Image(), { src: URL.createObjectURL(blob) }); // (an older browser)
     await img.decode();
     return img;
   }
 }
+/** A film, from memory, so it can't stall halfway. (Asked to play first: if it won't by itself, better to know now.) */
+async function spool(blob) {
+  const video = document.createElement('video');
+  Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(await blob) });
+  await new Promise((yes, no) => {
+    video.oncanplaythrough = yes;
+    video.onerror = no;
+    video.load();
+  });
+  await video.play();
+  video.pause();
+  return video;
+}
+const unspool = (video) => {
+  URL.revokeObjectURL(video.src);
+  video.removeAttribute('src');
+  video.load();
+};
 const coarse = () => window.matchMedia('(pointer: coarse)').matches;
 let reel = null;
 export function loadReel() {
   const letters = warmPress();
   reel ||= (async () => {
-    const [film, blob, him, hands] = await Promise.all([import('./film'), get(clipUrl), open(himUrl, 'premultiply'), open(handsUrl)]);
-    // from memory, so it can't stall halfway
-    const video = document.createElement('video');
-    Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: URL.createObjectURL(blob) });
-    const [set] = await Promise.all([
-      film.develop({ him, hands }),
-      new Promise((yes, no) => {
-        video.oncanplaythrough = yes;
-        video.onerror = no;
-        video.load();
-      })
-        .then(() => video.play()) // (if it won't by itself, better to know now)
-        .then(() => {
-          video.pause();
-          video.currentTime = 0;
-        }),
-    ]);
+    const drawn = get(himUrl);
+    const [film, video, hands, ...him] = await Promise.all([import('./film'), spool(get(clipUrl)), open(handsUrl), spool(drawn), spool(drawn)]);
+    const set = await film.develop({ him, hands });
+    him.forEach(unspool);
+    video.currentTime = 0;
     return { film, video, set };
   })();
   reel.catch(() => (reel = null)); // it can be tried again
@@ -74,9 +80,7 @@ export function putAway() {
   reel = null;
   was?.then(({ video, set }) => {
     set.release();
-    URL.revokeObjectURL(video.src);
-    video.removeAttribute('src');
-    video.load();
+    unspool(video);
   }).catch(() => {});
 }
 /** Somebody may be about to ask for it. If they don't, it goes back. */
@@ -213,7 +217,7 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
       onOpen?.(HOME);
     } else if (open) t += dt;
     if (f >= AT.go) call('cut');
-    if (f >= AT.slide) call('sheathe');
+    if (f >= AT.scrape) call('sheathe');
     if (f < AT.last) root.classList.toggle('is-night', show.render(f)); // (the scrollbar's strip is out of the film's reach)
     else screen.style.visibility = 'hidden';
     if (open) type.draw(t, { crack: 1 });

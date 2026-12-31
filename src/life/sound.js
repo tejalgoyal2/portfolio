@@ -248,7 +248,7 @@ function swing({ from, len, pan: [a, b, over], level, ring }) {
 }
 /** He goes by, and through. */
 export const slash = () => swing(SLASH);
-/** The sword goes home: `sheathe` when it starts to move, and it clicks when it's there (film.js, AT.slide and AT.click). */
+/** The sword goes home: `sheathe` as the blade goes in, and it clicks when it's there (film.js, AT.scrape and AT.click). */
 export const sheathe = () => swing(SHEATHE);
 /** Whoever's skipped it has heard enough. */
 export function hush() {
