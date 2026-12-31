@@ -18,6 +18,7 @@ const font = (start) => {
   return `data:font/woff2;base64,${readFileSync(path.join(root, 'src/fonts', file)).toString('base64')}`;
 };
 const out = path.join(root, 'public/og-image.png');
+const SHARP = 2; // laid out at 1200 by 630 and drawn at twice that: LinkedIn makes its own copies of it, and shows them on screens with two dots to a pixel, where 1200 across was a blur (2026-12-30)
 
 const [paper, ink, red] = ['#f5f0e6', '#1e1712', '#ff5a52'];
 const [LEFT, RIGHT] = [408, 212]; // px down each side, where the cut starts and ends
@@ -44,7 +45,7 @@ body{width:1200px;height:630px;overflow:hidden;position:relative;background:${pa
 <p class="small what">Software<br>and AI<br>engineer</p>
 <p class="small at">tgoyal.me</p></body>`;
 const b = await chromium.launch({ channel: 'chrome' });
-const card = await b.newPage({ viewport: { width: 1200, height: 630 } });
+const card = await b.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: SHARP });
 await card.setContent(html);
 await card.evaluate(() => document.fonts.ready);
 await card.waitForTimeout(300);
