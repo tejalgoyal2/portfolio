@@ -2,13 +2,22 @@
 
 export const BLOG_POSTS = [
   {
+    "title": "I Only Wanted a Calendar on My Kindle",
+    "date": "2026-12-30",
+    "preview": "On Christmas Day I pointed Claude at a folder of earlier Kindle experiments and asked it to take everything inside with a huge bag of salt. Not a grain. A bag.…",
+    "url": "https://tejalgoyal2.github.io/posts/2026/12/30/tindle-os/",
+    "tags": [
+      "kindle",
+      "design"
+    ]
+  },
+  {
     "title": "I Didn’t Know What Was Filling My Mac, So I Built Void",
     "date": "2026-12-21",
     "preview": "Somewhere on a lot of Macs there is a folder called UBF8T346G9.Office. It can be large. It looks like a cat walked across a keyboard.",
     "url": "https://tejalgoyal2.github.io/posts/2026/12/21/void-what-is-filling-my-mac/",
     "tags": [
-      "project",
-      "macos"
+      "mac"
     ]
   },
   {
@@ -17,8 +26,8 @@ export const BLOG_POSTS = [
     "preview": "If you take the bus, you know this relationship. The app says four minutes. You wait. It says four minutes. Then the bus vanishes from existence and you begin…",
     "url": "https://tejalgoyal2.github.io/posts/2026/12/01/grading-victoria-bus-predictions/",
     "tags": [
-      "project",
-      "dev"
+      "data",
+      "web"
     ]
   },
   {
@@ -27,8 +36,8 @@ export const BLOG_POSTS = [
     "preview": "Every Formula 1 fan is a race strategist for about ninety minutes on a Sunday. You watch a team leave their driver out on tyres that are clearly finished, you…",
     "url": "https://tejalgoyal2.github.io/posts/2026/11/16/pit-wall-ai-race-engineer/",
     "tags": [
-      "project",
-      "dev"
+      "data",
+      "web"
     ]
   },
   {
@@ -37,9 +46,8 @@ export const BLOG_POSTS = [
     "preview": "Leclerc finished second in Austin, which for a Ferrari fan is basically a parade. Riding that high, I’d like to talk about money.",
     "url": "https://tejalgoyal2.github.io/posts/2026/11/03/dime-round-two/",
     "tags": [
-      "dev",
-      "vibe-coding",
-      "project"
+      "design",
+      "web"
     ]
   },
   {
@@ -48,9 +56,8 @@ export const BLOG_POSTS = [
     "preview": "In June I wrote up the whole story of building tgoyal.me, and signed off with a little list: a better mobile experience, maybe an easter egg or two.",
     "url": "https://tejalgoyal2.github.io/posts/2026/10/24/my-portfolio-moves-now/",
     "tags": [
-      "dev",
-      "vibe-coding",
-      "project"
+      "design",
+      "web"
     ]
   },
   {
@@ -59,9 +66,9 @@ export const BLOG_POSTS = [
     "preview": "The first time I gave Claude total creative freedom over my portfolio, it produced the most average website I have ever seen. The second time, I handed it…",
     "url": "https://tejalgoyal2.github.io/posts/2026/06/08/portfolio-revamp-full-guide/",
     "tags": [
-      "dev",
-      "vibe-coding",
-      "project"
+      "design",
+      "web",
+      "how-to"
     ]
   },
   {
@@ -70,8 +77,8 @@ export const BLOG_POSTS = [
     "preview": "A few people have asked me some version of the same question: how do you make your resumes? The honest answer is that I do not make them one at a time anymore.…",
     "url": "https://tejalgoyal2.github.io/posts/2026/06/05/build-your-own-resume-skill/",
     "tags": [
-      "dev",
-      "vibe-coding"
+      "resume",
+      "how-to"
     ]
   },
   {
@@ -80,8 +87,7 @@ export const BLOG_POSTS = [
     "preview": "Back in April I wrote that my resume system finally worked, and then almost immediately wrote a second post about breaking it while trying to make it better. I…",
     "url": "https://tejalgoyal2.github.io/posts/2026/06/03/resume-builder-slight-overflow/",
     "tags": [
-      "dev",
-      "vibe-coding"
+      "resume"
     ]
   },
   {
@@ -90,20 +96,8 @@ export const BLOG_POSTS = [
     "preview": "In early 2025, a vulnerability in Next.js middleware was publicly disclosed that allowed attackers to bypass authentication entirely — regardless of what your…",
     "url": "https://tejalgoyal2.github.io/posts/2026/05/20/walletrip-to-dime/",
     "tags": [
-      "dev",
       "security",
-      "project"
-    ]
-  },
-  {
-    "title": "Dime: An Expense Tracker That Actually Has Opinions About Your Spending",
-    "date": "2026-05-17",
-    "preview": "I’ve been quietly working on something for the past few weeks and it’s finally at a point where I’m not embarrassed to talk about it. It’s called Dime, it…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/05/17/dime/",
-    "tags": [
-      "dev",
-      "vibe-coding",
-      "project"
+      "web"
     ]
   }
 ];
