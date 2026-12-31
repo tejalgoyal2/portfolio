@@ -5,7 +5,6 @@ import { prefs, onPrefsChange } from '../life/prefs';
 import { onLayout } from '../life/layout';
 import { BLOG_POSTS } from '../data/blog';
 import { createTow } from '../life/tow';
-import { Spring } from '../life/spring';
 import KineticHeadline from '../press/KineticHeadline';
 import { session } from '../life/store';
 
@@ -19,25 +18,29 @@ import { session } from '../life/store';
  *
  * Writing — a horizontal filmstrip of cream clippings on the dark spread. The
  * marquee auto-scrolls via the shared GSAP ticker (no own rAF). Each card tilts
- * in real CSS 3D toward the cursor — pointer-tracked rotateX/Y + a lift on Z,
- * composed with the static sine scatter — so the strip feels tactile, not flat.
+ * in real CSS 3D toward the cursor, as much and as softly as a project's tile does
+ * (src/press/Story.jsx), over the small static scatter.
  * Drag or horizontal-scroll to browse. Reduced motion → a flat static grid, no marquee, no tilt.
  *
  * The strip feels the page move: scroll speed quickens the crawl (smoothly), which
  * settles back to its idle pace as the page stops.
  *
- * The clippings hang from the string, each on its own: whatever the row does (it's towed, thrown,
- * stopped), they swing, and settle.
+ * The clippings don't swing, whatever the row does: they slide along as they are, and the one
+ * thing that moves them is being pointed at. (They hung and swung for a week. Tejal, 2026-12-30:
+ * "just the hover and tilt similar to the project cards is good enough".)
  *
  * Arriving, once a visit: a little plane (src/life/tow.js draws it) comes through with the row in
- * tow. It's already flying when the row's place comes up onto the screen, at the one speed it ever
- * goes, and it never waits, sets off or stops: somebody getting here sees something passing. The row's
- * behind it on a tight rope; within reach of home the rope's let go, the row runs on and slows down
- * into its crawl by itself, and the plane, lighter, lifts away off the left.
- * There's one position, the row's (offsetRef), and while they're tied the plane's is that and a
- * rope's length, so neither can be anywhere without the other.
+ * tow. It's already flying when the row's place comes up onto the screen. In fast, then slow across
+ * the middle, long enough to see what it is, and then it opens up and it's gone. How fast is only a
+ * matter of where it is (`PACE`), so it's one movement and there's nowhere it starts or stops. The
+ * row's behind it on a rope that goes slack as it slows and tight as it pulls away; within reach of
+ * home the rope's let go, the row runs on and slows down into its crawl by itself, and the plane,
+ * lighter, lifts away off the left.
+ * There's one position, the row's (offsetRef), and while they're tied the plane's is that and the
+ * rope's reach, so neither can be anywhere without the other.
  * (It waited for you with its engine running once, and did a loop on the way out. It looked like a
- * thing starting up, and the loop looked cheap. Tejal, 2026-12-30.)
+ * thing starting up, and the loop looked cheap. Then it went by at one speed, and that was over
+ * before you'd seen it. Tejal, 2026-12-30.)
  *   - gone by before it was over: it's been. The posts are home when you're back;
  *   - thrown past at full speed, on the way to somewhere else: it's still to come;
  *   - picked up, wheeled or tabbed to: the plane lets go there and then and leaves on its own;
@@ -50,13 +53,23 @@ import { session } from '../life/store';
  */
 const CRAWL = 27; // px/s at rest
 const HOMING = 1.7; // not home yet: this many times the distance left, per second
-const CRUISE = 0.66; // how fast the plane flies, of the spread's width per second
+// how fast the plane flies, in widths of the spread a second, for where it is across it (1 is the
+// right-hand edge): in, across the middle, and away
+const PACE = { in: 1.25, slow: 0.16, out: 0.95, from: 1.02, middle: 0.58, till: 0.16 };
+const SLACK = 0.1; // of the rope, at its slowest
 const RISES = 0.17; // rad: how it leaves, once there's nothing on the rope
 const TOO_FAST = 3200; // px/s the page can be going by at, and it's still worth coming
-const SWING = 0.12; // degrees a second, for every px/s the row's speed changes by
+const TILT = 5; // degrees, edge to edge
 const TOWED_KEY = 'press-towed';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
+/** The plane's speed at `u` of the way across. Level where it's slowest, so there's no moment it brakes. */
+const paceAt = (u) => {
+  const { slow, middle } = PACE;
+  const [end, far] = u > middle ? [PACE.in, (u - middle) / (PACE.from - middle)] : [PACE.out, (middle - u) / (middle - PACE.till)];
+  const k = Math.min(1, Math.max(0, far));
+  return slow + (end - slow) * k * k * (3 - 2 * k);
+};
 
 function formatDate(d) {
   if (!d) return '';
@@ -123,8 +136,7 @@ export default function Blog() {
       const [W, n] = [section.clientWidth, cards.length / 2];
       const lefts = cards.map((c) => c.offsetLeft);
       const line = parseFloat(getComputedStyle(strip, '::before').top) || 72;
-      const [wide, tall, high] = cards[0] ? [cards[0].offsetWidth, cards[0].offsetHeight, cards[0].offsetTop] : [0, 0, 0];
-      geo = { W, lefts, line, wide, hang: tall / 2 - (line - high), top: cr.top + window.scrollY, h: cr.height, inSection: cr.top - sr.top };
+      geo = { W, lefts, line, top: cr.top + window.scrollY, h: cr.height, inSection: cr.top - sr.top };
       // one set of posts, card to card (not half the strip: its padding isn't repeated)
       loop.period = half = n >= 1 && lefts[n] ? lefts[n] - lefts[0] : strip.scrollWidth / 2;
       loop.from = lefts[0] || 0;
@@ -145,54 +157,22 @@ export default function Blog() {
     let boost = 0;
     let want = null; // where it has to be for the clipping the keyboard's on
 
-    // ---- the clippings, swinging on the string: a pendulum each, no two quite the same length
-    const hung = cards.map((_, i) => new Spring(0, 0.92 + ((i * 7) % 5) * 0.045, 0.24));
-    let rowV = CRAWL; // px/s
-    let rowAt = null;
-    const swing = (dt) => {
-      if (!prefs.fine || dt <= 0) return;
-      const at = offsetRef.current;
-      const went = rowAt === null ? 0 : at - rowAt;
-      rowAt = at;
-      if (Math.abs(went) > geo.W * 0.6) return; // (round the join: it hasn't moved)
-      const now = went / dt;
-      const kick = Math.max(-30, Math.min(30, -(now - rowV) * SWING));
-      rowV = now;
-      cards.forEach((card, i) => {
-        const s = hung[i];
-        s.velocity = Math.max(-60, Math.min(60, s.velocity + kick));
-        s.target = -now * 0.0035; // and it leans back a little, in the wind
-        s.step(dt);
-        const x = geo.lefts[i] - at;
-        const still = Math.abs(s.value) < 0.12 && Math.abs(s.velocity) < 0.6;
-        if (still || x > geo.W + 60 || x < -geo.wide - 60) {
-          if (card.style.rotate) card.style.rotate = card.style.translate = card.style.willChange = '';
-          return;
-        }
-        const deg = Math.max(-9, Math.min(9, s.value));
-        // (turned about its middle, and moved so it's the string it turned about)
-        card.style.willChange = 'transform';
-        card.style.rotate = `${deg.toFixed(2)}deg`;
-        card.style.translate = `${(-Math.sin((deg * Math.PI) / 180) * geo.hang).toFixed(1)}px`;
-      });
-    };
-
     // ---- the plane
     let tow = null;
-    let plane = null; // { tied, going (it's in the air), v, x (its tail), y (px up from the string), up (rad it's pointing), t }
+    let plane = null; // { tied, going (it's in the air), v, x (its tail), y (px up from the string), up (rad it's pointing), reach (of the rope), t }
     const flies = () => prefs.fine && geo.W >= 720;
     const knot = () => loop.from + 9 - offsetRef.current; // where the rope's tied on, in the section
     const drawPlane = (dt) => {
       const p = plane;
       const y = geo.inSection + geo.line - 5 - p.y;
-      tow.draw({ x: p.x, y, reach: tow.rope, drop: geo.inSection + geo.line - y, tied: p.tied, pitch: (p.up * 180) / Math.PI, t: p.t }, dt);
+      tow.draw({ x: p.x, y, reach: p.reach, drop: geo.inSection + geo.line - y, tied: p.tied, pitch: (p.up * 180) / Math.PI, t: p.t }, dt);
     };
     /** Tied on, and off to the right with the whole row behind it: there's nothing to be seen of either. */
     const hitch = () => {
       tow ||= createTow(section);
       v = a = 0;
       offsetRef.current = -(loop.back + tow.rope + tow.long);
-      plane = { tied: true, going: false, v: geo.W * CRUISE, x: knot() - tow.rope, y: 0, up: 0, t: 0 };
+      plane = { tied: true, going: false, v: geo.W * PACE.in, x: knot() - tow.rope, y: 0, up: 0, reach: tow.rope, t: 0 };
       paint();
     };
     const letGo = () => {
@@ -210,28 +190,32 @@ export default function Blog() {
     const fly = (dt) => {
       const p = plane;
       if (!p.going) {
-        // it's in the air the moment there's anywhere to see it. (The row's top edge is enough:
-        // by the time you've scrolled the rest of it up, it's there)
+        // it's in the air the moment there's room to see all of it. (The top of the row is enough:
+        // by the time you've scrolled the rest of it up, it's in the middle)
         const top = geo.top - scroll.y;
-        if (top > scroll.vh - 30 || top + geo.h < 60 || Math.abs(scroll.v) > TOO_FAST) return;
+        if (top > scroll.vh - 110 || top + geo.h < 60 || Math.abs(scroll.v) > TOO_FAST) return;
         p.going = true;
-        rowV = p.v; // (it's been going at this for miles: no jolt)
       }
       p.t += dt;
       const was = p.x;
       if (p.tied) {
+        // (its middle's where it is: that's what somebody's looking at)
+        const pace = paceAt((p.x - tow.long / 2) / geo.W);
+        p.v = geo.W * pace;
         offsetRef.current += p.v * dt;
-        p.x = knot() - tow.rope;
+        const easy = 1 - Math.min(1, (pace - PACE.slow) / 0.5); // 1 in the middle, taking its time
+        p.reach = tow.rope * (1 - SLACK * easy);
+        p.x = knot() - p.reach;
         [v, a] = [p.v, 0];
-        // up and down a little on the air, with its nose following
-        p.y = Math.sin(p.t * 2.3) * 3;
-        p.up = Math.cos(p.t * 2.3) * 0.02;
+        // up and down a little on the air, with its nose following; and its nose up when it's slow
+        p.y = Math.sin(p.t * 2.3) * 3 + 5 * easy;
+        p.up = Math.cos(p.t * 2.3) * 0.02 + 0.055 * easy;
         // from here the row gets home on its own at exactly this speed
         if (-offsetRef.current * HOMING + CRAWL <= p.v) letGo();
       } else {
         // lighter: it picks up a bit, and climbs away in one long curve
-        p.v += (geo.W * CRUISE * 1.16 - p.v) * ease(1.8, dt);
-        p.up += (RISES - p.up) * ease(1.5, dt);
+        p.v += (geo.W * PACE.out * 1.2 - p.v) * ease(3, dt);
+        p.up += (RISES - p.up) * ease(2.2, dt);
         p.x -= Math.cos(p.up) * p.v * dt;
         p.y += Math.sin(p.up) * p.v * dt;
       }
@@ -244,7 +228,6 @@ export default function Blog() {
       if (!visibleRef.current || half <= 0) return;
       const dt = Math.min(0.05, deltaMs / 1000);
       if (plane) fly(dt);
-      swing(dt);
       if (plane?.tied) return paint();
       const o = offsetRef.current;
       const hands = dragRef.current.active || wheelRef.current;
@@ -343,7 +326,6 @@ export default function Blog() {
       container.removeEventListener('focusout', offFocus);
       container.removeEventListener('pointerdown', offFocus);
       strip.style.transform = '';
-      cards.forEach((c) => (c.style.rotate = c.style.translate = c.style.willChange = ''));
       clearTimeout(wheelIdle);
       if (tiltFrame.current) cancelAnimationFrame(tiltFrame.current);
     };
@@ -415,35 +397,33 @@ export default function Blog() {
     }
   };
 
-  // ── Per-card real-3D tilt — pointer-tracked rotate + Z lift, rAF-throttled ──
-  // While tracking, the card carries .is-tilt (a short linear transition) so the
-  // tilt follows the cursor in real time. On leave we drop the class and zero the
-  // props, letting the default eased transition glide the card back to rest — a
-  // gentle settle rather than a rigid snap, and no 0.3s-delayed chase (the jerk).
+  // ── It leans toward the pointer, the way a project's tile does (src/press/Story.jsx): the same
+  // few degrees, and the CSS eases after it. A drag, and it's flat again
   const onCardMove = (e) => {
-    if (dragRef.current.active) return; // don't fight a drag
+    if (e.pointerType === 'touch') return;
     const el = e.currentTarget;
-    const r = el.getBoundingClientRect();
-    tiltData.current = { el, x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+    if (dragRef.current.moved && dragRef.current.active) return onCardLeave(e);
+    tiltData.current = { el, x: e.clientX, y: e.clientY };
     if (tiltFrame.current) return;
     tiltFrame.current = requestAnimationFrame(() => {
       tiltFrame.current = 0;
       const d = tiltData.current;
       if (!d) return;
-      const px = d.x / d.w - 0.5;
-      const py = d.y / d.h - 0.5;
+      const r = d.el.getBoundingClientRect();
       d.el.classList.add('is-tilt');
-      d.el.style.setProperty('--cy', `${(px * 7).toFixed(2)}deg`);
-      d.el.style.setProperty('--cx', `${(-py * 7).toFixed(2)}deg`);
-      d.el.style.setProperty('--cz', '12px');
+      d.el.style.setProperty('--ry', `${(((d.x - r.left) / r.width - 0.5) * TILT).toFixed(2)}deg`);
+      d.el.style.setProperty('--rx', `${((0.5 - (d.y - r.top) / r.height) * TILT).toFixed(2)}deg`);
     });
   };
   const onCardLeave = (e) => {
     const el = e.currentTarget;
-    el.classList.remove('is-tilt');
-    el.style.setProperty('--cx', '0deg');
-    el.style.setProperty('--cy', '0deg');
-    el.style.setProperty('--cz', '0px');
+    tiltData.current = null;
+    el.style.setProperty('--rx', '0deg');
+    el.style.setProperty('--ry', '0deg');
+  };
+  // (a layer of its own only for as long as it's leaning)
+  const onCardFlat = (e) => {
+    if (e.target === e.currentTarget && e.propertyName === 'transform' && !tiltData.current) e.currentTarget.classList.remove('is-tilt');
   };
 
   return (
@@ -484,6 +464,7 @@ export default function Blog() {
               draggable={false}
               onPointerMove={reduced ? undefined : onCardMove}
               onPointerLeave={reduced ? undefined : onCardLeave}
+              onTransitionEnd={reduced ? undefined : onCardFlat}
             >
               <p className="opdesk-card-date">{formatDate(post.date)}</p>
               <h3 className="opdesk-card-title">
