@@ -218,6 +218,9 @@ test('profile: a paragraph, what I like, education, three questions with a figur
   await expect(about.locator('.asked-a a').first()).toHaveAttribute('href', 'https://bide.tgoyal.me');
   await expect(about.locator('.asked-one .fig')).toHaveCount(3);
   await expect(about.locator('.asked-a').first()).toContainText(/\d+ days in a row/);
+  // a * in a question has its note under the answer
+  await expect(about.locator('.asked-q').nth(1)).toHaveText('Can you out-think an AI at 378* km/h?');
+  await expect(about.locator('.asked-note')).toHaveText(/^\* .*Formula 1/);
   // pointed at, a figure runs, and when you leave it finishes what it was doing
   const bus = about.locator('.asked-one').first();
   await bus.scrollIntoViewIfNeeded();
@@ -332,6 +335,9 @@ test('stamp sheet: stamps are visible, and yours lands where you click', async (
   expect(box.width).toBeGreaterThan(20);
   expect(Number(await first.evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0.5);
   await page.locator('.grateful-input').fill('naps');
+  // it's shown on the sheet, in outline, till the pointer's there to say where
+  await expect(page.locator('.gstamp-hint')).toContainText('naps');
+  await expect(page.locator('.grateful-how')).toContainText('click the sheet');
   const sheet = await page.locator('.grateful-sheet').boundingBox();
   await page.mouse.click(sheet.x + sheet.width * 0.7, sheet.y + sheet.height * 0.5);
   const mine = page.locator('.gstamp.is-mine');
@@ -424,13 +430,28 @@ test('the car: pointing at it winks the lights, shows the note and counts as fou
 
 test('writing: the plane flies the posts in once, lets go, and they crawl on', async ({ page }) => {
   const errors = await open(page);
+  // where it is and which way it's pointing, every frame there is of it
+  await page.evaluate(() => {
+    window.__flight = [];
+    const look = () => {
+      const tow = document.querySelector('.tow.is-on');
+      if (tow) window.__flight.push([performance.now(), new DOMMatrix(getComputedStyle(tow).transform).e, +/rotate\((\S+)/.exec(tow.querySelector('.tow-plane').getAttribute('transform'))[1]]);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await scrollTo(page, '.opdesk-strip-wrap', -300);
-  await expect(page.locator('.tow.is-on')).toHaveCount(1, { timeout: 5000 });
+  await expect(page.locator('.tow.is-on')).toHaveCount(1, { timeout: 1500 }); // (already on its way, not waiting for anybody)
   // off the left edge, and the first clipping is on the spread
   await expect(page.locator('.tow.is-on')).toHaveCount(0, { timeout: 8000 });
   const x = await page.locator('.opdesk-card').first().evaluate((c) => c.getBoundingClientRect().left);
   expect(x).toBeLessThan(await page.evaluate(() => innerWidth));
   expect(await page.evaluate(() => sessionStorage.getItem('press-towed'))).toBe('1');
+  // one way all along, never stopping and never turning over
+  const flight = await page.evaluate(() => window.__flight);
+  expect(flight.every(([t, x], i) => !i || t === flight[i - 1][0] || x < flight[i - 1][1])).toBe(true);
+  expect(Math.max(...flight.map(([, , up]) => Math.abs(up)))).toBeLessThan(12);
+  expect(flight.at(-1)[0] - flight[0][0]).toBeLessThan(4000);
   // picked up straight after, it moves with the pointer, never a whole set of posts along
   const card = page.locator('.opdesk-card').first();
   const wrap = await page.locator('.opdesk-strip-wrap').boundingBox();
@@ -866,6 +887,21 @@ test('headings: the profile’s shows how a letter’s drawn; in the skills’ t
   await expect(guides.locator('b')).toHaveText(['cap height', 'x-height', 'baseline', 'descender']);
   await page.mouse.move(5, 895);
   await expect(guides).not.toHaveClass(/is-on/);
+  // select some of it, and that's what's measured: twice on a word is the word
+  const letter = page.locator('.about-headline .kh-char');
+  await letter.nth(8).dblclick();
+  await expect(page.locator('.about-headline .is-picked')).toHaveText([...'knowing']);
+  const widths = await guides.locator('.kh-sum b').allTextContents();
+  const sum = +(await guides.locator('.kh-sum strong').textContent()).replace(/\D/g, '');
+  expect(Math.abs(widths.reduce((n, w) => n + +w, 0) - sum)).toBeLessThan(widths.length); // (each is rounded)
+  const ducks = parseFloat(await guides.locator('.kh-ducks').textContent());
+  await expect(guides.locator('.kh-flock i.is-up')).toHaveCount(Math.ceil(ducks));
+  await letter.nth(8).click({ clickCount: 3 });
+  await expect(guides.locator('.kh-flock i.is-up')).not.toHaveCount(Math.ceil(ducks));
+  await page.locator('.about-standfirst').click();
+  await expect(page.locator('.about-headline .is-picked')).toHaveCount(0);
+  await expect(guides).not.toHaveClass(/is-on/);
+  await expect(guides.locator('.kh-flock i.is-up')).toHaveCount(0);
 
   await scrollTo(page, '[data-section="skills"]', -60);
   await page.waitForTimeout(2200);
@@ -1016,11 +1052,11 @@ test('what’s far off isn’t painted, and nothing’s a pixel out for it', asy
 });
 
 test('things to find: once it’s all found, it can be started again', async ({ page }) => {
-  await page.addInitScript(() => localStorage.getItem('press-finds') || localStorage.setItem('press-finds', JSON.stringify(['ripple', 'pen', 'twist', 'orbit', 'bug', 'boulder', 'sheet', 'car', 'duck', 'solved'])));
+  await page.addInitScript(() => localStorage.getItem('press-finds') || localStorage.setItem('press-finds', JSON.stringify(['ripple', 'pen', 'twist', 'orbit', 'bug', 'boulder', 'sheet', 'car', 'duck', 'ruler', 'solved'])));
   const errors = await open(page);
   await page.getByRole('button', { name: 'Page settings' }).click();
   const found = page.locator('.rh-finds li.is-found');
-  await expect(found).toHaveCount(10);
+  await expect(found).toHaveCount(11);
   await page.getByRole('button', { name: 'Reset' }).click();
   await expect(found).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reset' })).toHaveCount(0);
@@ -1033,7 +1069,7 @@ test('things to find: once it’s all found, it can be started again', async ({ 
   expect(errors).toEqual([]);
 });
 
-test('phone: things to find only lists what a phone can do', async ({ browser }) => {
+test('phone: things to find only lists what a phone can do, and all of Page settings fits a small one with its bars up', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   await open(page);
@@ -1041,7 +1077,9 @@ test('phone: things to find only lists what a phone can do', async ({ browser })
   const items = page.locator('.rh-finds li');
   await expect(items).not.toContainText(['Swap your pen']);
   const labels = await items.allTextContents();
-  expect(labels.join('|')).not.toMatch(/Swap your pen|Spin the whole cube|Catch the bug/);
+  expect(labels.join('|')).not.toMatch(/Swap your pen|Spin the whole cube|Catch the bug|ducks/);
+  await page.setViewportSize({ width: 375, height: 550 });
+  expect(await page.locator('.rh-panel').evaluate((e) => [e.scrollHeight - e.clientHeight, e.getBoundingClientRect().bottom < innerHeight])).toEqual([0, true]);
   await expect(page.locator('.rh-finds legend')).toContainText(`/ ${labels.length}`);
   await ctx.close();
 });
@@ -1228,6 +1266,42 @@ test('the plain page: opens over the site from the menu with an address of its o
   await page.mouse.move(700, 500);
   await page.mouse.wheel(0, 300);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y + 100);
+  expect(errors).toEqual([]);
+});
+
+test('what’s opened over the page keeps its clicks: none of them reach it, then or when it’s closed', async ({ page }) => {
+  const errors = await open(page);
+  await page.evaluate(() => {
+    window.__heard = [];
+    for (const type of ['life:press', 'life:twist']) window.addEventListener(type, (e) => window.__heard.push(type, e.detail.x));
+  });
+  const heard = () => page.evaluate(() => window.__heard.length);
+  const everywhere = async () => {
+    for (const [x, y] of [[30, 300], [30, 600], [1390, 500], [1090, 590], [700, 450]]) await page.mouse.click(x, y);
+  };
+  await page.locator('.rh-plain').click();
+  await expect(page.locator('.plain-sheet')).toBeVisible();
+  await page.waitForTimeout(700);
+  await everywhere();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.plain-sheet')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(await heard()).toBe(0);
+  await expect(page.locator('.reg-mark')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('press-finds') || '')).not.toMatch(/ripple|twist/);
+  // the resume (a click beside it closes it, and that's all a click there does)
+  await scrollTo(page, '.contact', 0);
+  await page.waitForTimeout(900);
+  await page.locator('.contact a.resume').click();
+  await expect(page.locator('.resume-window[open]')).toHaveCount(1);
+  await page.mouse.click(8, 450);
+  await expect(page.locator('.resume-window[open]')).toHaveCount(0);
+  expect(await heard()).toBe(0);
+  // and the page itself still does
+  await scrollTo(page, '.about-grid', 300);
+  await page.waitForTimeout(500);
+  await page.mouse.click(1380, 600);
+  expect(await heard()).toBe(2);
   expect(errors).toEqual([]);
 });
 

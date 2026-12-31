@@ -102,6 +102,11 @@ flowchart LR
 
 - **On a heading**: see Headlines, below. `.kh-set` is `data-content`, so the paper doesn't ripple under it, and the cube
   still comes first (`bus.cubeAt`).
+- `OVER_UI` (`paper.js`): what's over the page and isn't the page. The running head, `[data-ui]`, and **any `<dialog>` or
+  `role="dialog"`**. A press there never becomes a ripple, a mark or a turn of the cube, and `pointer.active` is false over
+  a dialog. (The recruiter view's empty margins once counted as bare paper: its clicks were kept, since nothing's drawn
+  while it's up, and all went off at once when it closed.) Something new that opens on top → make it a dialog, or give it
+  `data-ui`.
 - `[data-ui]`: floats over the cube and takes its own clicks. `[data-content]`: solid, never paper. `[data-busy]`: don't
   reload the page for a new edition while this is up (`fresh.js`).
 - The duck's chat closes on a press anywhere outside it, and leaves the press alone.
@@ -118,13 +123,20 @@ by the browser. What hides them on the way is a clip that's only there with `.is
 
 | Section | `play` | Pointed at | Clicked |
 |---|---|---|---|
-| about | `inspect` | the lines a letter's drawn on, round the one you're over | (nothing) |
-| projects | `sling` | the Y fires pebbles for as long as you're there | one more |
+| about | `inspect` | the lines a letter's drawn on, round the one you're over | selected, not clicked: see below |
+| projects | `sling` | the Y fires pebbles for as long as you're there, a breath after you get there and one between each (`THINKS`, `BREATH`) | one more, at once |
 | skills | `build` | the I swings over and knocks BUILD | empties, and fills with ink, level all the way across. (The knock is `transform`, the ink is only paint: both can be going) |
 | certificates | `check` | the O's a box, and gets ticked | (nothing) |
 | experience | `tally` | a tally, stroke by stroke | (nothing) |
 | writing | `duck` | BEHIND ducks under the line | (nothing) |
 | contact | `quote` | somebody opens and closes a quotation | one shove, and it's jelly |
+
+**Selecting the Profile's headline** measures it. `selectionchange` works out which letters are in it, gives them
+`.is-picked` (they open into outlines; the browser's own highlight is off under `.is-ruled`, and the outline is shadows,
+because that's the only one `::selection` will draw) and writes the numbers: each letter's real width in thousandths of
+its size, what they add up to, and the length in ducks (`DUCK`, the drawing from `duckArt.js`, fetched the first time).
+The ducks stand up only on the headline's first line and only if the duck's on in Page settings. Two clicks is a word,
+three is all of it, and copying gives the words with their spaces.
 
 Nothing is swapped for another character, and no letter turns over: both were tried, and looked bad.
 
@@ -152,7 +164,7 @@ long as it's on the page. And ask an element for its size in `onLayout`, never i
 | certificates | paper | Certificates | |
 | experience | ink | Experience | (the Ridge above it turns the paper to ink) |
 | writing | ink | Writing | the plane |
-| contact | red | Contact | the cube's last home, the gratitude sheet, the road |
+| contact | red | Contact | the cube's last home, the gratitude sheet (type a word and it's shown on the sheet, "here?", in an empty spot or four: `.gstamp-hint`), the road |
 
 **Change the order →** `src/data/sections.js` *and* `src/rest.jsx`, then look at each join. The menu, banners, arrivals,
 Page settings and the duck's lines follow by `data-section`.
@@ -176,6 +188,10 @@ and draws it (`cube-view.js`, `solid.js`). The rest of the page only talks to it
   `main[data-plain]` out of it and puts them in a shadow root. The address becomes `/agents` (Back closes it), Lenis
   stops, and `gsap.ticker` sleeps while it's up. So does the page's scroll bar (`html.is-covered`), and the body is held
   at the width it had, so nothing under it moves. Any other dialog only hides the bar's colour (`base.css`).
+- `DECK` and `STORY` (`lines.js`) are the page's and the plain page's. What only has room for one line (`llms.txt`, the
+  structured data, `resume.json`) says `PROFILE.summary`. A `*` in a question has a note (its fifth part), and the machines
+  get it without the `*`.
+- **Page settings** has to fit a phone with the browser's bars up (375 by 550) without scrolling. There's a test.
 - **Change `src/data/*` →** the page, the plain page, `agents.md`, `llms.txt`, `resume.json`, the structured data and
   the MCP server all change with it, and my GitHub profile reads the MCP server's project list. `npm test` says if a
   claim has lost its proof.
@@ -194,6 +210,8 @@ a noise is in `sound.js`, checks it, and only ever plays after a click.
 ## The duck
 
 A file of its own (`Duck.jsx`), last to arrive. It's either waiting on one timer or doing one thing.
+- Does something every 2 to 5 seconds (`LULL`), what it is dealt from `deal` in `Duck.jsx`. A scroll stops it for 0.7 s and
+  then it carries on; it used to start the whole wait again, so it hardly ever moved for anybody reading.
 - **Stands still** while the page scrolls, while it's pointed at, focused or talked to, in a hidden tab and with reduced
   motion. `gust` sends it away for the replay, `foot` brings it back.
 - **Won't stand on** anything there's to read or click (`READ` in the file). A new kind of card that reaches the bottom
@@ -202,10 +220,12 @@ A file of its own (`Duck.jsx`), last to arrive. It's either waiting on one timer
 
 ## The plane
 
-`Blog.jsx` flies it and moves the row from one number, so they can't disagree; `tow.js` only draws. It waits till
-somebody's stopped there, opens up its engine, tows, lets go, loops once and leaves. Once a visit
-(`press-towed`, set as it lets go). Taking hold of the row, or tabbing to a card, makes it let go. On a phone, with
-reduced motion, or if the row's on the screen when the page loads, the cards are simply there.
+`Blog.jsx` flies it and moves the row from one number, so they can't disagree; `tow.js` only draws. It's off to the right
+with the whole row behind it till the row's top edge comes onto the screen, and by then it's flying: one speed, one way,
+nothing that starts or stops while you look, and no loop. It lets go when the row can get home by itself (`HOMING`), and
+climbs a little on its way out. Three seconds, all in. Once a visit (`press-towed`): scroll away in the middle and it's
+been, and the cards are home when you're back. Taking hold of the row, or tabbing to a card, makes it let go. On a phone,
+with reduced motion, or if the row's on the screen when the page loads, the cards are simply there.
 
 The cards hang from the string and swing whenever the row's speed changes, whoever changed it (`swing` in `Blog.jsx`).
 That's `rotate` and `translate` on them; their tilt under the pointer is `transform`, so neither undoes the other.
