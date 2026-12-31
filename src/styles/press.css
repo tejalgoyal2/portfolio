@@ -250,7 +250,7 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 .kh-char.is-acting { color: transparent; }
 /* the lines a letter's drawn on, round the one that's pointed at. They go to where they're wanted
    first (no transition on where they are till they're on), and draw out from the letter */
-.kh-guides { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; color: var(--red); font: 500 0.66rem/1 var(--font-data); letter-spacing: 0.06em; }
+.kh-guides { position: absolute; top: 0; left: 0; width: 0; height: 0; pointer-events: none; -webkit-user-select: none; user-select: none; color: var(--red); font: 500 0.66rem/1 var(--font-data); letter-spacing: 0.06em; }
 .kh-guides > * { position: absolute; top: 0; left: 0; }
 .kh-line { height: 1px; background: currentColor; scale: 0 1; transition: scale 0.32s cubic-bezier(0.6, 0, 0.8, 0.4); }
 .kh-line:nth-child(2n) { background: repeating-linear-gradient(90deg, currentColor 0 5px, transparent 5px 9px); }

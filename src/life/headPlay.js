@@ -381,11 +381,14 @@ const PLAYS = {
  * Select some of it, and that's what's measured. There's no block of colour over the letters:
  * they open up into drawings of themselves, each in the space it takes, and ducks walk in along the
  * top of them until they're as long as it is (src/life/ducks.js). That's the only number it says.
+ * They follow the hand that's selecting: out from where it started, to wherever it's got to, so
+ * from right to left they walk to the left. Give some of it back, and they back up.
  *
  * The two are one thing: the same lines go round the letter you're over, or round what's selected,
  * and there's always one or the other for as long as you're on it. So:
  *   a press       lets go of what was selected, wherever it is, and starts again from there
- *   two clicks    the word;  three: all of it;  a fourth: nothing, and round again
+ *   two clicks    the word;  three: all of it;  a fourth: nothing, and round again. Held down and
+ *                 dragged, it goes on the way it began: letter by letter, or word by word
  *   let go of it  and it's the letter under the pointer again, without it having to move
  *   scrolled      the lines go when the headline's gone from under the pointer. What's selected stays
  */
@@ -400,6 +403,7 @@ function inspect(root) {
   let mouse = null; // where the pointer is, while it's on it
   let picked = []; // what's selected
   let row = null; // the ducks (a promise of them)
+  let span = null; // and what they're on: [which row of it, its left end, its right end]
   root.classList.add('is-ruled');
 
   const build = () => {
@@ -485,16 +489,23 @@ function inspect(root) {
     picked = now;
     if (!now.length) return done();
     unlook();
-    // (on a phone it can go over the end of a line. The lines and the ducks go with the row it ends on)
-    const here = now.filter((p) => lineOf(p) === lineOf(now.at(-1)));
+    // which end's being pulled. (By the handles a phone puts on it, that can be the other one)
+    const sel = window.getSelection();
+    const r = sel.getRangeAt(0);
+    let back = r.startContainer === sel.focusNode && r.startOffset === sel.focusOffset;
+    // (on a phone it can go over the end of a line. The lines and the ducks go with the row it's got to)
+    const got = back ? now[0] : now.at(-1);
+    const here = now.filter((p) => lineOf(p) === lineOf(got));
     const [from, to] = [at(here[0]), at(here.at(-1)) + here.at(-1).offsetWidth];
+    if (span?.[0] === lineOf(got) && !pulling?.by && now.length < parts.length && (back ? to !== span[2] && from === span[1] : from !== span[1] && to === span[2])) back = !back;
+    span = [lineOf(got), from, to];
     const { size, top, start, end } = rule(here[0], from, to);
     el.classList.add('is-sum');
     const said = el.querySelector('.kh-ducks');
     said.style.translate = `${to.toFixed(1)}px ${top.toFixed(1)}px`;
-    const before = now.reduce((n, p) => n + (here.includes(p) ? 0 : p.offsetWidth), 0); // (what's on the rows above)
+    const before = now.reduce((n, p) => n + (here.includes(p) ? 0 : p.offsetWidth), 0); // (what's on its other rows)
     const wide = size * WIDE;
-    if (settings.duck) march({ from, to, start, end, top, wide, before: before / wide });
+    if (settings.duck) march({ from: back ? to : from, to: back ? from : to, start, end, top, wide, before: before / wide });
     else said.textContent = `${units(before + to - from, size).toLocaleString('en-CA')} units`;
     if (now.length > 1) found('ruler');
   };
@@ -520,6 +531,7 @@ function inspect(root) {
   };
   /** Nothing's selected: back to the letter that's pointed at, if there's one. */
   const done = () => {
+    span = null;
     row?.then((r) => !picked.length && r.stop());
     if (!el) return;
     el.classList.remove('is-sum');
@@ -528,49 +540,64 @@ function inspect(root) {
     else el.classList.remove('is-on');
   };
 
-  // A press on something that's selected would pick it up, to be dragged somewhere. Here it lets go of it
-  // and starts another from where it is, which is what a press anywhere else does by itself
-  let pulling = false;
+  // Every press and every drag that starts on it is answered here, because each letter's a box of its own, and
+  // browsers get that wrong: a drag from the right half of a letter selects nothing at all (Chrome takes where
+  // it started along with it), two clicks take one letter for a word, and a press on what's selected would
+  // pick it up to be dragged somewhere, when it should let go of it and start again from there
+  let pulling = null; // { by: the word it began with, if it's going by words }
   const caret = ({ clientX: x, clientY: y }) => {
     const c = document.caretPositionFromPoint?.(x, y);
     const r = c ? null : document.caretRangeFromPoint?.(x, y);
     return c ? [c.offsetNode, c.offset] : r && [r.startContainer, r.startOffset];
   };
+  /** The word that's nearest: there's space between them, and the pointer can be anywhere while it's held down. */
+  const nearest = ({ clientX: x, clientY: y }) => {
+    const off = (w) => {
+      const b = w.getBoundingClientRect();
+      return Math.max(b.left - x, 0, x - b.right) + 9 * Math.max(b.top - y, 0, y - b.bottom);
+    };
+    return [...set.querySelectorAll('.kh-word')].reduce((a, w) => (off(w) < off(a) ? w : a));
+  };
+  /** From one word to another, either way round. */
+  const words = (a, b) => {
+    const [first, last] = [(w) => [letters(w)[0].firstChild, 0], (w) => [letters(w).at(-1).firstChild, 1]];
+    const back = a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING;
+    window.getSelection().setBaseAndExtent(...(back ? last : first)(a), ...(back ? first : last)(b));
+  };
   const press = (e) => {
-    if (e.button || e.detail > 1 || e.shiftKey || !picked.length) return;
+    const turn = e.detail < 2 ? 1 : e.detail % 3; // (1: the first, and the fourth; 2: a word; 0: all of it)
+    if (e.button || e.shiftKey) return;
+    e.preventDefault();
     const sel = window.getSelection();
+    if (turn === 2) {
+      pulling = { by: nearest(e) };
+      return words(pulling.by, pulling.by);
+    }
+    if (turn === 0) {
+      const all = set.querySelectorAll('.kh-word');
+      pulling = null;
+      return words(all[0], all[all.length - 1]);
+    }
     const from = caret(e);
     sel.removeAllRanges();
     if (!from) return;
-    e.preventDefault();
     sel.collapse(...from);
-    pulling = true;
+    pulling = {};
   };
   const pull = (e) => {
     if (!pulling) return;
-    if (!(e.buttons & 1)) return void (pulling = false);
+    if (!(e.buttons & 1)) return void (pulling = null);
+    if (pulling.by) return words(pulling.by, nearest(e));
     const to = caret(e);
     if (to) window.getSelection().extend(...to);
   };
-  // A word, for two clicks, and for three all of it (each letter's a box of its own, so left to itself
-  // the browser would take one letter for a word). On the click, not the press: the browser's own idea
-  // of what's selected comes in between
-  const take = (e) => {
-    if (e.detail < 2 || e.button) return;
-    const sel = window.getSelection();
-    const turn = e.detail % 3;
-    if (turn === 1) return sel.removeAllRanges();
-    const w = e.target.closest?.('.kh-word');
-    const all = [...(turn === 2 && w ? w : set).querySelectorAll('.kh-char')];
-    sel.setBaseAndExtent(all[0].firstChild, 0, all.at(-1).firstChild, 1);
-  };
   // (and copied, it's words: the spaces are boxes too, and the browser would leave them out)
   const copy = (e) => {
-    if (!picked.length) return;
+    if (!picked.length || !set.contains(window.getSelection().getRangeAt(0).commonAncestorContainer)) return; // (there's more to it than this)
     e.preventDefault();
     e.clipboardData.setData('text/plain', picked.map((x) => x.textContent).join(''));
   };
-  const HEARS = [[set, 'mousedown', press], [set, 'click', take], [set, 'copy', copy], [set, 'dragstart', (e) => e.preventDefault()], [window, 'pointermove', pull], [document, 'selectionchange', measure]];
+  const HEARS = [[set, 'mousedown', press], [set, 'copy', copy], [set, 'dragstart', (e) => e.preventDefault()], [window, 'pointermove', pull], [document, 'selectionchange', measure]];
   HEARS.forEach(([who, type, fn]) => who.addEventListener(type, fn));
 
   return {
@@ -589,6 +616,7 @@ function inspect(root) {
       leave();
       picked.forEach((p) => p.classList.remove('is-picked'));
       picked = [];
+      span = null;
       measure();
     },
     stop() {
