@@ -50,6 +50,15 @@ every cue at once, in order, so a listener must cope with the next cue coming be
 The film's moments are frames of it (`AT` in `film.js`, 23.976 a second). The halves fly home on `T` in `flow.js`; how
 long that takes is `HOME`, and every cue is counted from the end of it.
 
+**He's 29 drawings**, off his two clips frame by frame: 12 of him from the side (he runs in, waits, slashes) and 17 of him
+kneeling, his own hand pushing the sword home. They're one little film, `him.mp4`: colour in the top half, his outline in the
+bottom half. It's never played. `drawings` in `film.js` goes to each frame in turn and puts it on a shelf on the graphics card,
+two at a time, before anything starts; if it can't, Kern does the opening. It all goes when the opening does.
+- `POSE` and `KNEE` say where his sword and his feet are in the drawings: new drawings want new numbers.
+- `F.ground` is where he stands and `F.floor` where he kneels. On a tall screen that's lower, so he's clear of the name.
+- `there` to `hand` is the small gap between the slash and the sword going home.
+- `scrape` starts the sound, which has its own click in it: it stays 4 frames before `click` (a unit test holds it).
+
 **Change the opening →** check first visit, skip by click, key and scroll, the replay, and a phone.
 `the front page sets itself in order` (e2e) holds the order with the mouse moving.
 
@@ -134,13 +143,25 @@ by the browser. What hides them on the way is a clip that's only there with `.is
 **Selecting the Profile's headline** measures it, in ducks and nothing else. `selectionchange` works out which letters are
 in it, gives them `.is-picked` (they open into outlines; the browser's own highlight is off under `.is-ruled`, and the
 outline is shadows, because that's the only one `::selection` will draw), the lines go round what's selected, and
-`src/life/ducks.js` (fetched the first time) walks ducks in from the left end till the first one's at the right. They're
-the corner duck's own drawing and walk (`duckArt.js`), painted on one small canvas that only runs while they're walking.
+`src/life/ducks.js` (fetched the first time) walks ducks in from where the selecting began to where it's got to, whichever
+way that is, facing the way they go. They're the corner duck's own drawing and walk (`duckArt.js`), painted on one small
+canvas that only runs while they're walking.
+
+| You | They |
+|---|---|
+| drag right, or left | walk that way, after your hand |
+| give some of it back | back up |
+| cross where you began | come in again, the other way |
+| click twice, three times | walk in from the left: a word, all of it |
+| hold the second click and drag | go on word by word |
+| use shift and the arrows, or start in the paragraph | the same: it's all `selectionchange` |
 
 - The lines are always round something while you're on it: the letter under the pointer, or what's selected. Letting go of
   a selection asks the page what's under the pointer (`under`), since it may not have moved.
-- A press on what's selected starts a new selection from there (`press`, `pull`): left alone, a browser would pick the
-  text up to be dragged. Two clicks is a word, three is all of it, four is none, and copying gives the words with their spaces.
+- Every press on it is answered here (`press`, `pull`), not by the browser. Each letter's a box of its own, and Chrome
+  gets those wrong: a drag from the right half of a letter selected nothing at all. Shift and a click is left to it.
+- Two clicks is a word, three is all of it, four is none, and copying gives the words with their spaces (unless there's
+  more selected than the headline: then the browser copies it).
 - The duck off in Page settings: it says how many units instead.
 
 Nothing is swapped for another character, and no letter turns over: both were tried, and looked bad.

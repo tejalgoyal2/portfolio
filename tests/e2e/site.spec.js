@@ -8,6 +8,7 @@
 import { STORY } from '../../src/data/lines.js';
 import { test, expect } from '@playwright/test';
 import { CERTIFICATES } from '../../src/data/certificates.js';
+import { AT, FPS } from '../../src/opening/film.js';
 
 const STAMPS = ['coffee', 'the sea', 'rain', 'friends'].map((word, i) => ({ word, x: 0.2 + i * 0.18, y: 0.3 + (i % 2) * 0.3 }));
 
@@ -629,8 +630,8 @@ test('the opening: played again, the sword can be heard: the slash, then it goin
   const [slash, home] = await page.evaluate(() => window.heard);
   expect(slash.from).toBeLessThan(0.2);
   expect(home.from).toBeGreaterThan(1.1);
-  expect(home.at - slash.at).toBeGreaterThan(400); // as far apart as they are in the film: half a second
-  expect(home.at - slash.at).toBeLessThan(750);
+  const apart = ((AT.scrape - AT.go) / FPS) * 1000; // as far apart as they are in the film
+  expect(Math.abs(home.at - slash.at - apart)).toBeLessThan(90);
 });
 
 test('the opening: silent the first time, unless it’s asked for; asking doesn’t skip it', async ({ page }) => {
@@ -883,6 +884,53 @@ test('headings: each does its thing for as long as it’s pointed at, and is as 
     expect(await set.boundingBox()).toEqual(before);
     await expect(set.locator('.kh-pen')).toHaveCount(0);
   }
+  expect(errors).toEqual([]);
+});
+
+test('selecting the profile’s headline: the ducks go the way the hand does, from anywhere on a letter', async ({ page }) => {
+  const errors = await open(page);
+  await scrollTo(page, '[data-section="about"]', -60);
+  await expect(page.locator('.about-headline')).not.toHaveClass(/is-coming/, { timeout: 5000 });
+  await page.waitForTimeout(1500);
+  const boxes = await page.locator('.about-headline .kh-char').evaluateAll((all) => all.map((l) => { const { x, y, width, height } = l.getBoundingClientRect(); return { x, y: y + height / 2, width }; }));
+  const at = (n, k) => [boxes[n].x + boxes[n].width * k, boxes[n].y];
+  const picked = () => page.locator('.about-headline .is-picked').evaluateAll((all) => all.map((l) => l.textContent.trim()).join(''));
+  const row = page.locator('.about-headline .kh-flock');
+  const said = page.locator('.about-headline .kh-ducks');
+  const all = /^\d+\.\d ducks$/;
+  // "I like knowing how things work": 5 to 11 is "knowing", 12 to 14 is "how"
+  // from the right half of a letter (a browser left to itself selects nothing), to the left
+  await page.mouse.move(...at(14, 0.8));
+  await page.mouse.down();
+  await page.mouse.move(...at(5, 0.2), { steps: 8 });
+  await expect.poll(picked).toBe('knowinghow');
+  await expect(row).toHaveAttribute('data-way', 'left');
+  await expect(said).toHaveText(all, { timeout: 4000 });
+  const long = parseFloat(await said.textContent());
+  // some of it given back: fewer of them, still going left
+  await page.mouse.move(...at(12, 0.2), { steps: 5 });
+  await expect.poll(picked).toBe('how');
+  await expect(row).toHaveAttribute('data-way', 'left');
+  await expect.poll(async () => parseFloat(await said.textContent())).toBeLessThan(long);
+  // and over where it began, to the right
+  await page.mouse.move(...at(20, 0.9), { steps: 6 });
+  await expect.poll(picked).toBe('things');
+  await expect(row).toHaveAttribute('data-way', 'right');
+  await page.mouse.up();
+  await expect(said).toHaveText(all, { timeout: 4000 });
+  // two clicks, the second one held: it goes by words, either way
+  await page.waitForTimeout(600);
+  await page.mouse.click(...at(13, 0.5));
+  await expect.poll(picked).toBe('');
+  await page.mouse.down({ clickCount: 2 });
+  await expect.poll(picked).toBe('how');
+  await page.mouse.move(...at(8, 0.5), { steps: 5 });
+  await expect.poll(picked).toBe('knowinghow');
+  await expect(row).toHaveAttribute('data-way', 'left');
+  await page.mouse.move(...at(17, 0.5), { steps: 6 });
+  await expect.poll(picked).toBe('howthings');
+  await expect(row).toHaveAttribute('data-way', 'right');
+  await page.mouse.up();
   expect(errors).toEqual([]);
 });
 
