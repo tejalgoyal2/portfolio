@@ -15,8 +15,11 @@ import { Spring, clamp, damp, hash, lerp, smoothstep } from '../life/spring';
  * leave and it settles back to the certificate's own value. Left alone, the
  * number swings out and back once by itself, so you can see that it can.
  *
- * While you look, a second canvas on top shows how it's made: the circles that
- * carry the pen, the hop from each dot to the next, a marble dropping onto the heap.
+ * On a few of them a second canvas on top shows how it's made: the circles that carry the pen, a
+ * cork on the wave, a marble dropping onto the heap. Only where the thing that moves is the point,
+ * and where it is follows smoothly from the number. (A dot used to run along every line. When the
+ * number changed the line was a new one, the dot was somewhere else on it, and it jumped; on some
+ * it jumped anyway, from one stroke to the next. Tejal, 2026-12-30.)
  * Some never hold still (`flows` in equations.js): those are worked out again every frame.
  *
  * Nothing here ever jumps. The number is on a spring and so is every speck of
@@ -168,19 +171,16 @@ export default function Board({ cert, eqRef }) {
     };
 
     // how it's made, over the top of it
-    const at = (c, i) => {
-      const S = top.width / 2;
-      const R = S - 4 * k;
-      return [S + c.xy[2 * i] * R, S + c.xy[2 * i + 1] * R];
-    };
     const blob = (x, y, r) => {
       h.beginPath();
       h.arc(x, y, r * k, 0, 7);
       h.fill();
     };
+    let clean = true;
     const life = () => {
-      clear(h);
-      if (shown < 0.02) return;
+      if (!clean) clear(h);
+      clean = shown < 0.02 || !e.life;
+      if (clean) return;
       h.strokeStyle = h.fillStyle = ink;
       h.lineWidth = 1.8 * k;
       h.lineJoin = h.lineCap = 'round';
@@ -210,23 +210,6 @@ export default function Board({ cert, eqRef }) {
         }
         h.globalAlpha = shown;
         blob(x, y, 4.5);
-      } else if (e.life === 'hop') {
-        const f = clock * 2.2;
-        const i = Math.floor(f);
-        const u = clamp((f - i) * 1.8);
-        for (let j = 5; j >= 0; j--) {
-          const q = i - j;
-          if (q < 0) continue;
-          const [ax, ay] = at(now, q % now.n);
-          const [bx, by] = at(now, (q + 1) % now.n);
-          const w = j ? 1 : u;
-          h.globalAlpha = (1 - j / 6) * 0.9 * shown;
-          h.beginPath();
-          h.moveTo(ax, ay);
-          h.lineTo(ax + (bx - ax) * w, ay + (by - ay) * w);
-          h.stroke();
-          if (!j) blob(ax + (bx - ax) * w, ay + (by - ay) * w, 4.5);
-        }
       } else if (e.life === 'bob') {
         // a cork on it, going nowhere but up and down
         const S = top.width / 2;
@@ -262,16 +245,6 @@ export default function Board({ cert, eqRef }) {
           const go = at / rows;
           blob(S + (x * go + (sway - end * go) * 0.07) * R, S + (-0.92 + (land + 0.92) * go * go) * R, 4);
         }
-      } else if (e.life === 'trace') {
-        const c = now.path || now;
-        const i = Math.floor(clock * 110 * (e.slow || 1)) % c.n;
-        let from = i;
-        while (from > 0 && i - from < 90 && !c.brk[from]) from--;
-        h.globalAlpha = shown;
-        h.beginPath();
-        for (let j = from; j <= i; j++) h[j === from ? 'moveTo' : 'lineTo'](...at(c, j));
-        h.stroke();
-        blob(...at(c, i), 4.5);
       }
       h.globalAlpha = 1;
     };

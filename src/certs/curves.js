@@ -198,7 +198,7 @@ export function elliptic(a) {
 /* ── strange attractors ───────────────────────────────────────────────── */
 // Many short runs, not one long one: the picture's the same, but a long run forgets where it
 // began, so nudging the number would redraw it all somewhere else. They set off from points
-// along one long run at the equation's own number, `home`. `path` is one longer run, to follow.
+// along one long run at the equation's own number, `home`.
 function flow(f, home, start, dt, skip, shadow) {
   const RUNS = 36;
   const LONG = 150;
@@ -228,10 +228,7 @@ function flow(f, home, start, dt, skip, shadow) {
       }
     };
     for (const v of from) run(v, LONG + 1);
-    run(from[0], 2600);
-    const { xy, brk, n } = s.done('box');
-    const m = RUNS * (LONG + 1);
-    return { xy: xy.subarray(0, 2 * m), brk: brk.subarray(0, m), n: m, path: { xy: xy.subarray(2 * m), brk: brk.subarray(m), n: n - m } };
+    return s.done('box');
   };
 }
 
