@@ -262,6 +262,29 @@ html.cursor-down .press-pen-icon { scale: calc(var(--flip, 1) * 0.88) 0.88; }
 .kh-guides.is-on b { opacity: 1; transition: opacity 0.35s 0.42s; }
 .kh-guides.is-on em { opacity: 1; transition: opacity 0.3s 0.16s, translate 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 @media (max-width: 900px) { .kh-line b { display: none; } }
+/* and what's selected of it. No block of colour: each letter opens up into its own drawing, in the
+   space it takes. (The line round it is shadows: it's the one outline a browser will put on text
+   that's selected) */
+.is-ruled {
+  --l: 1.35px;
+  --m: 0.96px;
+  --drawn: var(--l) 0 var(--red), calc(var(--l) * -1) 0 var(--red), 0 var(--l) var(--red), 0 calc(var(--l) * -1) var(--red), var(--m) var(--m) var(--red), calc(var(--m) * -1) var(--m) var(--red), var(--m) calc(var(--m) * -1) var(--red), calc(var(--m) * -1) calc(var(--m) * -1) var(--red);
+}
+.is-ruled ::selection { background: transparent; color: currentColor; }
+.is-ruled .kh-char { transition: background-color 0.16s; }
+.is-ruled .kh-char.is-picked { color: var(--paper); text-shadow: var(--drawn); background: color-mix(in oklch, var(--red) 9%, transparent); box-shadow: inset 1px 0 color-mix(in oklch, var(--red) 34%, transparent); }
+.is-ruled .kh-char.is-picked::selection { background: transparent; color: var(--paper); text-shadow: var(--drawn); }
+.kh-guides.is-sum em { opacity: 0; transition: none; }
+.kh-sum, .kh-ducks { opacity: 0; transition: opacity 0.14s; }
+.kh-guides.is-sum :is(.kh-sum, .kh-ducks) { opacity: 1; }
+.kh-sum > * { position: absolute; top: 0.6em; white-space: nowrap; }
+.kh-sum b { font-weight: 500; font-size: 0.9em; letter-spacing: 0; transform: translateX(-50%); }
+.kh-sum strong { padding-left: 0.8em; font-weight: 700; }
+/* the ducks stand on the letters' own heads, and come up from behind them */
+.kh-flock { display: flex; height: calc(var(--duck) * 1.3); margin-top: calc(var(--duck) * -1.3); overflow: hidden; }
+.kh-flock i { flex: none; width: var(--duck); height: 100%; background: var(--face) 50% 100% / 100% auto no-repeat; transform: translateY(104%); transition: transform 0.2s ease-in; }
+.kh-flock i.is-up { transform: none; transition: transform 0.42s var(--ease-stamp); }
+.kh-ducks { padding-left: 0.4rem; font: 700 1.25rem/1 var(--font-pen); letter-spacing: 0; white-space: nowrap; margin-top: -1.6rem; }
 
 /* ── The front page's headline (FrontHeadline.jsx) ────────────────────────── */
 .headline { width: fit-content; max-width: 100%; font-family: var(--font-impact); font-weight: 400; color: var(--ink); cursor: default; }
@@ -850,7 +873,7 @@ html.cursor-hidden .plain-sheet.plain-sheet button { cursor: pointer !important;
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.28rem 0;
+  padding: 0.2rem 0;
   font-family: var(--font-read);
   font-size: 0.92rem;
   font-weight: 400;

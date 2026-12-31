@@ -25,6 +25,7 @@ export const FINDS = [
   { key: 'sheet', label: 'Leave a stamp on the sheet' },
   { key: 'car', label: 'Find the car' },
   { key: 'duck', label: 'Talk to the duck' },
+  { key: 'ruler', label: 'Measure a headline in ducks', here: () => prefs.fine && !prefs.reduced && wide() },
   { key: 'solved', label: 'See the cube solved' },
 ];
 

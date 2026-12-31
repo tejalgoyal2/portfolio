@@ -1,5 +1,7 @@
 import { bus } from './bus';
+import { found } from './discover';
 import { prefs } from './prefs';
+import { settings } from './settings';
 import { Spring } from './spring';
 import { actor, between, clamp01, inkOf, mix, run, track } from './letters';
 
@@ -10,7 +12,8 @@ import { actor, between, clamp01, inkOf, mix, run, track } from './letters';
  *   headPlay(root, 'check')   → the undo
  *
  *   inspect  how things work: the lines a typeface is drawn on, and the letter you're over
- *            between its two edges, with how wide it is. Nothing but the lines moves
+ *            between its two edges, with how wide it is. Nothing but the lines moves. Select some
+ *            of it and that's measured instead, in units and in ducks
  *   build    what I build with: the I swings over and knocks BUILD in, and it shakes. Click it and
  *            it's a drawing, and fills up with ink from the bottom, dead level all the way across.
  *            (One's `transform`, the other's only paint, so they can both be going)
@@ -250,9 +253,12 @@ const PLAYS = {
     };
     // up with its arms; then load, draw, let go, as long as somebody's there or has asked for more
     const RISE = 300;
+    // (not for somebody who's only crossing it, and a breath between one and the next: it's aiming)
+    const [THINKS, BREATH] = [260, 720];
     let was = 0;
+    let shot = 0; // how many have gone
     let s = 0; // the shrug
-    let mood = 'up';
+    let mood = 'wait';
     let since = 0; // ms into it
     let owed = 1; // shots
     let pull = 420; // ms this one takes to draw
@@ -268,11 +274,14 @@ const PLAYS = {
           since += dt;
           owed = Math.min(5, owed + at.clicks());
           const spring = (u, k) => (u <= 0 ? 0 : 1 - Math.exp(-u / k) * (Math.cos(u / (k * 0.95)) + 0.95 * Math.sin(u / (k * 0.95))));
-          if (mood === 'up') {
+          if (mood === 'wait') {
+            if (owed > 1 || (since > THINKS && at.over())) (mood = 'up'), (since = 0);
+            else if (since > THINKS) return true;
+          } else if (mood === 'up') {
             s = spring(since - 80, 62) - 0.16 * Math.sin(clamp01(since / 120) * Math.PI);
             if (since > RISE) (mood = 'ready'), (since = 0);
           } else if (mood !== 'down') s += (1 - s) * Math.min(1, dt / 70);
-          if (mood === 'ready' && since > (owed > 1 ? 0 : 150)) {
+          if (mood === 'ready' && since > (owed ? (owed > 1 ? 0 : 150) : shot ? BREATH : 150)) {
             if (owed || at.over()) {
               loaded = stones.find((x) => x !== loaded && x.t === Infinity) || stones[0];
               pull = owed > 1 ? 170 : 420;
@@ -302,7 +311,7 @@ const PLAYS = {
             // with the pouch, as far as the hands
             const u = clamp01(since / OFF) ** 1.6;
             put(loaded.el, mix(mid[0] + BACK[0], mid[0], u), mix(mid[1] + BACK[1], mid[1], u), [-BACK[0], -BACK[1]], 0.42, 0, 1, 1);
-            if (since >= OFF) aim(loaded, mid), (mood = 'ready'), (since = 0);
+            if (since >= OFF) aim(loaded, mid), shot++, (mood = 'ready'), (since = 0);
           }
           for (const x of stones) {
             if (x.t === Infinity) continue;
@@ -365,58 +374,168 @@ const PLAYS = {
 
 /**
  * How type works, on whatever letter you're over: cap height, x-height, baseline and descender,
- * and the two edges it keeps clear of its neighbours. All of it's CSS transitions on a dozen thin
- * lines (press.css, .kh-guides), so it glides from letter to letter by itself.
+ * the two edges it keeps clear of its neighbours, and how wide it is between them. All of it's
+ * measured off the page there and then, and moved by CSS transitions on a dozen thin lines
+ * (press.css, .kh-guides), so it glides from letter to letter by itself.
+ *
+ * Select some of it, and that's what's measured. There's no block of colour over the letters:
+ * they open up into drawings of themselves, each in the space it takes. Under them's how wide each
+ * one is, and what that comes to; and up from behind them come as many ducks as they're long. (The
+ * last one's cut where they end: it's a measurement.) Twice on a word is the word, and three times
+ * is all of it.
  */
+const DUCK = 0.3; // of the letters' size: how wide the ones it's measured in are
 function inspect(root) {
   const LINES = ['cap height', 'x-height', 'baseline', 'descender'];
+  const set = root.querySelector('.kh-set');
+  const parts = [...set.querySelectorAll('.kh-char, .kh-space')];
   let on = null; // the letter that's being looked at
   let el = null;
   let away = 0;
+  let picked = []; // what's selected
+  let flock = []; // the ducks there are
+  let up = 0; // and how many of them are up
+  root.classList.add('is-ruled');
+
   const build = () => {
     el = document.createElement('span');
     el.className = 'kh-guides';
     el.setAttribute('aria-hidden', 'true');
-    el.innerHTML = `${LINES.map((l) => `<i class="kh-line"><b>${l}</b></i>`).join('')}<i class="kh-edge"></i><i class="kh-edge"></i><em></em>`;
+    el.innerHTML = `${LINES.map((l) => `<i class="kh-line"><b>${l}</b></i>`).join('')}<i class="kh-edge"></i><i class="kh-edge"></i><em></em><span class="kh-sum"></span><span class="kh-flock"></span><span class="kh-ducks"></span>`;
     root.append(el);
   };
-  const look = (char) => {
-    if (char === on || !char) return;
-    clearTimeout(away);
+  const at = (part) => part.parentElement.offsetLeft + part.offsetLeft;
+  /** The lines go to the row this one's on, and the edges to either side of `from` to `to`. Returns where that all is. */
+  const rule = (char, from = at(char), to = from + char.offsetWidth) => {
     if (!el) build();
+    const w = char.parentElement;
+    const { base, size } = inkOf(char);
+    const y = w.offsetTop + char.offsetTop + base;
+    const cs = getComputedStyle(char);
+    pad.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const high = (c) => pad.measureText(c).actualBoundingBoxAscent;
+    const heights = [-high('H'), -high('x'), 0, pad.measureText('p').actualBoundingBoxDescent];
+    // the line of the headline it's on, end to end
+    const line = [...root.querySelectorAll('.kh-word')].filter((o) => Math.abs(o.offsetTop - w.offsetTop) < size / 2);
+    const [start, end] = [line[0].offsetLeft, line.at(-1).offsetLeft + line.at(-1).offsetWidth];
+    el.querySelectorAll('.kh-line').forEach((r, i) => {
+      r.style.transformOrigin = `${((from + to) / 2 - start).toFixed(1)}px 50%`;
+      Object.assign(r.style, { left: `${start}px`, width: `${end - start}px`, translate: `0 ${(y + heights[i]).toFixed(1)}px` });
+    });
+    const [top, tall] = [y + heights[0], heights[3] - heights[0]];
+    el.querySelectorAll('.kh-edge').forEach((e, i) => Object.assign(e.style, { height: `${tall.toFixed(1)}px`, translate: `${(i ? to : from).toFixed(1)}px ${top.toFixed(1)}px` }));
+    if (!el.classList.contains('is-on')) void el.offsetWidth; // (they're there, before they're seen)
+    el.classList.add('is-on');
+    return { size, top, foot: top + tall };
+  };
+  // (in units: a thousand to the size it's set at, as a typeface is drawn)
+  const units = (px, size) => Math.round((px / size) * 1000);
+
+  const look = (char) => {
+    if (char === on || !char || picked.length) return;
+    clearTimeout(away);
     on?.classList.remove('is-read');
     on = char;
     char.classList.add('is-read');
-    const w = char.parentElement;
-    const { base, size } = inkOf(char);
-    const [x, y] = [w.offsetLeft + char.offsetLeft, w.offsetTop + char.offsetTop + base];
-    const cs = getComputedStyle(char);
-    pad.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const up = (c) => pad.measureText(c).actualBoundingBoxAscent;
-    const drop = pad.measureText('p').actualBoundingBoxDescent;
-    // the line of the headline it's on, end to end
-    const line = [...root.querySelectorAll('.kh-word')].filter((o) => Math.abs(o.offsetTop - w.offsetTop) < size / 2);
-    const [from, to] = [line[0].offsetLeft, line.at(-1).offsetLeft + line.at(-1).offsetWidth];
-    const heights = [-up('H'), -up('x'), 0, drop];
-    const [rows, edges, note] = [el.querySelectorAll('.kh-line'), el.querySelectorAll('.kh-edge'), el.querySelector('em')];
-    rows.forEach((r, i) => {
-      r.style.transformOrigin = `${(x - from + char.offsetWidth / 2).toFixed(1)}px 50%`;
-      Object.assign(r.style, { left: `${from}px`, width: `${to - from}px`, translate: `0 ${(y + heights[i]).toFixed(1)}px` });
-    });
-    const [top, tall] = [y + heights[0], heights[3] - heights[0]];
-    edges.forEach((e, i) => Object.assign(e.style, { height: `${tall.toFixed(1)}px`, translate: `${(x + i * char.offsetWidth).toFixed(1)}px ${top.toFixed(1)}px` }));
-    // (in units: a thousand to the size it's set at, as a typeface is drawn)
-    note.textContent = `${char.textContent} ${Math.round((char.offsetWidth / size) * 1000)}`;
-    note.style.translate = `${(x + char.offsetWidth / 2).toFixed(1)}px ${top.toFixed(1)}px`;
-    if (!el.classList.contains('is-on')) void el.offsetWidth; // (they're there, before they're seen)
-    el.classList.add('is-on');
+    const { size, top } = rule(char);
+    const note = el.querySelector('em');
+    note.textContent = `${char.textContent} ${units(char.offsetWidth, size)}`;
+    note.style.translate = `${(at(char) + char.offsetWidth / 2).toFixed(1)}px ${top.toFixed(1)}px`;
   };
   const leave = () => {
     clearTimeout(away);
     on?.classList.remove('is-read');
     on = null;
-    el?.classList.remove('is-on');
+    if (!picked.length) el?.classList.remove('is-on');
   };
+
+  // ── selected ──
+  /** What's selected of it, its spaces too if they're between two letters that are. */
+  const chosen = () => {
+    const sel = window.getSelection();
+    if (!sel?.rangeCount || sel.isCollapsed) return [];
+    const r = sel.getRangeAt(0);
+    if (!r.intersectsNode(set)) return [];
+    const has = (p) => p.firstChild && r.comparePoint(p.firstChild, 0) === 0 && r.comparePoint(p.firstChild, 1) === 0;
+    const all = parts.map(has);
+    const [first, last] = [all.indexOf(true), all.lastIndexOf(true)];
+    if (first < 0) return [];
+    const some = parts.slice(first, last + 1);
+    while (some.length && some[0].className.includes('kh-space')) some.shift();
+    while (some.length && some.at(-1).className.includes('kh-space')) some.pop();
+    return some;
+  };
+  const measure = () => {
+    const now = chosen();
+    if (now.length === picked.length && now.every((p, i) => p === picked[i])) return;
+    picked.forEach((p) => !now.includes(p) && p.classList.remove('is-picked'));
+    now.forEach((p) => p.classList.add('is-picked'));
+    picked = now;
+    if (!now.length) {
+      el?.classList.remove('is-on', 'is-sum');
+      return count(0);
+    }
+    leave();
+    // (it can go over the end of a line. The lines and the ducks go with the row it ends on)
+    const rowOf = (p) => p.parentElement.offsetTop;
+    const row = now.filter((p) => rowOf(p) === rowOf(now.at(-1)));
+    const [from, to] = [at(row[0]), at(row.at(-1)) + row.at(-1).offsetWidth];
+    const long = now.reduce((n, p) => n + p.offsetWidth, 0);
+    const { size, top, foot } = rule(row[0], from, to);
+    el.classList.add('is-sum');
+    const sum = el.querySelector('.kh-sum');
+    // each one's number under it, where there's room for them, and what they come to
+    const each = size > 50 ? row.map((p) => `<b style="left:${(at(p) + p.offsetWidth / 2 - from).toFixed(1)}px">${units(p.offsetWidth, size)}</b>`) : [];
+    sum.innerHTML = `${each.join('')}<strong style="left:${(to - from).toFixed(1)}px">${each.length > 1 || !each.length ? `= ${units(long, size).toLocaleString('en-CA')}` : ''}</strong>`;
+    sum.style.translate = `${from.toFixed(1)}px ${foot.toFixed(1)}px`;
+    // and in ducks. (They'd be standing in the line above, on any row but the first)
+    const wide = size * DUCK;
+    const standing = rowOf(row[0]) === rowOf(parts[0]) && size > 50;
+    const pen_ = el.querySelector('.kh-flock');
+    Object.assign(pen_.style, { width: `${(to - from).toFixed(1)}px`, left: `${from.toFixed(1)}px`, top: `${top.toFixed(1)}px`, '--duck': `${wide.toFixed(2)}px` });
+    pen_.style.setProperty('--duck', `${wide.toFixed(2)}px`);
+    const said = el.querySelector('.kh-ducks');
+    const n = long / wide;
+    said.textContent = settings.duck ? `${n.toFixed(1)} ducks` : '';
+    said.style.translate = `${to.toFixed(1)}px ${top.toFixed(1)}px`;
+    count(standing && settings.duck ? Math.ceil(n) : 0);
+    if (now.length > 1) found('ruler');
+  };
+  /** This many of them up, one after another. */
+  const count = async (n) => {
+    if (n === up) return;
+    const was = up;
+    up = n;
+    const pen_ = el?.querySelector('.kh-flock');
+    if (!pen_) return;
+    pen_.style.setProperty('--face', `url("${await duckling()}")`);
+    for (let i = flock.length; i < up; i++) flock.push(pen_.appendChild(document.createElement('i')));
+    void pen_.offsetWidth;
+    flock.forEach((d, i) => {
+      const gap = Math.min(26, 420 / Math.max(1, Math.abs(n - was)));
+      d.style.transitionDelay = `${Math.round(i < up ? Math.max(0, i - was) * gap : 0)}ms`;
+      d.classList.toggle('is-up', i < up);
+    });
+  };
+  // a word, for two clicks, and for three all of it (each letter's a box of its own, so left to itself
+  // the browser would take one letter for a word). On the click, not the press: the browser's own idea
+  // of what's selected comes in between
+  const take = (e) => {
+    if (e.detail < 2 || e.button) return;
+    const w = e.target.closest?.('.kh-word');
+    const all = [...(e.detail === 2 && w ? w : set).querySelectorAll('.kh-char')];
+    window.getSelection().setBaseAndExtent(all[0].firstChild, 0, all.at(-1).firstChild, 1);
+  };
+  // (and copied, it's words: the spaces are boxes too, and the browser would leave them out)
+  const copy = (e) => {
+    if (!picked.length) return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain', picked.map((x) => x.textContent).join(''));
+  };
+  set.addEventListener('click', take);
+  set.addEventListener('copy', copy);
+  document.addEventListener('selectionchange', measure);
+
   return {
     over: (e) => look(e.target.closest?.('.kh-char')),
     leave,
@@ -425,9 +544,34 @@ function inspect(root) {
       look(e.target.closest?.('.kh-char'));
       away = setTimeout(leave, 2600);
     },
-    stop: () => (leave(), el?.remove()),
+    /** Another width: measured again, if there's anything to. */
+    again() {
+      leave();
+      picked.forEach((p) => p.classList.remove('is-picked'));
+      picked = [];
+      measure();
+    },
+    stop() {
+      set.removeEventListener('click', take);
+      set.removeEventListener('copy', copy);
+      document.removeEventListener('selectionchange', measure);
+      picked.forEach((p) => p.classList.remove('is-picked'));
+      picked = [];
+      leave();
+      root.classList.remove('is-ruled');
+      el?.remove();
+    },
   };
 }
+/** The duck in the corner, as a picture: the same drawing, in a heavier pen, being so much smaller. */
+let small = null;
+const duckling = () =>
+  (small ||= import('../press/duckArt').then(({ DUCK: art }) => {
+    const css = getComputedStyle(document.documentElement);
+    const ink = css.getPropertyValue('--ink').trim() || '#1d1510';
+    const style = `<style>path{fill:none;stroke-linecap:round;stroke-linejoin:round}.dk-line{stroke:${ink};stroke-width:5.4}.dk-body{fill:oklch(98.5% 0.008 85)}.dk-beak{fill:oklch(85% 0.165 88);stroke-width:4}.dk-leg{stroke:oklch(74% 0.155 75);stroke-width:5.6}.dk-hat{display:none}</style>`;
+    return `data:image/svg+xml,${encodeURIComponent(art.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('aria-hidden="true">', `>${style}`))}`;
+  }));
 const pad = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
 
 // ── what a click does ──────────────────────────────────────────────────────
@@ -596,12 +740,12 @@ export function headPlay(root, kind) {
   const halt = () => {
     going.forEach((a) => a.cancel());
     answer?.stop();
-    eye?.leave();
   };
   const resize = () => {
     if (window.innerWidth === wide) return;
     wide = window.innerWidth;
     halt();
+    eye?.again();
   };
   const off = [
     [set, 'pointerenter', enter],
