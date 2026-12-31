@@ -460,13 +460,12 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .asked-q { margin: 1.1rem 0 0; font-family: var(--font-name); font-weight: 700; font-size: clamp(1.25rem, 1.75vw, 1.6rem); line-height: 1.14; letter-spacing: -0.01em; text-wrap: balance; }
 .asked-a { margin: 0.55rem 0 0; font-family: var(--font-read); font-size: 1.08rem; line-height: 1.46; color: var(--ink-soft); text-wrap: pretty; }
 .asked-q sup { font-size: 0.82em; line-height: 0; vertical-align: -0.06em; color: var(--red); } /* (a * is up there already) */
-.asked-note { margin: 0.6rem 0 0; font-family: var(--font-read); font-style: italic; font-size: 0.92rem; line-height: 1.35; color: var(--ink-soft); text-wrap: pretty; }
-.asked-note span { color: var(--red); }
-.asked-a a { font-weight: 600; color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
-.asked-a a::after { content: ""; position: absolute; inset: 0; } /* (all of it goes there) */
-.asked-one:hover .asked-a a { text-decoration-thickness: 2px; }
-.asked-a a:focus-visible { outline: none; }
-.asked-a a:focus-visible::after { outline: 2px solid var(--red); outline-offset: 6px; }
+.asked-fig { display: block; }
+/* the words are the link, and look like words; the name in them says so */
+:is(.asked-q, .asked-a) a { color: inherit; text-decoration: none; }
+.asked-a b { font-weight: 600; color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.asked-a a:hover b, .asked-one:has(.asked-fig:hover, .asked-q a:hover) .asked-a a:first-child b { text-decoration-thickness: 2px; }
+:is(.asked-q, .asked-a) a:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
 
 /* the drawings: ink lines, one red, and no more than that but for the tyres */
 .fig { display: block; width: 100%; height: auto; overflow: hidden; fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -1740,25 +1739,20 @@ a.ed-row:hover .ed-where span, a.ed-row:focus-visible .ed-where span { translate
   text-decoration: none;
   display: flex;
   flex-direction: column;
-  /* Real CSS 3D tilt with a per-card perspective() so each clipping has its own
-     vanishing point; the marquee's translateX on the parent can't warp it. At
-     rest it's flat, and says so (only the sine scatter): a 3D transform, even of
-     nothing, is a layer of its own, and there are twenty of these. --cx/--cy
-     (rotateX/Y) and --cz (translateZ toward the viewer) are pointer-tracked by
-     JS. Default transition is a soft eased glide used on leave so the card
-     settles back to rest; .is-tilt swaps in a short linear transition while the
-     cursor is tracking so the tilt follows in real time. */
+  /* It leans toward the pointer like a project's tile, in real CSS 3D (--rx/--ry, Blog.jsx), and
+     lifts a little. A perspective() each, so the row sliding by can't warp them. At rest it's
+     flat, and says so (only the scatter): a 3D transform, even of nothing, is a layer of its own,
+     and there are twenty of these. */
   transform: translateY(var(--sine-y, 0px)) rotate(var(--sine-r, 0deg));
-  transition: transform 0.55s var(--ease-set), box-shadow 0.3s;
+  transition: scale 0.55s cubic-bezier(0.34, 1.45, 0.5, 1), box-shadow 0.35s;
   position: relative;
 }
 .opdesk-card.is-tilt {
-  transform: perspective(900px) rotateX(var(--cx, 0deg)) rotateY(var(--cy, 0deg))
-    translateZ(var(--cz, 0px)) translateY(var(--sine-y, 0px))
-    rotate(var(--sine-r, 0deg));
-  transition: transform 0.1s linear, box-shadow 0.3s;
+  transform: perspective(1400px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--sine-y, 0px)) rotate(var(--sine-r, 0deg));
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), scale 0.55s cubic-bezier(0.34, 1.45, 0.5, 1), box-shadow 0.35s;
 }
 .opdesk-card:hover {
+  scale: 1.018;
   box-shadow:
     0 6px 0 rgba(20, 16, 10, 0.38),
     0 14px 44px rgba(20, 16, 10, 0.4);

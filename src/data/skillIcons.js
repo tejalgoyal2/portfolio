@@ -27,8 +27,12 @@ export const SKILL_ICONS = {
   'C# / .NET': { brand: 'csharp' },
   Java: { brand: 'java' },
   Rust: { brand: 'rust' },
+  Swift: { brand: 'swift' },
   // Apps & data
   React: { brand: 'react' },
+  'Next.js': { brand: 'nextjs' },
+  'Node.js': { brand: 'nodejs' },
+  'three.js': { brand: 'threejs' },
   FastAPI: { brand: 'fastapi' },
   'Spring Boot': { icon: 'coffee' },
   PostgreSQL: { brand: 'postgresql' },
@@ -43,5 +47,6 @@ export const SKILL_ICONS = {
   Terraform: { brand: 'terraform' },
   'GitHub Actions': { brand: 'github-actions' },
   Playwright: { brand: 'playwright' },
+  'Security scanning': { icon: 'shield-check' },
   'Cloudflare Workers': { brand: 'cloudflare-workers' },
 };

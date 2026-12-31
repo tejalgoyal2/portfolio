@@ -25,7 +25,7 @@ import { prefs } from '../life/prefs';
  * cut away under them through an SVG clip path, a square at a time, exactly
  * where each scale covers it. Reduced motion: the faces simply swap.
  */
-const LINK_LABEL = { live: 'Live site', github: 'Source', youtube: 'Demo' };
+const LINK_LABEL = { live: 'Live site', vancouver: 'Vancouver', github: 'Source', youtube: 'Demo' };
 const STAMP_TONE = { LIVE: 'red' };
 const TILT = 4; // degrees at the tile's edge
 const CELL = 44; // px: the size of one scale, about
@@ -168,7 +168,7 @@ export default function Story({ project, lead = false, index }) {
   };
   const linkRow = Object.entries(links || {}).map(([kind, href]) => (
     <a key={kind} className="story-link" href={href} target="_blank" rel="noopener noreferrer" data-pen="">
-      {LINK_LABEL[kind] || kind} <span aria-hidden="true">↗</span>
+      {kind === 'live' && links.vancouver ? 'Victoria' : LINK_LABEL[kind] || kind} <span aria-hidden="true">↗</span>
     </a>
   ));
 

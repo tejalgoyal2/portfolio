@@ -6,8 +6,9 @@ import { onSeen } from '../life/seen';
 
 /**
  * A few of the questions that wouldn't leave me alone, and how each one was answered: the
- * question, a figure that shows how it works, and the answer in a sentence or two, with the
- * thing itself linked in it. (The words: QUESTIONS in src/data/lines.js.)
+ * question, a figure that shows how it works, and the answer in a sentence or two. The figure, the
+ * question and the answer each go to the thing itself, and the space round them doesn't: that's
+ * paper. (The words: QUESTIONS in src/data/lines.js.)
  *
  *   bide      a bus goes past the time they said, and stops at the one bide said. The marks on
  *             the road are minutes, and the red's how late it is
@@ -92,21 +93,23 @@ export default function Asked() {
   const days = useBideDays();
   return (
     <section className="asked" aria-label="Some of the questions, and what they turned into">
-      {QUESTIONS.map(([question, name, href, answer, note], i) => {
+      {QUESTIONS.map(([question, name, href, answer, more], i) => {
         const [before, after] = answer.replace('{days}', days).split(name);
         const [ask, on] = question.split('*');
+        const go = { href, target: '_blank', rel: 'noopener noreferrer' };
         return (
-          <Figure key={name} n={i} name={name}>
+          // (three ways to the same place: the question's the one a keyboard stops at)
+          <Figure key={name} n={i} name={name} go={go}>
             <h3 className="asked-q">
-              {ask}
-              {on && <><sup aria-hidden="true">*</sup>{on}</>}
+              <a {...go}>
+                {ask}
+                {on && <><sup aria-hidden="true">*</sup>{on}</>}
+              </a>
             </h3>
             <p className="asked-a">
-              {before}
-              <a href={href} target="_blank" rel="noopener noreferrer">{name}</a>
-              {after}
+              <a {...go} tabIndex={-1}>{before}<b>{name}</b>{after}</a>
+              {more && <> <a {...go} href={more.href}><b>{more.name}</b>{more.says.replace(more.name, '')}</a></>}
             </p>
-            {note && <p className="asked-note"><span aria-hidden="true">*</span> {note}</p>}
           </Figure>
         );
       })}
@@ -114,7 +117,7 @@ export default function Asked() {
   );
 }
 
-function Figure({ n, name, children }) {
+function Figure({ n, name, go, children }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -142,9 +145,11 @@ function Figure({ n, name, children }) {
   }, [n]);
   return (
     <article ref={ref} className="asked-one">
-      <svg className={`fig fig--${name}`} viewBox="0 0 360 150" aria-hidden="true">
-        {FIGS[name]}
-      </svg>
+      <a {...go} className="asked-fig" tabIndex={-1} aria-hidden="true">
+        <svg className={`fig fig--${name}`} viewBox="0 0 360 150">
+          {FIGS[name]}
+        </svg>
+      </a>
       {children}
     </article>
   );
