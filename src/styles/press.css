@@ -818,9 +818,32 @@ html.cursor-hidden .plain-sheet.plain-sheet button { cursor: pointer !important;
   animation: rh-panel-in 0.18s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .rh-panel[hidden] { display: none; }
-.rh-panel { max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; }
+/* (svh: what's left with all of a phone's own bars up, so the foot of it can't be behind one. If it
+   still doesn't fit, on its side say, there's a shadow where there's more) */
+.rh-panel {
+  max-height: calc(100svh - 66px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(var(--paper) 40%, transparent) 0 0 / 100% 2.4rem no-repeat local,
+    linear-gradient(transparent, var(--paper) 60%) 0 100% / 100% 2.4rem no-repeat local,
+    linear-gradient(color-mix(in oklch, var(--ink) 16%, transparent), transparent) 0 0 / 100% 0.7rem no-repeat scroll,
+    linear-gradient(transparent, color-mix(in oklch, var(--ink) 16%, transparent)) 0 100% / 100% 0.7rem no-repeat scroll,
+    var(--paper);
+}
 .rh-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.8rem; }
-@media (max-width: 620px) { .rh-cols { grid-template-columns: 1fr; row-gap: 1.1rem; } }
+@media (max-width: 620px) { .rh-cols { grid-template-columns: 1fr; row-gap: 0.75rem; } }
+@media (max-width: 620px), (max-height: 480px) {
+  .rh-panel { padding: 0.7rem 1rem; }
+  .rh-panel .rh-panel-title { margin-bottom: 0.6rem; padding-bottom: 0.4rem; }
+  .rh-panel .rh-credit { position: absolute; top: 0.95rem; right: 1rem; margin: 0; }
+  .rh-cols .rh-opt { margin-bottom: 0.7rem; }
+  .rh-cols .rh-opt legend { margin-bottom: 0.35rem; }
+  .rh-cols .rh-seg { margin-bottom: 0; }
+  .rh-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+  .rh-panel .rh-finds li { padding: 0.17rem 0; }
+  .rh-panel .rh-finds-all { margin-top: 0.3rem; }
+}
 /* things to find: a checklist that ticks itself */
 .rh-finds ul { list-style: none; margin: 0; padding: 0; }
 .rh-finds li {

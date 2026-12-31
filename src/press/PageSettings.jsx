@@ -12,8 +12,9 @@ import { clack, warmSound } from '../life/sound';
  * things on this page you can play with: your pen, how many icons float on the
  * paper, whether a click ripples, whether there's any sound (this is the only switch for it
  * once the page is up), whether the cube and the duck are about. Nothing here is needed to read the page.
- * Escape, a click elsewhere or the button again closes it. It's as wide as it needs to be to
- * fit on any screen without scrolling: add to the shorter column.
+ * Escape, a click elsewhere or the button again closes it. It fits on any screen without scrolling,
+ * a small phone's with the browser's own bars up included (Tejal could only see half of it on his,
+ * 2026-12-30): add to the shorter column, and then look at it 375 px by 550.
  */
 export default function PageSettings() {
   const [open, setOpen] = useState(false);
@@ -147,9 +148,10 @@ export default function PageSettings() {
 
         <fieldset className="rh-opt">
           <legend>Play</legend>
+          <div className="rh-switches">
           <label className="rh-switch">
             <input type="checkbox" checked={s.ripples} onChange={(e) => setSetting('ripples', e.target.checked)} />
-            <span>A click ripples the paper</span>
+            <span>Ripples</span>
           </label>
           <label className="rh-switch">
             <input type="checkbox" checked={s.cube} onChange={(e) => setSetting('cube', e.target.checked)} />
@@ -163,6 +165,7 @@ export default function PageSettings() {
             <input type="checkbox" checked={s.duck} onChange={(e) => setSetting('duck', e.target.checked)} />
             <span>The duck</span>
           </label>
+          </div>
         </fieldset>
 
         </div>
