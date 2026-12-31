@@ -12,7 +12,7 @@
 const DESKS = [
   { desk: 'Sports', lead: 'I played badminton at state level.', more: 'I’ve also run the TC10K, slowly.' },
   { desk: 'Puzzles', lead: 'I solve Rubik’s cubes for speed.', more: 'The one on this page solves itself as you scroll down.' },
-  { desk: 'Kitchen', lead: 'I bake a banana bread I’m proud of.', more: 'Brownies, too.' },
+  { desk: 'Kitchen', lead: 'I bake a banana bread I’m proud of.', more: 'Brownies, too. Cookies, too.' },
   { desk: 'Community', lead: 'My brother and I started an NGO.', more: 'It has planted 1,000+ trees and taught 200+ underprivileged kids.' },
 ];
 

@@ -18,12 +18,12 @@ export const LEADS = ["pitwall", "bide", "chainlog", "dime"];
 export const PROJECTS = [
   {
     tier: 1, name: "pitwall", status: "LIVE", color: "#ff8700",
-    why: "Tyres fading, a gap closing, and someone on the pit wall has a second to say “box” or “stay out.” Could an AI make that call? To find out, I rebuilt old races from their timing data, put an AI race engineer on the radio, and handed you the same car to see who calls it better.",
-    facts: [["2.3x", "better at calling pit stops than a tuned rule, on a season it had never seen"], ["88", "races to replay, 2023 to 2026"]],
+    why: "Every Formula 1 fan has yelled at the TV for a driver to come in for new tyres. I wanted to know if I was any good at it. So I rebuilt 88 real races from their timing data, handed you one of the cars, and gave the same car to an AI I trained. It makes its mind up in 0.0006 seconds. No pressure.",
+    facts: [["2.7x", "better at calling pit stops than a tuned rule, on a season it had never seen"], ["88", "races to replay, 2023 to 2026"]],
     wave: "scan",
     eli5: "Formula 1 races from 2023 on, lap by lap. An AI on the pit wall decides when to stop for tyres, then hands you the same car and dares you to call it better.",
-    desc: "Old races, replayed from their timing data. Ask the AI engineer anything, then take the car and try to beat it.",
-    long: "Replays 88 races lap by lap, rebuilt from noisy OpenF1 timing streams into one consistent race state. An LLM race engineer answers questions from the data up to the current lap, and every tool call it makes streams in live. BOX-1 is a small neural network I trained in plain numpy that stands in for a paid decision model, and runs in the browser. Everything is scored on 2026 races the models never saw, and the Lab page shows where each strategist wins and where it loses. Then you take the same car in Beat the Pit Wall, solo or in a live room of up to eight players on one Durable Object clock. It also speaks MCP, so any agent can call its tools. All on Cloudflare’s free plan.",
+    desc: "Real Formula 1 races, replayed from their timing data. Ask the AI engineer anything, then take the car and try to beat it.",
+    long: "Replays 88 races lap by lap, rebuilt from noisy OpenF1 timing streams into one consistent race state. An LLM race engineer answers questions from the data up to the current lap, and every tool call it makes streams in live. BOX-1, the AI you’re up against, is three small neural networks I trained in PyTorch: 17,542 numbers that read the whole grid in 0.6 ms, in the browser. Everything is scored on 2026 races the models never saw, and the Lab page shows where each strategist wins and where it loses. Then you take the same car in Beat the Pit Wall, solo or in a live room of up to eight players on one Durable Object clock. It also speaks MCP, so any agent can call its tools. All on Cloudflare’s free plan.",
     tech: ["TypeScript", "React", "three.js", "Cloudflare Workers", "Durable Objects", "D1", "Python", "LightGBM", "MCP"],
     links: { live: "https://pitwall.tgoyal.me" },
   },

@@ -13,14 +13,16 @@ export const PROFILE = {
   role: "Software and AI Engineer",
   headline: HEADLINE.join(" "),
   deck: DECK,
+  // who I am in one plain line, for whatever only shows one (the structured data, resume.json, llms.txt)
+  summary: "I’m Tejal, a software and AI engineer. Building software that feels obvious.",
   // About's headline, its paragraph and its questions, as plain text
-  about: `I like knowing how things work. ${STORY} Some questions, and what they turned into: ${QUESTIONS.map(([q, name]) => `“${q}” became ${name}`).join(', ')}.`,
+  about: `I like knowing how things work. ${STORY} Some questions, and what they turned into: ${QUESTIONS.map(([q, name]) => `“${q.replace('*', '')}” became ${name}`).join(', ')}.`,
   favouriteSubjects: "math & quantum physics (and computers, obviously)",
   education: EDUCATION,
   offTheClock: [
     ["Sports", "I played badminton at state level.", "I’ve also run the TC10K, slowly."],
     ["Puzzles", "I solve Rubik’s cubes for speed.", "The one on this page solves itself as you scroll down."],
-    ["Kitchen", "I bake a banana bread I’m proud of.", "Brownies, too."],
+    ["Kitchen", "I bake a banana bread I’m proud of.", "Brownies, too. Cookies, too."],
     ["Community", "My brother and I started an NGO.", "It has planted 1,000+ trees and taught 200+ underprivileged kids."],
   ],
   // The short version, in numbers that are already on the page (Experience, Projects, Education). Each `proof` is a
@@ -32,7 +34,7 @@ export const PROFILE = {
     { text: "Shipped an AI service that sorts vendors across 400,000 fee records and leaves the ones it isn't sure about to a person, cutting fees with no known owner by 72%.", proof: ["400,000", "72%"] },
     { text: "Wrote a replicated log in Go with Raft from scratch; it lost none of 6.3 million acknowledged writes while its servers were killed 592 times.", proof: ["6.3 million", "592"], project: "chainlog", check: ["Code", "https://github.com/tejalgoyal2/chainlog"] },
     { text: "Built bide, whose bus arrival predictions beat the transit agency's own 49 days in a row (4 November to 22 December 2026), over 129 million predictions.", proof: ["days in a row", "129M"], project: "bide", check: ["See the scores", "https://bide.tgoyal.me/api/scores"] },
-    { text: "Built pitwall, whose AI calls Formula 1 pit stops 2.3 times better than a tuned rule, on a season it had never seen.", proof: ["2.3x", "a season it had never seen"], project: "pitwall", check: ["Open it", "https://pitwall.tgoyal.me"] },
+    { text: "Built pitwall, whose AI calls Formula 1 pit stops 2.7 times better than a tuned rule, on a season it had never seen.", proof: ["2.7x", "a season it had never seen"], project: "pitwall", check: ["Open it", "https://pitwall.tgoyal.me"] },
     { text: "Wrote a federated-learning framework in PyTorch that ran up to 1M simulated clients; its data-splitting tool became the lab's standard.", proof: ["1M", "PyTorch"] },
     { text: "Led a team of five to build glasses that recognise objects and read text aloud, for people who are blind or have low vision.", proof: ["I led a team of five"], project: "AI Smart Glasses", check: ["Video", "https://youtu.be/N-yQPtAVEQw"] },
     { text: "M.Eng. in Applied Data Science at the University of Victoria, GPA 8.82/9.0.", proof: ["8.82"] },

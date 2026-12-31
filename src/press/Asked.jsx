@@ -92,16 +92,21 @@ export default function Asked() {
   const days = useBideDays();
   return (
     <section className="asked" aria-label="Some of the questions, and what they turned into">
-      {QUESTIONS.map(([question, name, href, answer], i) => {
+      {QUESTIONS.map(([question, name, href, answer, note], i) => {
         const [before, after] = answer.replace('{days}', days).split(name);
+        const [ask, on] = question.split('*');
         return (
           <Figure key={name} n={i} name={name}>
-            <h3 className="asked-q">{question}</h3>
+            <h3 className="asked-q">
+              {ask}
+              {on && <><sup aria-hidden="true">*</sup>{on}</>}
+            </h3>
             <p className="asked-a">
               {before}
               <a href={href} target="_blank" rel="noopener noreferrer">{name}</a>
               {after}
             </p>
+            {note && <p className="asked-note"><span aria-hidden="true">*</span> {note}</p>}
           </Figure>
         );
       })}

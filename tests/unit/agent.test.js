@@ -42,7 +42,7 @@ describe('profile.js still says what the page says', () => {
     expect(src('press/Asked.jsx')).toContain('QUESTIONS.map');
     expect(PROFILE.about).toContain(STORY);
     for (const [q, name, , answer] of QUESTIONS) {
-      expect(PROFILE.about).toContain(`“${q}” became ${name}`);
+      expect(PROFILE.about).toContain(`“${q.replace('*', '')}” became ${name}`); // (the * is for the page: it has a note under it)
       expect(answer.split(name)).toHaveLength(2); // (that's where its link goes)
     }
   });

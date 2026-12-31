@@ -459,6 +459,9 @@ html.fonts-pending .mast-plate { visibility: hidden; }
 .asked-one + .asked-one::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--gap) / -2); width: 1px; background: var(--ink-ghost); }
 .asked-q { margin: 1.1rem 0 0; font-family: var(--font-name); font-weight: 700; font-size: clamp(1.25rem, 1.75vw, 1.6rem); line-height: 1.14; letter-spacing: -0.01em; text-wrap: balance; }
 .asked-a { margin: 0.55rem 0 0; font-family: var(--font-read); font-size: 1.08rem; line-height: 1.46; color: var(--ink-soft); text-wrap: pretty; }
+.asked-q sup { font-size: 0.82em; line-height: 0; vertical-align: -0.06em; color: var(--red); } /* (a * is up there already) */
+.asked-note { margin: 0.6rem 0 0; font-family: var(--font-read); font-style: italic; font-size: 0.92rem; line-height: 1.35; color: var(--ink-soft); text-wrap: pretty; }
+.asked-note span { color: var(--red); }
 .asked-a a { font-weight: 600; color: var(--red-deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .asked-a a::after { content: ""; position: absolute; inset: 0; } /* (all of it goes there) */
 .asked-one:hover .asked-a a { text-decoration-thickness: 2px; }

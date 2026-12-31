@@ -11,25 +11,36 @@ export const BIDE = { days: 49, predictions: 129, through: '2026-12-22' }; // pr
 /** The front page's headline, a string a line. */
 export const HEADLINE = ['Building', 'software that', 'feels obvious'];
 
-/** The front page's paragraph. Said to whoever's reading, like everything here: write it the way you'd say it to them. */
+/**
+ * The front page's paragraph, right under "Building software that feels obvious". Said to whoever's
+ * reading, the way you'd say it to them across a table: something they've been through themselves, and
+ * then what I do about it. No employer in it (that's in Experience) and no numbers.
+ */
 export const DECK =
-  'Hi, I’m Tejal. The nicest thing you can say about something I made is “oh, that was easy.” It never was, but that’s my problem, not yours. I build AI and software at BCI, one of Canada’s largest investors, for people making decisions with very real money.';
+  'Hi, I’m Tejal. You know that hotel shower where you turn everything and it’s still freezing? Most software is that shower. I build the other kind. There’s AI in the walls, a lot of clever plumbing, and all you notice is that the water’s warm.';
 
-/** The Profile's paragraph. It carries straight on from the headline over it, "I like knowing how things work". */
+/**
+ * The Profile's paragraph. It carries straight on from the headline over it, "I like knowing how things
+ * work", and hands over to the three questions under it. It's about me, so nothing I've made is in it.
+ */
 export const STORY =
-  'The quickest way to find out is to break them. So I built the heart of a database from scratch, then crashed it 592 times to see what it would lose. (Nothing.) At work I built an AI that fixes broken tests, then a second one to make sure the first isn’t cheating. I’m much nicer to people.';
+  'Which makes AI a funny thing to fall for: it works, and nobody on earth can fully tell you why. So I poke it, try to trick it, and mark its homework like a very suspicious teacher. When it surprises me, that’s a good day. When I find out why, that’s a better one. (I’m like this about buses, race cars and sandwiches too. You’ll see.)';
 
 /**
  * Three questions, and what each one turned into: [the question, its name, where it is,
- * the answer]. An answer has the name in it, once: that's the link. `{days}` is bide's streak.
+ * the answer, and what the * in the question's about, if it has one]. An answer has the name in it, once: that's the link. `{days}` is bide's streak.
  * Each has a figure of its own in src/press/Asked.jsx. One hook and two short sentences, for somebody
  * who's never heard of it: enough to want to click, and no word they'd have to look up.
  */
 export const QUESTIONS = [
   ['Your bus is two minutes away. Is it, though?', 'bide', 'https://bide.tgoyal.me',
     'bide puts every bus in Victoria on a live map and makes its own guess. It’s beaten the official one {days} days in a row.'],
-  ['Can you out-think an AI at 300 km/h?', 'pitwall', 'https://pitwall.tgoyal.me',
-    'Stop for new tyres at the wrong moment and you’ve lost the race. pitwall puts you up against an AI that’s very good at picking the right one.'],
+  // 378 km/h: Bottas's Williams in qualifying at Baku, 2016, by the team's own telemetry (williamsf1.com; Pirelli says the
+  // same). In a race it's 372.5, Mexico the same year. The AI: 0.6 ms for the whole grid, 9.4 s a call for a 70-billion
+  // language model on the same decisions (pitwall's README), and 378 km/h for 9.4 s is 987 m
+  ['Can you out-think an AI at 378* km/h?', 'pitwall', 'https://pitwall.tgoyal.me',
+    'It’s Formula 1, and you pick when to stop for tyres. pitwall’s AI weighs up every car in the race and decides in 0.0006 seconds. A chatbot took nine, and by then you’re a kilometre down the road.',
+    'The fastest a Formula 1 car has ever gone on a race weekend. Bottas, Baku, 2016.'],
   ['What if your budget talked back?', 'dime', 'https://dime.tgoyal.me',
     'Text dime what you spent, the way you’d text a friend. It keeps the books, and it has opinions about your $16 sandwich.'],
 ];
