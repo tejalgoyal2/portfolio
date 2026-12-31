@@ -1,7 +1,7 @@
 // The picture people see when they share the link: node scripts/og/make.mjs
 //
 // Only type, nothing off the page and nothing in 3D (Tejal, 2026-12-25), and only who, what and
-// where: my name, what I do, that it's my website, and its address. No headline (2026-12-30).
+// where: my name, what I do, and the address. No headline, and nothing saying it's a website (2026-12-30).
 // The name steps down along a cut from corner to corner, the way the opening does it: ink on
 // paper above it, paper on ink below, the halves a hair out of line. It has to work at the size
 // of a thumbnail in a chat, so the name's as big as it goes and there's nothing else to look at.
@@ -39,11 +39,9 @@ body{width:1200px;height:630px;overflow:hidden;position:relative;background:${pa
 .low .name{transform:translate(${slide}px,${(-slide * tilt).toFixed(2)}px)}
 .small{position:absolute;font:700 26px/1.35 Data;letter-spacing:.1em;text-transform:uppercase}
 .what{right:52px;top:46px;text-align:right;color:${ink}}
-.kind{left:52px;bottom:42px;color:${paper}}
-.at{right:52px;bottom:40px;font-size:35px;line-height:1;letter-spacing:.01em;text-transform:none;color:${red}}
+.at{left:52px;bottom:44px;font-size:35px;line-height:1;letter-spacing:.01em;text-transform:none;color:${red}}
 </style><body>${half('top')}${half('low')}
 <p class="small what">Software<br>and AI<br>engineer</p>
-<p class="small kind">Personal<br>website</p>
 <p class="small at">tgoyal.me</p></body>`;
 const b = await chromium.launch({ channel: 'chrome' });
 const card = await b.newPage({ viewport: { width: 1200, height: 630 } });
