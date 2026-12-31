@@ -4,6 +4,7 @@ import { pointer } from '../life/pointer';
 import { prefs } from '../life/prefs';
 import { scroll } from '../life/scroll';
 import { onLayout } from '../life/layout';
+import { OVER_UI } from '../life/paper';
 import { handHTML } from '../life/hand';
 import { afterPrint } from '../life/idle';
 import { found, isFound } from '../life/discover';
@@ -315,7 +316,7 @@ export default function Bug() {
     };
     // on it, that's it; beside it, it jumps
     const press = (e) => {
-      if (!on || !alive || e.button || e.target.closest?.('a, button')) return;
+      if (!on || !alive || e.button || e.target.closest?.(`a, button, ${OVER_UI}`)) return;
       // (measured now, so it's exactly what the crosshair's centre is over)
       const r = zone.getBoundingClientRect();
       const far = Math.hypot(e.clientX - r.left - b.x, e.clientY - r.top - b.y);

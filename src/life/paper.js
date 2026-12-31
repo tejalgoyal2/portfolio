@@ -18,8 +18,13 @@ const SOLID = [
 // Text: only the lines themselves are content — the bare paper beside a short
 // line, or round a headline, is still paper you can press.
 const WORDS = 'p, h1, h2, h3, h4, li, dt, dd, blockquote, figure, .kinetic';
-/** Page furniture that floats over the cube: it takes its own clicks. */
-export const OVER_UI = '.running-head, [data-ui]';
+/**
+ * What's over the page, and not the page: furniture that floats on the cube, and anything that opens on
+ * top of it all (the recruiter view, the resume, a certificate, the duck's chat). A press on those is
+ * theirs. The page underneath never hears of it, wherever on them it lands: no ripple, no turn of the
+ * cube that happens to be under there, nothing saved up for when they close.
+ */
+export const OVER_UI = '.running-head, [data-ui], dialog, [role="dialog"]';
 const DECOY = '.about-pq-ghost, [aria-hidden="true"]:not(.kh-set):not(.kh-set *)';
 const range = typeof document !== 'undefined' ? document.createRange() : null;
 
@@ -107,7 +112,6 @@ export function startPaperPress() {
     if (html.classList.contains('press-booting')) return;
     const touch = e.pointerType === 'touch';
     if (!touch && e.button !== 0) return;
-    // the running head and its Page settings card sit above everything: a click there is theirs, never the cube's
     if (e.target.closest?.(OVER_UI)) return;
     const face = bus.cubeAt?.(e.clientX, e.clientY) || null;
     if (!face && !isEmptyPaper(e.target, e.clientX, e.clientY)) return;

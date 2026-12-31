@@ -6,7 +6,8 @@ import { gsap } from 'gsap';
  * listeners feeds it; everything else reads it inside its gsap.ticker
  * callback, so no module adds its own pointermove or rAF loop.
  *
- * A touch pointer is only `active` while the finger is down.
+ * A touch pointer is only `active` while the finger is down. Over a dialog it isn't: what's under
+ * one doesn't know there's a pointer about (src/life/paper.js says the same of a press).
  */
 export const pointer = {
   x: -1e4,
@@ -22,6 +23,7 @@ export const pointer = {
 };
 
 let started = false;
+const over = (e) => !!e.target.closest?.('dialog');
 
 export function startPointer() {
   if (started || typeof window === 'undefined') return;
@@ -48,7 +50,7 @@ export function startPointer() {
     'pointermove',
     (e) => {
       place(e);
-      pointer.active = pointer.type !== 'touch' || pointer.down;
+      pointer.active = (pointer.type !== 'touch' || pointer.down) && !over(e);
       pointer.rest = 0;
       lastMove = performance.now();
     },
@@ -59,7 +61,7 @@ export function startPointer() {
     (e) => {
       pointer.down = true;
       place(e);
-      pointer.active = true;
+      pointer.active = !over(e);
       pointer.rest = 0;
     },
     { passive: true }
