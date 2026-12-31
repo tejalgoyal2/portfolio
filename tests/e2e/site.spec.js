@@ -214,13 +214,20 @@ test('profile: a paragraph, what I like, education, three questions with a figur
   const about = page.locator('.about');
   await expect(about.locator('.about-standfirst')).toHaveText(STORY);
   await expect(about.locator('.about-col--story .about-aside')).toContainText('math & quantum physics');
-  await expect(about.locator('.asked-a a')).toHaveText(['bide', 'pitwall', 'dime']);
-  await expect(about.locator('.asked-a a').first()).toHaveAttribute('href', 'https://bide.tgoyal.me');
+  await expect(about.locator('.asked-a b')).toHaveText(['bide', 'Vancouver', 'pitwall', 'dime']);
   await expect(about.locator('.asked-one .fig')).toHaveCount(3);
   await expect(about.locator('.asked-a').first()).toContainText(/\d+ days in a row/);
-  // a * in a question has its note under the answer
-  await expect(about.locator('.asked-q').nth(1)).toHaveText('Can you out-think an AI at 378* km/h?');
-  await expect(about.locator('.asked-note')).toHaveText(/^\* .*Formula 1/);
+  await expect(about.locator('.asked-q').nth(1)).toHaveText('Can you out-think an AI at 378 km/h*?');
+  // the figure, the question and the answer are the way there. The paper round them isn't
+  const goes = await about.locator('.asked-one').first().evaluate((el) => {
+    const at = (x, y) => document.elementFromPoint(x, y)?.closest('a')?.href ?? null;
+    const box = (q) => { const r = document.createRange(); r.selectNodeContents(el.querySelector(q)); return [...r.getClientRects()].filter((b) => b.width > 20)[0]; };
+    el.scrollIntoView({ block: 'center' });
+    const [all, fig, q, a, van] = [el.getBoundingClientRect(), el.querySelector('svg').getBoundingClientRect(), box('.asked-q a'), box('.asked-a a'), box('.asked-a a + a')];
+    const mid = (b) => at(b.left + b.width / 2, b.top + b.height / 2);
+    return [mid(fig), mid(q), mid(a), mid(van), at(all.left + 20, fig.bottom + (q.top - fig.bottom) / 2), at(all.left + 20, all.bottom + 6)];
+  });
+  expect(goes).toEqual(['https://bide.tgoyal.me/', 'https://bide.tgoyal.me/', 'https://bide.tgoyal.me/', 'https://bide-vancouver.tgoyal.me/', null, null]);
   // pointed at, a figure runs, and when you leave it finishes what it was doing
   const bus = about.locator('.asked-one').first();
   await bus.scrollIntoViewIfNeeded();
@@ -447,11 +454,14 @@ test('writing: the plane flies the posts in once, lets go, and they crawl on', a
   const x = await page.locator('.opdesk-card').first().evaluate((c) => c.getBoundingClientRect().left);
   expect(x).toBeLessThan(await page.evaluate(() => innerWidth));
   expect(await page.evaluate(() => sessionStorage.getItem('press-towed'))).toBe('1');
-  // one way all along, never stopping and never turning over
+  // one way all along: in fast, slower across the middle, and away. It never stops or turns over
   const flight = await page.evaluate(() => window.__flight);
   expect(flight.every(([t, x], i) => !i || t === flight[i - 1][0] || x < flight[i - 1][1])).toBe(true);
   expect(Math.max(...flight.map(([, , up]) => Math.abs(up)))).toBeLessThan(12);
-  expect(flight.at(-1)[0] - flight[0][0]).toBeLessThan(4000);
+  expect(flight.at(-1)[0] - flight[0][0]).toBeLessThan(5000);
+  const across = (from, to) => { const of = flight.filter(([, x]) => x < from && x > to); return (of[0][1] - of.at(-1)[1]) / (of.at(-1)[0] - of[0][0]); }; // px a ms
+  const W = await page.evaluate(() => innerWidth);
+  expect(across(W * 0.62 - 180, W * 0.5 - 180)).toBeLessThan(0.5 * across(W * 0.2 - 180, -180));
   // picked up straight after, it moves with the pointer, never a whole set of posts along
   const card = page.locator('.opdesk-card').first();
   const wrap = await page.locator('.opdesk-strip-wrap').boundingBox();
@@ -876,7 +886,7 @@ test('headings: each does its thing for as long as it’s pointed at, and is as 
   expect(errors).toEqual([]);
 });
 
-test('headings: the profile’s shows how a letter’s drawn; in the skills’ the I knocks BUILD, and a click fills it up, level', async ({ page }) => {
+test('headings: the profile’s shows how a letter’s drawn; in the skills’ the I knocks BUILD, and a click empties it and pours it full, level', async ({ page }) => {
   const errors = await open(page);
   await scrollTo(page, '[data-section="about"]', -60);
   const guides = page.locator('.about-headline .kh-guides');
@@ -891,23 +901,47 @@ test('headings: the profile’s shows how a letter’s drawn; in the skills’ t
   const letter = page.locator('.about-headline .kh-char');
   await letter.nth(8).dblclick();
   await expect(page.locator('.about-headline .is-picked')).toHaveText([...'knowing']);
-  const widths = await guides.locator('.kh-sum b').allTextContents();
-  const sum = +(await guides.locator('.kh-sum strong').textContent()).replace(/\D/g, '');
-  expect(Math.abs(widths.reduce((n, w) => n + +w, 0) - sum)).toBeLessThan(widths.length); // (each is rounded)
-  const ducks = parseFloat(await guides.locator('.kh-ducks').textContent());
-  await expect(guides.locator('.kh-flock i.is-up')).toHaveCount(Math.ceil(ducks));
-  await letter.nth(8).click({ clickCount: 3 });
-  await expect(guides.locator('.kh-flock i.is-up')).not.toHaveCount(Math.ceil(ducks));
+  // in ducks: they walk in, and say how many when they're all there
+  const said = guides.locator('.kh-ducks');
+  await expect(said).toHaveText(/^\d+\.\d ducks$/, { timeout: 4000 });
+  const ducks = parseFloat(await said.textContent());
+  const long = await letter.evaluateAll((all) => { const of = all.filter((l) => l.matches('.is-picked')); return (of.at(-1).getBoundingClientRect().right - of[0].getBoundingClientRect().left) / parseFloat(getComputedStyle(of[0]).fontSize); });
+  expect(Math.abs(ducks - long / 0.3)).toBeLessThan(0.15);
+  // let go of with the pointer still on it, it's the letter under it again, at once
+  await page.waitForTimeout(600); // (or it's a third click)
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator('.about-headline .is-picked')).toHaveCount(0);
+  await expect(guides).toHaveClass(/is-on/);
+  await expect(guides).not.toHaveClass(/is-sum/);
+  await expect(guides.locator('em')).toHaveText(/^w \d+$/);
+  // three times is all of it, and a fourth is none
+  await letter.nth(8).click({ clickCount: 3, delay: 20 });
+  await expect(page.locator('.about-headline .is-picked')).toHaveCount(await page.locator('.about-headline :is(.kh-char, .kh-space)').count());
+  await page.mouse.down({ clickCount: 4 });
+  await page.mouse.up({ clickCount: 4 });
+  await expect(page.locator('.about-headline .is-picked')).toHaveCount(0);
+  await expect(guides).toHaveClass(/is-on/);
+  // pressed on where it's selected, it's a new selection from there, and not a thing to drag
+  await page.waitForTimeout(600);
+  await letter.nth(8).dblclick();
+  await page.waitForTimeout(600);
+  const [w, k] = [await letter.nth(8).boundingBox(), await letter.nth(13).boundingBox()];
+  await page.mouse.move(w.x + 3, w.y + w.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(k.x + k.width / 2, k.y + k.height / 2, { steps: 6 });
+  await page.mouse.move(k.x + k.width - 2, k.y + k.height / 2);
+  await page.mouse.up();
+  await expect(page.locator('.about-headline .is-picked').first()).toHaveText('w');
   await page.locator('.about-standfirst').click();
   await expect(page.locator('.about-headline .is-picked')).toHaveCount(0);
   await expect(guides).not.toHaveClass(/is-on/);
-  await expect(guides.locator('.kh-flock i.is-up')).toHaveCount(0);
 
   await scrollTo(page, '[data-section="skills"]', -60);
   await page.waitForTimeout(2200);
   const letters = page.locator('.skills-headline').first().locator('.kh-char');
   const places = () => letters.evaluateAll((all) => all.map((l) => { const r = l.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); }));
-  const level = () => letters.evaluateAll((all) => [...new Set(all.map((l) => l.style.backgroundSize))]);
+  const level = () => letters.evaluateAll((all) => [...new Set(all.map((l) => l.style.backgroundPosition.split(' ').at(-1)))]); // (how far down the solid part starts)
   const was = await places();
   // the I and BUILD's five, and nobody else
   const moved = () => letters.evaluateAll((all) => all.map((l, i) => (l.getAnimations().length ? i : -1)).filter((i) => i >= 0));
@@ -918,10 +952,10 @@ test('headings: the profile’s shows how a letter’s drawn; in the skills’ t
   expect(await places()).toEqual(was);
   await letters.nth(6).click();
   await page.waitForTimeout(700);
-  expect(await level()).toHaveLength(1); // the same all the way across
-  expect((await level())[0]).toMatch(/^100% /);
+  expect(await level()).toHaveLength(1); // the same all the way across, wherever it was clicked
+  expect(parseFloat((await level())[0])).toBeGreaterThan(0.6 * was[0][3]); // and nearly empty
   await page.mouse.move(5, 895);
-  await expect.poll(level, { timeout: 4000 }).toEqual(['']);
+  await expect.poll(level, { timeout: 6000 }).toEqual(['']);
   await expect.poll(moved, { timeout: 4000 }).toEqual([]);
   expect(await places()).toEqual(was);
   expect(errors).toEqual([]);
@@ -1099,13 +1133,14 @@ test('contact: the resume sits where the stamp was and opens over the page', asy
   await expect(win.locator('iframe')).toHaveCount(0);
 });
 
-test('contact: the email is spelled out, and only put together when it’s wanted', async ({ page }) => {
+test('contact: the email’s there as it is, on the page and on the plain one', async ({ page }) => {
   await open(page);
-  const mail = page.locator('.contact a', { hasText: '[at]' });
-  await expect(mail).toContainText('[dot]');
-  expect(await page.content()).not.toMatch(/mailto:[^"]*@/);
-  await mail.focus();
-  await expect(mail).toHaveAttribute('href', /^mailto:.+@.+\..+/);
+  const mail = page.locator('.contact .contact-line-link').first();
+  const address = (await mail.getAttribute('href')).replace('mailto:', '');
+  expect(address).toMatch(/^\S+@\S+\.\w+$/);
+  await expect(mail).toHaveText(`Email: ${address}`);
+  await page.goto('/agents');
+  await expect(page.locator('a[href^="mailto:"]')).toHaveText([address, address]); // at the top, and under Contact
 });
 
 test('the duck: it asks your name and remembers it, sends nothing anywhere, and can be sent away', async ({ page }) => {

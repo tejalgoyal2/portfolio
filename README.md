@@ -10,7 +10,7 @@ My personal site, set like a newspaper that notices you're there. Your cursor is
 
 - **An opening.** On a first visit, Zenitsu from Demon Slayer comes in and cuts my name in two. It's staged live on the page with the real letters, not played back as a video.
 - **A cube that solves itself.** Scrolling down solves it, one of four 17-turn solves, and scrolling up does nothing. Twist it all you like and it still gets solved by the end of the page. Then you can shuffle it.
-- **Headings that play.** Point at one. The first O in HOMEWORK is jelly: it spreads into a checkbox, bumps the rest of the word along and gets ticked. The Y in WHY shrugs and turns out to be a slingshot. Click WHAT I BUILD WITH and it fills up with ink.
+- **Headings that play.** Point at one. The first O in HOMEWORK is jelly: it spreads into a checkbox, bumps the rest of the word along and gets ticked. The Y in WHY shrugs and turns out to be a slingshot. Click WHAT I BUILD WITH and it empties like a glass of ink and gets poured full again. Double-click a word of I LIKE KNOWING HOW THINGS WORK and ducks walk in along the top to tell you how long it is.
 - **Project tiles that turn over.** Each lead project is a case file in real CSS 3D that flips to its full story in a wave of little scales, a different wave for each one.
 - **Certificates drawn by equations.** Each certificate and award has an equation of its own, drawn live, with one number you can change.
 - **A gratitude sheet.** Stamp a word you're grateful for anywhere on the sheet, anonymously, up to three a day. Turnstile, Workers AI moderation and D1 run it on Cloudflare's free plan.

@@ -125,18 +125,23 @@ by the browser. What hides them on the way is a clip that's only there with `.is
 |---|---|---|---|
 | about | `inspect` | the lines a letter's drawn on, round the one you're over | selected, not clicked: see below |
 | projects | `sling` | the Y fires pebbles for as long as you're there, a breath after you get there and one between each (`THINKS`, `BREATH`) | one more, at once |
-| skills | `build` | the I swings over and knocks BUILD | empties, and fills with ink, level all the way across. (The knock is `transform`, the ink is only paint: both can be going) |
+| skills | `build` | the I swings over and knocks BUILD | it's one glass of ink: it empties and it's poured full again, level all the way across wherever it was clicked, with waves on it. Clicked while it's at it, it sloshes. (Only paint: the letters' own background, so nothing's laid over them. The I keeps still meanwhile) |
 | certificates | `check` | the O's a box, and gets ticked | (nothing) |
 | experience | `tally` | a tally, stroke by stroke | (nothing) |
 | writing | `duck` | BEHIND ducks under the line | (nothing) |
 | contact | `quote` | somebody opens and closes a quotation | one shove, and it's jelly |
 
-**Selecting the Profile's headline** measures it. `selectionchange` works out which letters are in it, gives them
-`.is-picked` (they open into outlines; the browser's own highlight is off under `.is-ruled`, and the outline is shadows,
-because that's the only one `::selection` will draw) and writes the numbers: each letter's real width in thousandths of
-its size, what they add up to, and the length in ducks (`DUCK`, the drawing from `duckArt.js`, fetched the first time).
-The ducks stand up only on the headline's first line and only if the duck's on in Page settings. Two clicks is a word,
-three is all of it, and copying gives the words with their spaces.
+**Selecting the Profile's headline** measures it, in ducks and nothing else. `selectionchange` works out which letters are
+in it, gives them `.is-picked` (they open into outlines; the browser's own highlight is off under `.is-ruled`, and the
+outline is shadows, because that's the only one `::selection` will draw), the lines go round what's selected, and
+`src/life/ducks.js` (fetched the first time) walks ducks in from the left end till the first one's at the right. They're
+the corner duck's own drawing and walk (`duckArt.js`), painted on one small canvas that only runs while they're walking.
+
+- The lines are always round something while you're on it: the letter under the pointer, or what's selected. Letting go of
+  a selection asks the page what's under the pointer (`under`), since it may not have moved.
+- A press on what's selected starts a new selection from there (`press`, `pull`): left alone, a browser would pick the
+  text up to be dragged. Two clicks is a word, three is all of it, four is none, and copying gives the words with their spaces.
+- The duck off in Page settings: it says how many units instead.
 
 Nothing is swapped for another character, and no letter turns over: both were tried, and looked bad.
 
@@ -158,7 +163,7 @@ long as it's on the page. And ask an element for its size in `onLayout`, never i
 
 | Section (`data-section`) | Ground | In the menu | What else lives there |
 |---|---|---|---|
-| hero, about | paper | **Home** (one entry, `MENU`) | the cube's first home, the car on the rule, the three figures (`Asked.jsx`) |
+| hero, about | paper | **Home** (one entry, `MENU`) | the cube's first home, the car on the rule, the three figures (`Asked.jsx`: the drawing, the question and the answer are links, the space round them is paper) |
 | projects | paper | Projects | the bug, the slingshot |
 | skills | paper | Skills | the icons that turn into the words (`skillArrive.js`): nothing of a word shows before |
 | certificates | paper | Certificates | |
@@ -189,8 +194,11 @@ and draws it (`cube-view.js`, `solid.js`). The rest of the page only talks to it
   stops, and `gsap.ticker` sleeps while it's up. So does the page's scroll bar (`html.is-covered`), and the body is held
   at the width it had, so nothing under it moves. Any other dialog only hides the bar's colour (`base.css`).
 - `DECK` and `STORY` (`lines.js`) are the page's and the plain page's. What only has room for one line (`llms.txt`, the
-  structured data, `resume.json`) says `PROFILE.summary`. A `*` in a question has a note (its fifth part), and the machines
-  get it without the `*`.
+  structured data, `resume.json`) says `PROFILE.summary`. A `*` in a question is only a wink: it's explained nowhere, and
+  the machines get it without.
+- My email is `EMAIL` in `lines.js`, plain, everywhere. In HTML that Cloudflare serves it's between `email_off` comments,
+  or Cloudflare would swap it for "[email protected]". A skill used at work says "at work" (`skills.js`): the MCP server
+  counts that for more.
 - **Page settings** has to fit a phone with the browser's bars up (375 by 550) without scrolling. There's a test.
 - **Change `src/data/*` →** the page, the plain page, `agents.md`, `llms.txt`, `resume.json`, the structured data and
   the MCP server all change with it, and my GitHub profile reads the MCP server's project list. `npm test` says if a
@@ -221,14 +229,15 @@ A file of its own (`Duck.jsx`), last to arrive. It's either waiting on one timer
 ## The plane
 
 `Blog.jsx` flies it and moves the row from one number, so they can't disagree; `tow.js` only draws. It's off to the right
-with the whole row behind it till the row's top edge comes onto the screen, and by then it's flying: one speed, one way,
-nothing that starts or stops while you look, and no loop. It lets go when the row can get home by itself (`HOMING`), and
-climbs a little on its way out. Three seconds, all in. Once a visit (`press-towed`): scroll away in the middle and it's
-been, and the cards are home when you're back. Taking hold of the row, or tabbing to a card, makes it let go. On a phone,
-with reduced motion, or if the row's on the screen when the page loads, the cards are simply there.
+with the whole row behind it till there's room on the screen for all of it, and by then it's flying: in fast, slow across
+the middle so you can see what it is, then away. Its speed is only a matter of where it is (`PACE`, `paceAt`), so there's
+no moment it starts, stops or brakes, and no loop. The rope hangs loose while it's slow (`SLACK`). It lets go when the row
+can get home by itself (`HOMING`), and climbs a little on its way out. Once a visit (`press-towed`): scroll away in the
+middle and it's been, and the cards are home when you're back. Taking hold of the row, or tabbing to a card, makes it let
+go. On a phone, with reduced motion, or if the row's on the screen when the page loads, the cards are simply there.
 
-The cards hang from the string and swing whenever the row's speed changes, whoever changed it (`swing` in `Blog.jsx`).
-That's `rotate` and `translate` on them; their tilt under the pointer is `transform`, so neither undoes the other.
+The cards don't swing, whatever the row does. Pointed at, one leans and lifts exactly as a project's tile does
+(`Story.jsx`): change one, look at the other.
 
 ## Remembered
 

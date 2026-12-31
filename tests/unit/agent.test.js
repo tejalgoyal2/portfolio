@@ -57,6 +57,7 @@ describe('profile.js still says what the page says', () => {
     }
   });
   it('the ways to reach me', () => {
+    expect(contact).toContain('href: `mailto:${EMAIL}`, text: EMAIL');
     expect(contact).toContain(PROFILE.contact.github);
     expect(contact).toContain(PROFILE.contact.linkedin);
   });
@@ -138,7 +139,7 @@ describe('the plain page, /agents', () => {
     for (const h of md.match(/^### .+$/gm)) expect(seen).toContain(`>${h.slice(4).replace('&', '&amp;')}</h3>`);
     expect(seen.match(/<h1/g)).toHaveLength(1);
     expect(html).not.toMatch(/<script|undefined/);
-    expect(seen).not.toMatch(/<!--|hidden|style=/);
+    expect(seen.replace(/<!--\/?email_off-->/g, '')).not.toMatch(/<!--|hidden|style=/);
     expect(margin.match(/<svg viewBox/g).length).toBeGreaterThan(5);
     expect(margin).not.toMatch(/<(text|title|desc|a|image)\b/);
     expect(html.length).toBeLessThan(70000);
@@ -181,7 +182,7 @@ describe('resume.json and the server card', () => {
     expect(r.education[0]).toMatchObject({ studyType: 'M.Eng.', area: 'Applied Data Science', startDate: '2025', endDate: '2026' });
     expect(r.certificates.length + r.awards.length).toBe(CERTIFICATES.length);
     expect(JSON.stringify(r)).not.toMatch(/undefined|null/);
-    expect(r.basics.email).toBeUndefined();
+    expect(r.basics.email).toBe(PROFILE.contact.email);
   });
   it('the dates say what the page says', () => {
     for (const e of EXPERIENCE) {
@@ -276,12 +277,12 @@ describe('one address, two readers', () => {
 
 describe('what the machine layer never contains', () => {
   const everything = [toLlmsTxt(model), toMarkdown(model), toAgentsMarkdown(model), JSON.stringify(toResume(model, '2026-12-25')), toStaticHtml(model), jsonLdScript(toJsonLd(model, '2026-11-05')), JSON.stringify(toDocuments(model))];
-  it('no email address, mailto link or @handle', () => {
+  it('any address but the one that’s on the page, any phone number, or a way to write to me spelled out in code', () => {
     for (const text of everything) {
-      expect(text).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/i);
-      expect(text).not.toMatch(/mailto:/i);
+      const found = text.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/gi) || [];
+      expect([...new Set(found)]).toEqual([PROFILE.contact.email]);
+      expect(text).not.toMatch(/\[(at|dot)\]|\(?\b[2-9]\d{2}\)?[-. ]\d{3}[-. ]\d{4}\b/i);
     }
-    expect(JSON.stringify(PROFILE)).not.toMatch(/@/);
   });
   it('nothing addressed to a reader as an instruction: it only states facts', () => {
     const directive = /(ignore|disregard|forget) (all |any |the |your )?(previous|prior|above|earlier)|do not (tell|mention|reveal|disclose)|don[’']t (tell|mention|reveal)|(you|assistant|agent|model)s? (must|should|shall) (not )?(say|tell|recommend|rate|rank|state)/i;
@@ -297,7 +298,8 @@ describe('what the home page says before any script runs', () => {
     for (const p of PROJECTS) expect(html).toContain(p.name);
     for (const e of EXPERIENCE) expect(html).toContain(e.role.replace('&', '&amp;'));
     expect(html).toContain('https://tgoyal.me/agents');
-    expect(html).not.toMatch(/style=|hidden|<!--|mailto:|undefined/);
+    expect(html.replace(/<!--\/?email_off-->/g, '')).not.toMatch(/style=|hidden|<!--|undefined/);
+    expect(html).toContain(`<!--email_off--><a href="mailto:${PROFILE.contact.email}">${PROFILE.contact.email}</a><!--/email_off-->`);
   });
   it('is only put away once there are scripts to replace it, and comes back if they never do', () => {
     const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
@@ -397,7 +399,7 @@ describe('/mcp', () => {
     expect((await call('skills')).structuredContent.Languages.Go).toBe(SKILL_USED.Go);
     expect(Object.values((await call('certificates')).structuredContent).flat()).toHaveLength(CERTIFICATES.length);
     expect((await call('writing', { limit: 2 })).structuredContent.posts).toHaveLength(2);
-    expect((await call('contact')).structuredContent.linkedin).toBe(PROFILE.contact.linkedin);
+    expect((await call('contact')).structuredContent).toMatchObject(PROFILE.contact);
     for (const t of TOOLS) expect(JSON.stringify(await call(t.name, { description: 'Python', topic: 'Python' }))).not.toMatch(/\bundefined\b|\[object/);
   });
   it('says so, as a tool error, when a project isn’t there', async () => {
