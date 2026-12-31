@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import KineticHeadline from '../press/KineticHeadline';
 import Resume from '../press/Resume';
+import { EMAIL } from '../data/lines';
 import { onSeen } from '../life/seen';
 import RoadCar from '../press/RoadCar';
 import GratefulFor from '../press/GratefulFor';
@@ -28,18 +29,13 @@ import linkedinIcon from '../life/brands/linkedin.svg?url';
  * `contact--anim` (which hides the blocks in CSS), and they come back as soon as
  * any of the heading shows (src/life/seen.js): never a blank red screen.
  */
-// (the address is only ever put together when somebody goes for it, so it isn't lying about in
-// the page for whatever collects them)
-const ADDRESS = ['itejalgoyal', 'gmail', 'com'];
 const LINKS = [
-  { name: 'Email', mail: true, href: '#contact', text: `${ADDRESS[0]} [at] ${ADDRESS[1]} [dot] ${ADDRESS[2]}`, icon: gmailIcon },
+  { name: 'Email', href: `mailto:${EMAIL}`, text: EMAIL, icon: gmailIcon },
   { name: 'GitHub', href: 'https://github.com/tejalgoyal2', text: 'github.com/tejalgoyal2', icon: githubIcon, external: true },
   { name: 'LinkedIn', href: 'https://www.linkedin.com/in/tejalgoyal', text: 'linkedin.com/in/tejalgoyal', icon: linkedinIcon, external: true },
 ];
 
-const mailTo = (e) => (e.currentTarget.href = `mailto:${ADDRESS[0]}@${ADDRESS[1]}.${ADDRESS[2]}`);
-const going = ({ mail, external }) =>
-  mail ? { onPointerDown: mailTo, onFocus: mailTo, onClick: mailTo } : external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+const going = ({ external }) => (external ? { target: '_blank', rel: 'noopener noreferrer' } : {});
 
 export default function Contact() {
   const rootRef = useRef(null);
