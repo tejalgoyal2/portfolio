@@ -135,6 +135,34 @@ export function hop({ x, way }, { by = 0, size, turn = false }) {
   };
 }
 
+/** On the spot, a few of them, each a bit lower than the last: pleased about something. */
+export function hops({ x, way }, { n = 3, size }) {
+  const each = 330;
+  let last = n;
+  return {
+    get ms() {
+      return last * each;
+    },
+    end: x,
+    cut(t) {
+      last = Math.min(last, Math.floor(t / each) + 1);
+    },
+    at(t) {
+      const i = Math.min(last - 1, Math.floor(t / each));
+      const s = clamp(t / each - i);
+      const air = clamp((s - 0.16) / 0.7);
+      const high = 1 - i * 0.2;
+      const foot = [0, 0, 26 * sin(PI * air)];
+      // down on its knees as it lands, and up off them into the next: one dip, not two
+      const [up, down] = [i ? (s + 0.14) / 0.3 : s / 0.16, i < last - 1 ? (s - 0.86) / 0.3 : (s - 0.86) / 0.14];
+      const knees = s < 0.16 ? up : s > 0.86 ? down : 0;
+      return { x, way, lift: size * 0.34 * high * air * (1 - air), sink: 3 * high * sin(PI * clamp(knees)), lean: (i % 2 ? -3 : 3) * sin(PI * air), a: foot, b: foot };
+    },
+  };
+}
+/** Its tail end goes from side to side, quick and small, the way they do out of the water. */
+export const wag = () => ({ ms: 1050, at: (t) => ({ lean: -4 * sin(PI * clamp(t / 1050)) + 3.4 * sin(t / 27) * sin(PI * clamp(t / 1050)), sink: 1.6 * sin(PI * clamp(t / 1050)) }) });
+
 const over = (ms, key, stops) => {
   const at = track(stops);
   return () => ({ ms, at: (t) => ({ [key]: at(t / ms) }) });

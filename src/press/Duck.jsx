@@ -3,7 +3,7 @@ import { found, isFound } from '../life/discover';
 import { onPrefsChange, prefs } from '../life/prefs';
 import { onCue } from '../life/setting';
 import { local, parsed, session } from '../life/store';
-import { DUCK, ENTER, STILL, dip, hm, hop, rig, settle, sit, walk, wear } from './duckArt';
+import { DUCK, ENTER, STILL, dip, hm, hop, hops, rig, settle, sit, wag, walk, wear } from './duckArt';
 import { ABOUT, ASIDES, CURSOR } from './duckLines';
 import { dealer, makeMind } from './duckMind';
 import '../styles/duck.css';
@@ -11,9 +11,11 @@ import '../styles/duck.css';
 /**
  * FOR WHOEVER WORKS ON THE DUCK NEXT
  *
- * What it is: a duck that lives in the bottom-left corner. Mostly it stands there. Now and then it
- * goes for a short walk, has a look at something on the ground, or a nap; once in a while it puts
- * a hat on and does the moonwalk. Click it and you're in its head: a thought you can type into. It
+ * What it is: a duck that lives in the bottom-left corner, and gets on with things. Every few
+ * seconds it does one of them: a few hops, a short walk, a shake of its tail, a look at something on
+ * the ground, a nap; and quite often it puts a hat on and does the moonwalk. (It mostly stood there
+ * at first, and every scroll started its wait again, so whoever was reading never saw it move.
+ * Tejal, 2026-12-30.) Click it and you're in its head: a thought you can type into. It
  * asks your name, and remembers it when you're back.
  * To add a line: src/press/duckLines.js. How it picks one: duckMind.js. The drawing, and how each
  * thing it does goes: duckArt.js. To add something it does: a function in ACTS that starts it, and
@@ -33,6 +35,7 @@ const READ = 'a, button, input, p, li, dl, h1, h2, h3, h4, figure, .opdesk-card,
 const HOME = 5; // px from the edge
 const FAR = 84; // px, the longest walk
 const TAP = 10; // px a press can wander and still be a click
+const LULL = [2200, 4800]; // ms it stands about for, between one thing and the next
 
 // who it's talking to, and when they were last here
 const KEY = 'press-duck';
@@ -118,10 +121,10 @@ export default function Duck() {
       raf = doing ? requestAnimationFrame(frame) : 0;
       if (!raf) after();
     };
-    const rest = (ms = rnd(7000, 15000)) => {
+    const rest = (ms = rnd(...LULL)) => {
       if (raf) return; // (it'll get to that)
       clearTimeout(next);
-      if (!held()) next = setTimeout(live, shifted ? 900 : ms);
+      if (!held()) next = setTimeout(live, shifted ? 700 : ms);
     };
     const go = (moves, then = () => rest()) => {
       if (prefs.reduced) return;
@@ -167,11 +170,15 @@ export default function Duck() {
       },
       // backwards, in a hat, for no reason it's ever given
       moonwalk() {
-        const far = size() * rnd(1, 1.35);
-        const by = [-far, far].find((d) => pose.x + d >= HOME - 2 && pose.x + d <= wide() + 12 && clear(pose.x, pose.x + d));
+        // (as far as there's room for: it'll do a short one sooner than not do it)
+        const by = [1.35, 1, 0.7].flatMap((k) => [-k * size(), k * size()]).find((d) => pose.x + d >= HOME - 2 && pose.x + d <= wide() + 12 && clear(pose.x, pose.x + d));
         if (!by) return false;
         go([turn(-Math.sign(by)), wear, on(by, true), settle]);
       },
+      hops: () => go([(p) => hops(p, { n: any([2, 3, 3, 4]), size: size() })]),
+      wag: () => go([wag, settle]),
+      // round once, in two goes
+      spin: () => go([turn(-Math.sign(pose.way)), turn(Math.sign(pose.way))]),
       dip: () => go([dip]),
       hm: () => go([hm]),
       look: () => go([turn(-Math.sign(pose.way))], () => (next = setTimeout(() => go([turn(-Math.sign(pose.way))]), 1400))),
@@ -185,7 +192,7 @@ export default function Duck() {
         });
       },
     };
-    const deal = dealer(['stroll', 'stroll', 'stroll', 'moonwalk', 'moonwalk', 'dip', 'look', 'hm', 'nap']);
+    const deal = dealer(['hops', 'hops', 'hops', 'moonwalk', 'moonwalk', 'moonwalk', 'stroll', 'stroll', 'stroll', 'wag', 'wag', 'spin', 'dip', 'look', 'hm', 'nap']);
 
     /** Out loud, if there's room for it where it's standing. */
     let asides = 0;
@@ -220,16 +227,14 @@ export default function Duck() {
 
     const live = () => {
       if (held()) return;
-      const checking = shifted;
       shifted = false;
       const to = spot();
       const inTheWay = over(pose.x) || pose.x > wide() + size() * 0.3;
       if ((inTheWay && pose.x > to + size() * 0.2) || (pose.x < 0 && to > 0)) return makeFor(to);
-      if (checking) return rest();
       blink();
       if (speak()) return;
-      for (let i = 0; i < 4; i++) if (ACTS[deal()]() !== false) return;
-      rest();
+      for (let i = 0; i < 5; i++) if (ACTS[deal()]() !== false) return;
+      ACTS.hops(); // (there's always room for that)
     };
 
     // ---- and what it stops for
