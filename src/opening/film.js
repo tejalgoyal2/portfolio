@@ -1,5 +1,5 @@
 import { token } from './colours';
-import { built, context, picture, program } from '../gl/webgl';
+import { built, context, picture, program, settled } from '../gl/webgl';
 import { pace } from '../life/pace';
 
 /**
@@ -17,28 +17,32 @@ import { pace } from '../life/pace';
  *            pieces: patches of his own colours, torn sideways by how fast he's going
  *   +3       the light tears off at the back and runs after him, and what it leaves is
  *            the cut: one line out of his sword, thick at him, a hair at the far end
- *   +5       he's skidding, and whole again a strip at a time, his coat coming up behind him.
+ *   +5       he's skidding, and whole again a strip at a time, his sword out behind him.
  *            Lightning in his wake, on every other frame
- *   there    day, and he's down on one knee with the sword still out: it's a cut from one
- *            shot to the next, and the light changing hides it. The line's red, and comes
- *            apart into dashes. Smoke
+ *   there    day. He goes on over his front foot and comes back, and his coat comes over after
+ *            him. The line's red, and comes apart into dashes. Smoke
+ *   flick    he whips the sword round, over his head, and its point's at the mouth of the sheath:
+ *            four drawings, and an arc of light off the end of it
  *
- * For a quarter of a second only his coat moves. Then he pushes the sword home, his arm
- * going with it, and lightning jumps out from behind him and opens a panel, the way a comic
- * leans in on what matters: the same hands doing the same thing, up close. A line of gold
- * light runs out from the guard, it clicks, and three frames go by that aren't like
- * the rest, for him and for the panel at once (a gold star on black, everything in red,
- * everything in ink). The panel's edge goes off like a shout, it snaps back to where it came
- * from, and only now does the name know it's been cut. He leaves the way he came: in pieces.
+ * It's one shot from one side, all of it: he never turns to look at anybody. Then he pushes
+ * the sword home, sparks coming off it, and lightning jumps out from behind him and opens a
+ * panel, the way a comic leans in on what matters: the same hands doing the same thing, up
+ * close. A line of gold light runs out from the guard, it clicks, and three frames go by that
+ * aren't like the rest, for him and for the panel at once (a gold star on black, everything in
+ * red, everything in ink). He takes the jolt of it, and his coat drops. The panel's edge goes
+ * off like a shout, it snaps back to where it came from, and only now does the name know it's
+ * been cut. He leaves the way he came: in pieces.
  *
  * There's no picture and no frame anywhere: he's been cut out of all of it.
  * clip.mp4 is his face, cropped to what's ever seen of it: his colours on the top
  * half, his outline, as a mask, on the bottom. him.mp4 is all of him, the same way, one
  * drawing after another (`drawings` takes them off it), and hands.webp the sword in his
  * hands: shut, and in two halves, so it can slide. He's never one picture being moved about:
- * whatever he's doing, he's a different drawing two or three frames later. What the footage
- * hasn't got is made out of what it has: his arm going home with the sword (docs/opening-tools
- * again), and `tear`, which pulls him apart in
+ * whatever he's doing, he's a different drawing two or three frames later. The footage has him
+ * like this only before he goes, so everything after is that drawing taken apart and put
+ * together again: his head, his hands, the sheath and the coat are the show's own, and the bare
+ * sword, the sleeve on his sword arm and how his weight shifts are drawn to go with them, off
+ * the show's own wide shot of it (docs/opening-tools/him). `tear` pulls him apart in
  * strips, with the ink lines gone. The light (LIGHT_FS) is one shape measured in pixels
  * from its own edge, so its core, its gold rim and its glow are always as sharp as the
  * screen. The rest (the dots he's printed in, the panels, the smoke, the
@@ -54,7 +58,7 @@ import { pace } from '../life/pace';
  */
 export const FPS = 24000 / 1001;
 // the frame each part starts on. (`scrape` is the sound of the blade, that has its own click in it: always 4 before `click`)
-export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 42, there: 51, hand: 57, slide: 60, scrape: 61, click: 65, close: 71.5, split: 74, off: 79, last: 93 };
+export const AT = { enter: 1, still: 10.5, look: 17, shut: 32, coil: 36, go: 42, there: 51, flick: 56, hand: 60, slide: 62, scrape: 63, click: 67, close: 73.5, split: 76, off: 81, last: 95 };
 // a frame with each thing there is to draw in it, for getting it all out before it's needed
 const EVERY = [AT.look + 5, AT.go + 0.4, AT.go + 2.5, AT.go + 6, AT.slide + 3, AT.click + 2.5];
 const FOV = 34;
@@ -62,17 +66,22 @@ const SLICES = 18; // the blocks of type are this many outlines deep
 const GOLD = [1, 0.776, 0.11];
 const COLD = [0.27, 0.87, 0.96]; // the blue in his lightning
 const WHITE = [1, 0.995, 0.965]; // the light itself
-// him.mp4 is every drawing of him, one a frame: first he's in profile, his coat coming up on the wind, and then he's
-// down on one knee, turned this way, putting the sword away while it drops. DOWN: which one's up, and from which frame
-// after he's stopped (his hand moves on every frame of film, his coat on every other, as it was drawn)
+// him.mp4 is every drawing of him, one a frame, always from the side: first with the sword in its sheath, his coat coming
+// up on the wind, and then with it out: he digs his heels in, whips it round, and puts it away. HOME: which of those is
+// up, and from which frame after `go`
 const PROFILE = 12;
-const DOWN = [0, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20.5, 23, 25.5];
-export const DRAWN = { count: PROFILE + DOWN.length, w: 720, h: 584 };
+const HOME = [5, 6, 7, 8, 9, 10.2, 11.5, 13, 14, 14.8, 15.6, 16.6, 19.6, 21.2, 22.8, 25, 27, 29, 31, 33.5];
+export const DRAWN = { count: PROFILE + HOME.length, w: 720, h: 584 };
 const TALL = DRAWN.h / DRAWN.w;
 // as shares of how wide he is, from his left, off the ground: his hands on the sword, the end of its sheath, his feet
 const POSE = { hands: [0.43, 0.357], tip: [0.93, 0.485], feet: [0.37, 0.93] };
-// down on his knee he doesn't fill the sheet. The guard, and the back of his coat at that height
-const KNEE = { sheet: 720 / 640, guard: [0.54, 0.484], back: 0.9 };
+// with the sword out there has to be room for it on the sheet, over his head and in front of him: how much more of a sheet,
+// and how much of it's in front. Where the point of the sword is while he holds it behind him, and the mouth of the sheath
+const OUT = { sheet: 1740 / 1440, front: 300 / 1440, tip: [0.872, 0.551], mouth: [0.444, 0.382] };
+// the way its point goes when he whips it round: up, over his head, and down into the sheath. And when it's at each of
+// those, in frames from `flick`, to be where the drawings have it
+const WHIP = [[0.875, 0.551], [0.79, 0.68], [0.65, 0.757], [0.44, 0.785], [0.225, 0.735], [0.215, 0.645], [0.32, 0.548], [0.44, 0.39]];
+const WHEN = [-0.6, -0.25, 0.1, 0.5, 0.85, 1.2, 1.65, 2.6];
 const SLOPE = '0.035'; // the cut climbs this much, going right (letterpress.js has the same line)
 const FACE = [0, 52 / 1080, 1328 / 1920, 784 / 1080]; // the part of the shot that's in clip.mp4: left, bottom, width, height
 // where each piece is in the shot (it's 1600 by 900), and on the sheet: x, y, w, h, x, y
@@ -87,6 +96,19 @@ const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const out = (t, n = 3) => 1 - (1 - clamp(t)) ** n;
 const both = (t) => ((t = clamp(t)), t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+/** Somewhere along a line through these points (0 to 1), and it's a smooth one. */
+const curve = (P, t) => {
+  const s = clamp(t) * (P.length - 1);
+  const i = Math.min(P.length - 2, Math.floor(s));
+  const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
+  const k = s - i;
+  return [0, 1].map((n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * k + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * k * k + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * k ** 3));
+};
+/** How far along that the point of the sword is by then, 0 to 1. */
+const whipped = (t) => {
+  const i = WHEN.findIndex((w) => w > t);
+  return i < 0 ? 1 : i ? (i - 1 + (t - WHEN[i - 1]) / (WHEN[i] - WHEN[i - 1])) / (WHEN.length - 1) : 0;
+};
 /** Out, a little too far, and back. */
 const over = (t, k = 1.5) => ((t = clamp(t)), 1 + (k + 1) * (t - 1) ** 3 + k * (t - 1) ** 2);
 const chance = (n) => {
@@ -122,14 +144,14 @@ void main(){u=position+.5;vec2 p=position*by;p.x+=lean*u.y*by.y;float c=cos(turn
 
 // him. `tear`: how far he's come apart (0 to 1), and which way this time. Each strip of him is
 // drawn out as far as it likes, back from his own front edge, and it's patches of colour, no line
-const HIM_FS = `${FS}${DOTS}${NOISE}${TONE}precision highp sampler2DArray;uniform sampler2DArray t;uniform vec2 size,plates,tear;uniform vec4 flat_,duo;uniform float which,clock;varying vec2 u;
+const HIM_FS = `${FS}${DOTS}${NOISE}${TONE}precision highp sampler2DArray;uniform sampler2DArray t;uniform vec2 size,plates,tear;uniform vec4 flat_,duo;uniform float which,clock,front;varying vec2 u;
 vec4 him(vec2 p,float l){vec2 q=step(vec2(0),p)*step(p,vec2(1));vec4 s=textureLod(t,vec3(p,which),l);return vec4(s.rgb/max(s.a,.004),s.a*q.x*q.y);}
 void main(){vec2 v=u;float a=1.,K=tear.x;
 if(K>.01){
 float r=floor(v.y*46.+4.*ns(vec2(v.y*13.,tear.y))),pull=.8*ns(vec2(v.y*10.5,tear.y*3.7))+.2*h2(vec2(r,tear.y));
-v.x=v.x*(1.+1.6*K)/(1.+K*(.1+1.5*pull*pull));
-v.x+=K*.028*(h2(vec2(r,tear.y+4.))-.5)*smoothstep(.0,.25,v.x);
-float hole=ns(vec2(v.x*4.2+tear.y*2.,v.y*17.))+.03*(1.-K)-K*.36*smoothstep(.15,.55,v.x);
+v.x=front+(v.x*(1.+1.6*K)-front)/(1.+K*(.1+1.5*pull*pull));
+v.x+=K*.028*(h2(vec2(r,tear.y+4.))-.5)*smoothstep(.0,.25,v.x-front);
+float hole=ns(vec2(v.x*4.2+tear.y*2.,v.y*17.))+.03*(1.-K)-K*.36*smoothstep(.15,.55,v.x-front);
 vec4 c=him(v,1.2+2.6*K);a=smoothstep(.40,.60,c.a)*smoothstep(-.012,.012,hole);if(a<.01)discard;
 vec3 k=mix(c.rgb,him(v,1.).rgb,1.-smoothstep(.15,.6,K));
 k=mix(k,k*1.18+vec3(.13,.09,.01),K);// (lit by what's behind him)
@@ -371,11 +393,12 @@ export const easing = (ms) => (ms <= 11 ? 1 : Math.max(LEAST, Math.sqrt(9 / ms))
 const GRID = [160, 4]; // how finely the name's cut up, so the wind can bend it
 const blank = (gl, w, h) => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 
-/** How wide he's ever seen, in dots: there's no use keeping his drawings bigger than that. */
+/** How wide he's ever seen, in dots: there's no use keeping his drawings bigger than that. (And where there isn't much memory, or no graphics card, half as much of it.) */
 const widest = () => {
+  const most = pace.level > 1 || navigator.deviceMemory <= 4 ? 512 : 680;
   const [W, H] = [window.innerWidth, window.innerHeight];
   const w = H > W * 1.05 ? W * 0.98 : Math.min(W * 0.335, H * 0.56);
-  return Math.min(DRAWN.w, Math.ceil((w * Math.min(1.5, window.devicePixelRatio || 1) * 1.15) / 8) * 8);
+  return Math.min(most, Math.ceil((w * Math.min(1.5, window.devicePixelRatio || 1) * 1.15) / 8) * 8);
 };
 /** Every drawing of him, off the film and onto a shelf of its own. It's a frame at a time, so there are two of the film, and each gives half. */
 async function drawings(gl, cel, quad, films) {
@@ -423,6 +446,7 @@ async function drawings(gl, cel, quad, films) {
   gl.deleteFramebuffer(desk);
   gl.deleteTexture(frame);
   gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+  await settled(gl);
   return shelf;
 }
 
@@ -491,7 +515,7 @@ export async function develop({ him, hands }) {
   const dry = shoot(kit, { video: { readyState: 0 }, name: nobody, scale: 0.05 });
   for (const f of EVERY) {
     dry.render(f);
-    await new Promise((r) => setTimeout(r));
+    await settled(gl);
   }
   dry.drop();
   return {
@@ -702,7 +726,7 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
     S.w = W * 0.98;
     Object.assign(S, { left: -W * 0.36, ground: line - S.w * 0.86 });
     F.w = W * 0.9;
-    Object.assign(F, { left: -W * 0.5, ground: line - F.w * 0.84, floor: line - F.w * 0.95 }); // (`floor`: for his knee)
+    Object.assign(F, { left: -W * 0.5, ground: line - F.w * 0.86 });
     RIGHT = [W * 0.05, -H * 0.03, D * 1.04, 0.03];
     LEFT = [0, H * 0.03, D, 0];
   } else {
@@ -711,10 +735,9 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
     S.ground = lineY(S.left + S.w * POSE.hands[0]) - S.w * POSE.hands[1];
     F.w = S.w * 0.84;
     F.left = name.x - W / 2 - F.w * 1.0;
-    F.ground = lineY(F.left + F.w * POSE.tip[0]) - F.w * POSE.tip[1];
-    F.floor = lineY(F.left + F.w * KNEE.guard[0]) - F.w * KNEE.guard[1];
+    F.ground = lineY(F.left + F.w * OUT.tip[0]) - F.w * OUT.tip[1];
     RIGHT = [W * 0.215, H * 0.01, D * 1.12, 0.05];
-    LEFT = [(F.left + right) / 2, H * 0.05, D * Math.max(1, ((right - F.left) * 1.1) / W), 0];
+    LEFT = [(F.left - F.w * 0.1 + right) / 2, H * 0.05, D * Math.max(1, ((right - F.left + F.w * 0.1) * 1.1) / W), 0]; // (his sword arm reaches out in front of him)
   }
   const near = D / LEFT[2];
   const between = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
@@ -722,7 +745,7 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
   const pass = (e) => (e < 0.7 ? 0 : e < 5 ? 0.86 * ((e - 0.7) / 4.3) ** 0.82 : 0.86 + 0.14 * out((e - 5) / 5.5, 2.4));
 
   // ---- him: one drawing at a time
-  const him = { on: false, over: false, at: [0, 0, 0], by: [1, 1], size: [1, 1], tear: [0, 0], plates: [1, 0.35], tone: 0.5, turn: 0, lean: 0, which: 0, flat_: [0, 0, 0, 0], duo: [0, 0, 0, 0] };
+  const him = { on: false, over: false, at: [0, 0, 0], by: [1, 1], size: [1, 1], tear: [0, 0], plates: [1, 0.35], tone: 0.5, turn: 0, lean: 0, which: 0, front: 0, flat_: [0, 0, 0, 0], duo: [0, 0, 0, 0] };
   /** Stand him somewhere: his left edge, the height of the ground, how wide. */
   const put = ({ left, ground: low, w, z = 0, dice = 0, tear = 0 }) => {
     const h = w * TALL;
@@ -732,9 +755,14 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
     him.by = [wide, h];
     him.size = [w, h];
     him.tear = [tear, dice];
+    him.front = 0;
   };
-  /** Down on one knee: the same, but he's not as wide as what he's drawn on. */
-  const kneel = ({ left, w, ...rest }) => put({ left: left - (w * (KNEE.sheet - 1)) / 2, w: w * KNEE.sheet, ...rest });
+  /** With the sword out: the same, on a bigger sheet. `e`: frames since he went. */
+  const armed = (e, { left, w, ...rest }) => {
+    put({ left: left - w * OUT.front, w: w * OUT.sheet, ...rest });
+    him.front = OUT.front / OUT.sheet;
+    HOME.forEach((from, i) => e >= from && (him.which = PROFILE + i));
+  };
   /** Heavier than he looks: pressed down on his feet, by that much. */
   const press = (k) => {
     him.at[1] -= him.by[1] * 0.5 * k;
@@ -758,8 +786,8 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
   const snug = tall ? 0.93 : 0.88; // (it's there for him, not the other way round)
   if (!tall) box.y -= box.low * box.k * (1 - snug) * -0.35;
   box.k *= snug;
-  const [sx, sy] = KNEE.guard; // (it comes out from behind him)
-  const sword = [(F.left + F.w * sx - LEFT[0]) * near, (F.floor + F.w * sy - LEFT[1]) * near];
+  const [sx, sy] = OUT.mouth; // (it comes out from behind him)
+  const sword = [(F.left + F.w * sx - LEFT[0]) * near, (F.ground + F.w * sy - LEFT[1]) * near];
   // the sides that hold the picture in: all but the top one, where there's room to break out
   const sides = [0, tall ? 1 : 0, 2, 3, 4, 5].map((i) => {
     const [a, b] = [PANEL[i], PANEL[(i + 1) % 6]];
@@ -886,22 +914,21 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
       const c2 = f - AT.click;
       const lit = c2 < 0 || c2 >= 3.4 ? 0 : c2 < 1.1 ? 3 : c2 < 2.1 ? 2 : 1;
       const jolt = c2 >= 0 ? Math.exp(-c2 * 0.8) : 0;
+      const held = f - AT.there;
       him.over = true;
       if (night) {
         // his coat's straight out behind him, and comes up as he digs his heels in
-        him.which = flash ? 0 : e < 5 ? [0, 2, 0, 1, 0][Math.floor(e)] : 1 + Math.floor((e - 5) * 1.2);
-        put({ left: nose, ground: low, w, dice, tear: torn > 0.03 ? torn : 0, z: S.z * (1 - clamp(e / 3)) });
-        him.lean = -0.2 * clamp(e / 1.2) * (1 - both((e - 4.5) / 3)) + 0.07 * Math.sin(Math.PI * clamp((e - 6.4) / 3.4));
+        const him_ = { left: nose, ground: low, w, dice, tear: torn > 0.03 ? torn : 0, z: S.z * (1 - clamp(e / 3)) };
+        him.which = flash ? 0 : [0, 2, 0, 1, 0][Math.floor(e)];
+        if (e < 5) put(him_);
+        else armed(e, him_);
+        him.lean = -0.2 * clamp(e / 1.2) * (1 - both((e - 4.5) / 3));
       } else if (off < 1.3) {
-        // and as in the shot itself, the next you see he's down on one knee. He lands, and for a moment only his
-        // coat's moving; then he pushes the sword home
-        const since = f - AT.there;
-        him.which = PROFILE;
-        DOWN.forEach((from, i) => since >= from && (him.which = PROFILE + i));
-        const push = both((f - AT.hand) / (AT.click - AT.hand)) * (1 - both((c2 - 1) / 5));
-        kneel({ left: F.left + W * 0.004 * push, ground: F.floor, w: F.w });
-        press(0.1 * Math.exp(-since * 0.5) * Math.cos(since * 0.95) + 0.014 * push + 0.03 * jolt + 0.12 * both(off / 1.3));
-        plates = 1 + 5 * Math.exp(-since * 0.7) + 7 * jolt;
+        // day, and he's still on his way: over his front foot, and back, and his coat comes over after him. For a moment
+        // that's all that's moving. Then round comes the sword, faster than you can follow, and he pushes it home
+        armed(e, { left: nose, ground: F.ground, w: F.w });
+        press(0.02 * jolt + 0.1 * both(off / 1.3));
+        plates = 1 + 5 * Math.exp(-held * 0.7) + 7 * jolt;
         if (lit === 3) him.flat_ = [...rgb.ink, 1];
         else if (lit) him.duo = [...(lit === 2 ? rgb.red : rgb.paper), 1];
       } else if (off < 4) {
@@ -961,25 +988,49 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
       type.hit = name.cap * 0.1 * (night && !flash ? 1 : 0);
       if (!night && f < AT.split) {
         const since = f - AT.there;
-        cutLine(F.left + F.w * KNEE.back, right + W * 0.23, U * 0.0125 * Math.exp(-since * 0.05), clamp((since - 0.8) / 10));
+        cutLine(F.left + F.w * OUT.tip[0], right + W * 0.23, U * 0.0125 * Math.exp(-since * 0.05), clamp((since - 0.8) / 10));
         if (since < 6 && [1, 0, 1, 1, 0, 1][Math.floor(since)]) {
           const a = F.left + F.w * 0.92;
-          bolt(Math.floor(since) * 19 + 5, [a, F.floor + F.w * 0.2], [a + W * (0.16 + 0.05 * since), F.floor + F.w * 0.12], 6.5, U * 0.045, 2, COLD);
+          bolt(Math.floor(since) * 19 + 5, [a, F.ground + F.w * 0.16], [a + W * (0.16 + 0.05 * since), F.ground + F.w * 0.05], 6.5, U * 0.045, 2, COLD);
         }
       }
 
+      // and what the point of it leaves in the air: it's drawn as fast as it goes, and lets go from the far end
+      const whip = f - AT.flick;
+      if (whip > WHEN[0] && whip < 6) {
+        const [tail, tip] = [whipped(whip * 0.62 - 0.95), whipped(whip)];
+        const pts = Array.from({ length: 49 }, (_, i) => {
+          const [x, y] = curve(WHIP, mix(tail, tip, i / 48));
+          return [F.left + F.w * x, F.ground + F.w * y];
+        });
+        const w = F.w * 0.085 * clamp((tip - tail) * 2.4) * (1 - both((whip - 2) / 4));
+        const thin = (t) => Math.sin(Math.PI * t ** 1.5) ** 1.2;
+        if (tip - tail > 0.02)
+          for (const [k, more, c] of [[1, 5 * clamp(w / 7), rgb.ink], [1, 0, GOLD], [0.5, 0, rgb.paper]]) above.line(pts, (t) => w * k * thin(t) + more * Math.min(1, thin(t) * 6), c);
+      }
+      // sparks off the mouth of the sheath, as it goes in
+      if (f > AT.slide && f < AT.click + 1)
+        for (let i = 0; i < 5; i++) {
+          const a = Math.PI * (0.55 + 0.85 * chance(n * 3.7 + i * 11));
+          const [near_, far] = [0.02 + 0.03 * chance(n + i * 5), 0.06 + 0.1 * chance(n * 1.3 + i * 7)];
+          const [mx, my] = [F.left + F.w * OUT.mouth[0], F.ground + F.w * OUT.mouth[1]];
+          const spark = [near_, far].map((r) => [mx + Math.cos(a) * F.w * r, my + Math.sin(a) * F.w * r]);
+          for (const [w, c] of [[5.5, rgb.ink], [3, GOLD]]) above.line(spark, (t) => w * (1 - t) + 0.4, c);
+        }
+      // (a glint on the point of it, while he's still)
+      if (held > 1.2 && held < 4.6) starAt(F.left + F.w * OUT.tip[0], F.ground + F.w * OUT.tip[1], U * 0.055 * Math.sin((Math.PI * (held - 1.2)) / 3.4), GOLD, rgb.paper);
+
       // the smoke comes in along the way he came, and goes after him when he leaves
-      const [fx, fy] = onGlass(nose + F.w * 0.6, night ? F.ground : F.floor);
+      const [fx, fy] = onGlass(nose + F.w * 0.6, F.ground);
       const blown = clamp((f - AT.off) / 12);
       fog.tint = night ? rgb.paper : rgb.ink;
       fog.wake = [fx - W * 0.9 * blown ** 2, fy - U * 0.01, U, (night ? 0.3 : 0.56) * clamp((e - 3) / 4) * (1 - both((f - AT.split) / 16))];
       fog.air = [(f - AT.go) / FPS, W * 0.5 * blown ** 2, Math.max(0, f - AT.there + 3) / FPS];
       if (!night) {
         const age = (f - AT.there + 4) / FPS;
-        dust.dust = [fx + F.w * 0.2 * near, fy + F.w * 0.2 * near, W * 0.3, clamp(1.2 - age * 1.9)]; // (off his back foot)
+        dust.dust = [fx + F.w * 0.3 * near, fy, W * 0.3, clamp(1.2 - age * 1.9)]; // (off his back foot)
         dust.age = Math.max(0, age) + 0.05;
-        dust.shade = [fx - F.w * 0.06 * near, fy + F.w * 0.13 * near, F.w * 0.52 * near, 0.55 * (1 - clamp((f - AT.off) / 2))];
-        dust.floor_ = 0.24; // (he's seen from a little above, so the floor goes up behind him)
+        dust.shade = [fx + F.w * 0.03 * near, fy - 2, F.w * 0.56 * near, 0.55 * (1 - clamp((f - AT.off) / 2))];
       }
       shake = flash ? 0 : 15 * Math.exp(-(e - 0.9) * 0.34);
 
@@ -1021,7 +1072,7 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
         else if (c2 > 1 && c2 < 6) starAt(gx, gy, U * 0.11 * (1 - both((c2 - 1) / 5)), GOLD, rgb.paper);
       }
       // and at his own hand, a spark of the same light
-      if (c2 >= 0 && c2 < 5) starAt(F.left + F.w * KNEE.guard[0], F.floor + F.w * KNEE.guard[1], U * (lit === 3 ? 0.15 : 0.085 * (1 - both((c2 - 1) / 4))), GOLD, rgb.paper);
+      if (c2 >= 0 && c2 < 5) starAt(F.left + F.w * OUT.mouth[0], F.ground + F.w * OUT.mouth[1], U * (lit === 3 ? 0.15 : 0.085 * (1 - both((c2 - 1) / 4))), GOLD, rgb.paper);
       if (off > 0) gust(f, clamp(off / 5) * clamp((AT.off + 12 - f) / 8) * 0.8);
     }
 
@@ -1186,25 +1237,36 @@ function shoot({ gl, P, cels, sheet, clip, quad, grid, count, loose, under, abov
      * Every part once, unseen, so nothing's left to set up while it's running; and
      * the two it's hardest to draw again, against the clock. If this machine can't
      * draw them in time, it gets a few less dots to the inch rather than a stutter.
-     * Says how much of the sharpness it kept.
+     * Resolves to how much of the sharpness it kept. The page gets a turn after every one of
+     * them: without a graphics card they add up to more than a second.
      */
-    warm() {
-      for (const f of EVERY) render(f);
+    async warm() {
       const one = new Uint8Array(4);
-      const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); // (until it's really been drawn)
-      wait();
-      const cost = () =>
-        Math.max(
-          ...[AT.go + 2.5, AT.click + 2.5].map((f) => {
-            const t = performance.now();
-            render(f);
-            wait();
-            return performance.now() - t;
-          })
-        );
-      const ms = cost();
-      ease = easing(easing(ms) < 1 ? Math.min(ms, cost()) : ms); // (anything can hold it up once)
-      if (ease < 1) fit();
+      const draw = async (f) => {
+        await settled(gl);
+        if (gl.isContextLost()) throw new Error('lost it');
+        const t = performance.now();
+        render(f);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); // (until it's really been drawn)
+        return performance.now() - t;
+      };
+      // (setting up takes as long however small it's drawn, and drawing doesn't)
+      ease = 0.2;
+      fit();
+      for (const f of EVERY) {
+        render(f);
+        await settled(gl);
+      }
+      // no graphics card, and it's known: there's nothing to find out
+      ease = pace.level > 1 ? LEAST : scale;
+      fit();
+      await settled(gl);
+      if (ease > LEAST) {
+        const cost = async () => Math.max(await draw(AT.go + 2.5), await draw(AT.click + 2.5));
+        const ms = await cost();
+        ease = easing(easing(ms) < 1 ? Math.min(ms, await cost()) : ms); // (anything can hold it up once)
+        if (ease < 1) fit();
+      }
       render(0);
       return ease;
     },

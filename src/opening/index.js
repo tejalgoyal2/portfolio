@@ -1,5 +1,5 @@
 import { warmLetters } from './letterpress';
-import { loadReel, playReel, putAway, standBy } from './reel';
+import { due, loadReel, playReel, putAway, standBy } from './reel';
 
 /**
  * The opening act. Two can do it: the clip ('film') and Kern ('kern'). The film
@@ -29,14 +29,22 @@ export const forgetIt = putAway;
 export const warmType = warmLetters;
 
 /**
- * On with it. Waits up to `patience` ms for the film, then Kern goes on. Resolves
+ * On with it. Waits up to `patience` ms for the film, or less if it's clear it won't be here by
+ * then, and Kern goes on. What's still on its way is let go: nobody's going to see it. Resolves
  * to { skip, stop, opened }, or null if neither can (no WebGL2, or nothing to be had). `stillOn` says
  * whether anybody's still waiting for it by then.
  */
 export async function perform({ patience = 1200, stillOn = () => true, ...cues }) {
   if (suits()) {
-    const ready = await Promise.race([loadReel().catch(() => null), new Promise((r) => setTimeout(r, patience, null))]);
+    const until = performance.now() + patience;
+    let looking;
+    const enough = new Promise((r) => {
+      looking = setInterval(() => (performance.now() > until || performance.now() + due() > until + 250) && r(null), 60);
+    });
+    const ready = await Promise.race([loadReel().catch(() => null), enough]);
+    clearInterval(looking);
     if (!stillOn()) return null;
+    if (!ready) putAway();
     const act = ready && (await playReel(cues).catch(() => null));
     if (act) return act;
   }

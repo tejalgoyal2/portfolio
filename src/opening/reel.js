@@ -17,11 +17,28 @@ import { HOME, letterpress, scrapPress, setName, warmPress } from './letterpress
  *
  * loadReel() fetches everything it needs, gets it ready while there's nothing to
  * see, and says when it's done (or that it can't be). It's a lot to keep, so nothing's
- * kept: when it's over, or wasn't wanted, putAway() gives all of it back, and standBy()
+ * kept: when it's over, or wasn't wanted, putAway() gives all of it back (and if it's still on
+ * its way, stops it: due() says how long it would have been), and standBy()
  * gets it out again when somebody looks like asking for it. playReel() has the same shape
  * as performCut (cut.js), whose Kern steps in whenever the film can't run.
  */
-const get = (url) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`no ${url}`))));
+let line = null; // what's coming in: { stop, since, got, all }
+async function get(url) {
+  const now = (line ||= { stop: new AbortController(), since: performance.now(), got: 0, all: 0 });
+  const r = await fetch(url, { signal: now.stop.signal });
+  if (!r.ok) throw new Error(`no ${url}`);
+  now.all += +r.headers.get('content-length') || 0;
+  const parts = [];
+  for (const from = r.body.getReader(); ; ) {
+    const { done, value } = await from.read();
+    if (done) break;
+    parts.push(value);
+    now.got += value.length;
+  }
+  return new Blob(parts, { type: r.headers.get('content-type') });
+}
+/** How many more ms it'll take to arrive, by how it's gone so far. 0 if that can't be said. */
+export const due = () => (line?.got > 20000 && line.all > line.got ? ((line.all - line.got) * (performance.now() - line.since)) / line.got : 0);
 /** A picture, opened up off the page's own thread. */
 async function open(url) {
   const blob = await get(url);
@@ -63,7 +80,7 @@ export function loadReel() {
     video.currentTime = 0;
     return { film, video, set };
   })();
-  reel.catch(() => (reel = null)); // it can be tried again
+  reel.then(() => (line = null), () => (reel = line = null)); // it can be tried again
   return Promise.all([reel, letters]).then(([made]) => {
     if (made.set.alive()) return made;
     reel = null; // the graphics card was taken away while it was put by
@@ -76,6 +93,8 @@ let idle = 0;
 export function putAway() {
   clearTimeout(idle);
   scrapPress();
+  line?.stop.abort();
+  line = null;
   const was = reel;
   reel = null;
   was?.then(({ video, set }) => {
@@ -131,7 +150,8 @@ export async function playReel({ home, from, onStage, onOpen, onHome, onEnd }) {
   let type = null;
   try {
     show = set.shoot({ video, name: setName(from) });
-    const kept = show.warm();
+    const kept = await show.warm();
+    if (!set.alive()) throw new Error('put away'); // (skipped, meanwhile)
     if (kept < 0.95) slow(kept < 0.6 ? 2 : 1); // (what's hard for this is hard for the rest of the page)
     type = letterpress(home, from, { seen: show.seen, ease: kept });
     if (!type) throw new Error('no letters');

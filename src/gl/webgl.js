@@ -43,6 +43,15 @@ export async function built(gl, programs) {
   while (ext && !gl.isContextLost() && !programs.every((p) => gl.getProgramParameter(p.p, ext.COMPLETION_STATUS_KHR))) await new Promise((r) => setTimeout(r, 12));
 }
 
+/** Resolves once everything asked for so far has been drawn. Anything that has to know that (reading it back, another size) would hold the page up till then. */
+export async function settled(gl) {
+  const mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  do await new Promise((r) => setTimeout(r, 4));
+  while (mark && !gl.isContextLost() && gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED);
+  gl.deleteSync(mark);
+}
+
 /** A picture (or a canvas, or a video's frame), the right way up. (An ImageBitmap's already `premultiplied`, or it isn't.) */
 export function picture(gl, from, { sharp = false, premultiplied = false } = {}) {
   const t = gl.createTexture();
