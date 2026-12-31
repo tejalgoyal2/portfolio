@@ -4,15 +4,14 @@
  * hang on. Blog.jsx flies it, and moves the row from the same numbers; this only draws.
  *
  * It's a small SVG that's moved about by its transform; inside, only the rope, the propeller and
- * the plane's pitch are written. The rope is as long as it is: with the two ends close together
- * it hangs, and pulled straight it twangs. Let go of, it's a rope being dragged through the air:
- * each bit of it goes where the bit in front of it was, so it follows the plane round a loop.
+ * the plane's pitch are written. Tied, the rope's tight, with just enough of a dip in it to be a
+ * rope. Let go of, it springs back and trails: each bit of it goes where the bit in front was.
  *
  *   const tow = createTow(host)
- *   tow.draw({ x, y, reach, drop, tied, pitch, rev, t }, dt)
+ *   tow.draw({ x, y, reach, drop, tied, pitch, t }, dt)
  *     // x, y: the plane's tail, in the host; reach, drop: from there to where it's tied on;
- *     // pitch: which way it's pointing, degrees up from level, all the way round; rev: 0 to 1
- *   tow.rope       // how long the rope is, px
+ *     // pitch: which way it's pointing, degrees up from level
+ *   tow.rope, tow.long       // how long the rope is, and the plane, px
  *   tow.destroy()
  */
 import { Spring } from './spring';
@@ -83,10 +82,10 @@ export function createTow(host) {
     return loose.map(([px, py]) => [px - x, py - y]);
   };
 
-  function draw({ x, y, reach, drop, tied, pitch, rev, t }, dt) {
+  function draw({ x, y, reach, drop, tied, pitch, t }, dt) {
     svg.style.transform = `translate3d(${f(x - HX)}px,${f(y - HY)}px,0)`;
     plane.setAttribute('transform', `rotate(${pitch.toFixed(2)} ${HX} ${HY})`);
-    prop.setAttribute('ry', (10 * Math.abs(Math.cos(t * (9 + 32 * rev)))).toFixed(2));
+    prop.setAttribute('ry', (10 * Math.abs(Math.cos(t * 41))).toFixed(2));
     let bits;
     if (tied) bits = hung(reach, drop, dt);
     else {
@@ -104,5 +103,5 @@ export function createTow(host) {
     svg.classList.add('is-on');
   }
 
-  return { draw, rope: ROPE, destroy: () => svg.remove() };
+  return { draw, rope: ROPE, long: 88 * K, destroy: () => svg.remove() };
 }

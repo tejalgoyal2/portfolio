@@ -29,15 +29,17 @@ import { session } from '../life/store';
  * The clippings hang from the string, each on its own: whatever the row does (it's towed, thrown,
  * stopped), they swing, and settle.
  *
- * Arriving, once a visit: before anybody's got here the row waits over to the right, its first
- * clipping already on the spread, tied to a plane (src/life/tow.js draws it). Once you're there
- * and looking, it opens up and sets off: the rope runs out, goes tight, and the row comes along
- * behind it, at a pace you can watch. There's one position, the row's (offsetRef); the plane's
- * is that and the length of rope between them, so neither can be anywhere without the other. It
- * lets go with a way to go still, goes round once in a loop, now that there's nothing holding it
- * back, and flies off; the row glides the rest of the way and into its crawl.
- * (It used to be over in under a second, and nobody saw it. Tejal, 2026-12-30.)
- *   - gone past too fast to see, or left in the middle: it waits, tied on, for the next time;
+ * Arriving, once a visit: a little plane (src/life/tow.js draws it) comes through with the row in
+ * tow. It's already flying when the row's place comes up onto the screen, at the one speed it ever
+ * goes, and it never waits, sets off or stops: somebody getting here sees something passing. The row's
+ * behind it on a tight rope; within reach of home the rope's let go, the row runs on and slows down
+ * into its crawl by itself, and the plane, lighter, lifts away off the left.
+ * There's one position, the row's (offsetRef), and while they're tied the plane's is that and a
+ * rope's length, so neither can be anywhere without the other.
+ * (It waited for you with its engine running once, and did a loop on the way out. It looked like a
+ * thing starting up, and the loop looked cheap. Tejal, 2026-12-30.)
+ *   - gone by before it was over: it's been. The posts are home when you're back;
+ *   - thrown past at full speed, on the way to somewhere else: it's still to come;
  *   - picked up, wheeled or tabbed to: the plane lets go there and then and leaves on its own;
  *   - phones, touch, reduced motion, seen already this visit, or on the screen when the page
  *     opens: the posts are simply there, which is also how the page is without any of this.
@@ -47,14 +49,11 @@ import { session } from '../life/store';
  * then settles.
  */
 const CRAWL = 27; // px/s at rest
-const HOMING = 1.35; // not home yet: this many times the distance left, per second
-const CRUISE = 0.34; // how fast it's towed, of the spread's width per second
-const OPENS = 0.6; // s the engine takes to open up, before it goes anywhere
-const LOOP = 80; // px, the loop's radius
-const CLIMB = 0.24; // rad: how it leaves
+const HOMING = 1.7; // not home yet: this many times the distance left, per second
+const CRUISE = 0.66; // how fast the plane flies, of the spread's width per second
+const RISES = 0.17; // rad: how it leaves, once there's nothing on the rope
+const TOO_FAST = 3200; // px/s the page can be going by at, and it's still worth coming
 const SWING = 0.12; // degrees a second, for every px/s the row's speed changes by
-const SLACK = 0.66; // how much of the rope there is between them before it sets off
-const WAITS = 0.74; // where the first clipping waits, across the spread
 const TOWED_KEY = 'press-towed';
 
 const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
@@ -129,7 +128,7 @@ export default function Blog() {
       // one set of posts, card to card (not half the strip: its padding isn't repeated)
       loop.period = half = n >= 1 && lefts[n] ? lefts[n] - lefts[0] : strip.scrollWidth / 2;
       loop.from = lefts[0] || 0;
-      loop.back = Math.max(0, W * WAITS - loop.from);
+      loop.back = Math.max(0, W - loop.from) + 40; // (all of it just off to the right)
     };
     measure();
 
@@ -180,30 +179,27 @@ export default function Blog() {
 
     // ---- the plane
     let tow = null;
-    let plane = null; // { tied, off (it's set off), gap (tail to row), v, x, lift, up (rad it's pointing, all the way round), turn, rev, open, t }
+    let plane = null; // { tied, going (it's in the air), v, x (its tail), y (px up from the string), up (rad it's pointing), t }
     const flies = () => prefs.fine && geo.W >= 720;
     const knot = () => loop.from + 9 - offsetRef.current; // where the rope's tied on, in the section
     const drawPlane = (dt) => {
       const p = plane;
-      const bob = Math.sin(p.t * 2.6) * 2.5 * (p.tied ? 1 : 0);
-      const y = geo.inSection + geo.line - 5 + bob - p.lift;
-      tow.draw({ x: p.x, y, reach: p.gap, drop: geo.inSection + geo.line - y, tied: p.tied, pitch: (p.up * 180) / Math.PI, rev: p.rev, t: p.t }, dt);
+      const y = geo.inSection + geo.line - 5 - p.y;
+      tow.draw({ x: p.x, y, reach: tow.rope, drop: geo.inSection + geo.line - y, tied: p.tied, pitch: (p.up * 180) / Math.PI, t: p.t }, dt);
     };
-    /** Tied on and waiting, off to the right. */
+    /** Tied on, and off to the right with the whole row behind it: there's nothing to be seen of either. */
     const hitch = () => {
       tow ||= createTow(section);
-      offsetRef.current = -loop.back;
       v = a = 0;
-      plane = { tied: true, off: false, gap: tow.rope * SLACK, v: 0, x: 0, lift: 0, up: 0, turn: 0, rev: 0, open: 0, t: 0 };
-      plane.x = knot() - plane.gap;
-      drawPlane(0);
+      offsetRef.current = -(loop.back + tow.rope + tow.long);
+      plane = { tied: true, going: false, v: geo.W * CRUISE, x: knot() - tow.rope, y: 0, up: 0, t: 0 };
       paint();
     };
     const letGo = () => {
       if (!plane?.tied) return;
       plane.tied = false;
-      plane.off = true;
       session.set(TOWED_KEY, '1');
+      if (!plane.going) (gone(), (offsetRef.current = 0));
     };
     const gone = () => {
       tow?.destroy();
@@ -213,48 +209,34 @@ export default function Blog() {
 
     const fly = (dt) => {
       const p = plane;
-      p.t += dt;
-      if (!p.off) {
-        // it sets off when the string's come onto the screen, unless the page is flying past;
-        // or for whoever's stopped with any of the clippings showing
+      if (!p.going) {
+        // it's in the air the moment there's anywhere to see it. (The row's top edge is enough:
+        // by the time you've scrolled the rest of it up, it's there)
         const top = geo.top - scroll.y;
-        const line = top + geo.line;
-        const speed = Math.abs(scroll.v);
-        const inView = line > 90 && line < scroll.vh * 0.78 && speed < 500;
-        const stopped = speed < 40 && line < scroll.vh - 20 && top + geo.h > 90;
-        // the engine opens up first, and dies down again if they've gone on by
-        p.open = inView || stopped ? p.open + dt : Math.max(0, p.open - dt);
-        p.off = p.open > OPENS;
+        if (top > scroll.vh - 30 || top + geo.h < 60 || Math.abs(scroll.v) > TOO_FAST) return;
+        p.going = true;
+        rowV = p.v; // (it's been going at this for miles: no jolt)
       }
-      p.rev += ((p.off || p.open ? 1 : 0) - p.rev) * ease(4, dt);
-      if (p.off) p.v += (geo.W * (p.tied ? CRUISE : 0.6) - p.v) * ease(p.tied ? 2.6 : 1.6, dt);
-      let load = 0;
+      p.t += dt;
+      const was = p.x;
       if (p.tied) {
-        // as the rope runs out, more and more of the plane's speed gets to the row, until
-        // there's none left to run out and they're going at the same speed
-        const u = Math.min(1, (p.gap / tow.rope - SLACK) / (1 - SLACK));
-        const row = p.v * u ** 1.5;
-        load = u;
-        p.gap = Math.min(tow.rope, p.gap + (p.v - row) * dt);
-        offsetRef.current += row * dt;
-        p.x = knot() - p.gap;
-        v = row;
-        a = 0;
-        // its nose comes up as it takes the weight
-        p.up += (load * 0.07 - p.up) * ease(7, dt);
-        // from here it gets home on its own at exactly this speed
-        if (p.off && -offsetRef.current * HOMING + CRAWL <= row) letGo();
+        offsetRef.current += p.v * dt;
+        p.x = knot() - tow.rope;
+        [v, a] = [p.v, 0];
+        // up and down a little on the air, with its nose following
+        p.y = Math.sin(p.t * 2.3) * 3;
+        p.up = Math.cos(p.t * 2.3) * 0.02;
+        // from here the row gets home on its own at exactly this speed
+        if (-offsetRef.current * HOMING + CRAWL <= p.v) letGo();
       } else {
-        // round once, going into it and coming out of it gently, and off; slower over the top
-        const left = 2 * Math.PI + CLIMB - p.up;
-        p.turn += (Math.min(p.v / LOOP, left * 5) - p.turn) * ease(9, dt);
-        p.up += p.turn * dt;
-        const go = p.v * (1 - 0.14 * (1 - Math.cos(p.up))) * dt;
-        p.x -= Math.cos(p.up) * go;
-        p.lift += Math.sin(p.up) * go;
+        // lighter: it picks up a bit, and climbs away in one long curve
+        p.v += (geo.W * CRUISE * 1.16 - p.v) * ease(1.8, dt);
+        p.up += (RISES - p.up) * ease(1.5, dt);
+        p.x -= Math.cos(p.up) * p.v * dt;
+        p.y += Math.sin(p.up) * p.v * dt;
       }
+      if (was + tow.rope + 20 < 0) return gone();
       drawPlane(dt);
-      if (p.x + tow.rope + 20 < 0) gone();
     };
 
     // Runs on GSAP's shared rAF — one loop to rule them all
@@ -293,12 +275,12 @@ export default function Blog() {
       paint();
     };
 
-    // Pause when section leaves viewport (battery / CPU relief). Left before the plane had
-    // let go, it's to come; after that the row's home and the plane's away
+    // Pause when section leaves viewport (battery / CPU relief). If the plane had set out, it's
+    // been: the row's home and it's away
     const io = new IntersectionObserver((entries) => {
       visibleRef.current = entries[entries.length - 1].isIntersecting;
-      if (visibleRef.current || !plane) return;
-      if (plane.tied) return hitch();
+      if (visibleRef.current || !plane?.going) return;
+      session.set(TOWED_KEY, '1');
       gone();
       if (!loop.on && offsetRef.current < 0 && !dragRef.current.active) offsetRef.current = 0;
       paint();
@@ -310,7 +292,7 @@ export default function Blog() {
     if (flies() && !session.get(TOWED_KEY) && offsetRef.current <= 0 && (seenAt.top > window.innerHeight || seenAt.bottom < 0)) hitch();
     const offLayout = onLayout(() => {
       measure();
-      if (!plane?.tied || plane.off) return;
+      if (!plane || plane.going) return;
       if (flies()) return hitch();
       gone();
       offsetRef.current = 0;
