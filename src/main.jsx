@@ -4,6 +4,7 @@ import './index.css'
 import App from './App'
 import { fontsReady } from './life/fonts'
 import { keepFresh } from './life/fresh'
+import { keepPlace } from './life/place'
 import { session } from './life/store'
 import { loadRest } from './life/whole'
 
@@ -19,6 +20,7 @@ fontsReady(2500, ['400 1em Anton', '400 1em Newsreader', '900 1em "Fraunces Name
 )
 
 keepFresh()
+keepPlace()
 
 const start = (rest) =>
   createRoot(document.getElementById('root')).render(

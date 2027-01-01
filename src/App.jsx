@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { usePressScroll } from './press/usePressScroll';
 import { startInkLines } from './life/inkLines';
 import { startArrivals } from './life/arrive';
 import { startBanners } from './life/banners';
 import { startFar } from './life/far';
 import { afterPrint } from './life/idle';
+import { takeBack } from './life/place';
 import { startFonts } from './life/fonts';
 import { useRest, whole } from './life/whole';
 import { watchPace } from './life/pace';
@@ -45,6 +46,11 @@ const EXTRAS = [PressCursor, PressImpacts, Life, Contents, CubeStage, DuckSoon];
 export default function App({ rest = null }) {
   usePressScroll();
   const sections = useRest(rest);
+  // a refresh: back to where they were, before any of it's seen
+  useLayoutEffect(() => {
+    if (rest) takeBack();
+    else whole.then(takeBack);
+  }, [rest]);
   // the first frame is set in the fonts' stand-ins; the faces come after it
   useEffect(startFonts, []);
   // after every section has mounted and the loader has lifted: paragraphs
