@@ -1,7 +1,6 @@
 ---
 name: certificates
 description: Add a certificate or award to tgoyal.me, or reorganise them - move some into a section of their own, rename a section, take one down. Use when the user says they finished a course, passed something or won something, pastes a credential link, hands over a certificate as a PDF or picture, or asks for a new certificates section or category.
-model: haiku
 ---
 
 # Certificates on tgoyal.me
