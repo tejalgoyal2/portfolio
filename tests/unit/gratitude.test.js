@@ -1,7 +1,7 @@
 // The gratitude sheet's word rules (lib/gratitude.js): what may be stamped,
 // what waits for a look, and the request checks.
 import { describe, it, expect } from 'vitest';
-import { clean, listFlags, skeleton, same, readCapped, isJson, hostAllowed } from '../../lib/gratitude.js';
+import { aiCheck, clean, listFlags, skeleton, same, readCapped, isJson, hostAllowed } from '../../lib/gratitude.js';
 
 describe('clean: a word or two of letters, any language', () => {
   it('takes ordinary words, accents and other scripts', () => {
@@ -41,6 +41,24 @@ describe('listFlags: swearing waits for a look, however it is dressed up', () =>
   it('lets ordinary words through', () => {
     const fine = ['coffee', 'the sea', 'friends', 'café', 'любовь', 'ευχαριστώ'];
     for (const w of fine) expect(listFlags(w), w).toBe(false);
+  });
+});
+
+describe('what friends try', () => {
+  it('holds the plain cases, stretched or split, in English and Hindi', () => {
+    for (const w of ['nipple kumar', 'nippple', 'boobs', 'f uck', 'fuuuuck', 'chutiya', 'gandu', 'lund', 'mc', 'sexy', 'kills']) expect(listFlags(clean(w)), w).toBe(true);
+  });
+  it('leaves alone the good words with a bad one inside', () => {
+    for (const w of ['skills', 'grapes', 'peacock', 'essex', 'chutney', 'gandhi', 'class', 'grandma', 'cocktail', 'blunder', 'shiitake', 'fukuoka', 'bob', 'kumar', 'title', 'assam']) expect(listFlags(clean(w)), w).toBe(false);
+  });
+  it('and a reader has the last word: only a plain OK goes up', async () => {
+    const env = (...answers) => ({ AI: { run: async () => { const a = answers.shift(); if (a instanceof Error) throw a; return a; } } });
+    expect(await aiCheck(env({ response: 'OK' }), 'tea')).toBe('safe');
+    expect(await aiCheck(env({ choices: [{ message: { content: ' HOLD.' } }] }), 'x')).toBe('unsafe');
+    expect(await aiCheck(env(new Error('410 Gone'), { response: 'ok' }), 'tea')).toBe('safe'); // the first one's been retired
+    expect(await aiCheck(env({ response: 'I think' }, { response: 'okra?' }), 'x')).toBe('unknown');
+    expect(await aiCheck(env(new Error(), new Error()), 'tea')).toBe('unknown');
+    expect(await aiCheck({}, 'tea')).toBe('unknown');
   });
 });
 

@@ -2,7 +2,7 @@
 //
 // Bindings (Pages → Settings → Bindings / Variables and secrets):
 //   DB                D1 database "gratitude" (schema: db/gratitude.sql; made on first use)
-//   AI                Workers AI (Llama Guard checks each word)
+//   AI                Workers AI (a small language model reads each word: lib/gratitude.js)
 //   TURNSTILE_SECRET  secret — the Turnstile widget's secret key
 //   SALT              secret — any long random string (hashes the daily limit)
 //   ADMIN_SECRET      secret — for /letters-admin (at least 24 characters)
@@ -43,11 +43,12 @@ async function sheet({ request, env, waitUntil }) {
   await ensure(env);
   // the newest stamps and where each was pressed (the status index keeps this to ~80 rows read)
   const { results } = await env.DB.prepare(
-    "SELECT word, x, y FROM words WHERE status = 'approved' ORDER BY created_at DESC LIMIT ?1"
+    "SELECT word, x, y, seen FROM words WHERE status = 'approved' ORDER BY created_at DESC LIMIT ?1"
   )
     .bind(SHOWN)
     .all();
-  const stamps = results.reverse().map((r) => ({ word: r.word, x: r.x ?? null, y: r.y ?? null }));
+  // (a word that's on the list now comes off the sheet, whenever it went up, unless a person let it)
+  const stamps = results.filter((r) => r.seen || !listFlags(r.word)).reverse().map((r) => ({ word: r.word, x: r.x ?? null, y: r.y ?? null }));
   const res = json({ stamps, open }, 200, {
     'cache-control': 'public, max-age=30',
   });

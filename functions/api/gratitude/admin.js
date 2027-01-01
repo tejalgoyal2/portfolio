@@ -46,7 +46,7 @@ export async function onRequestPost({ request, env }) {
   if (!Number.isInteger(id) || !status) return json({ error: 'bad request' }, 400);
   const row = await env.DB.prepare("SELECT word FROM words WHERE id = ?1 AND status = 'pending'").bind(id).first();
   if (!row) return json({ ok: true });
-  await env.DB.prepare("UPDATE words SET status = ?1 WHERE id = ?2 AND status = 'pending'").bind(status, id).run();
+  await env.DB.prepare("UPDATE words SET status = ?1, seen = 1 WHERE id = ?2 AND status = 'pending'").bind(status, id).run();
   if (status === 'approved') await addToTally(env, row.word, Date.now());
   return json({ ok: true });
 }

@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS words (
   status TEXT NOT NULL DEFAULT 'pending', -- pending | approved | rejected
   created_at INTEGER NOT NULL,
   x REAL, -- where on the sheet it was stamped, 0–1 across
-  y REAL  --                                  0–1 down
+  y REAL, --                                  0–1 down
+  seen INTEGER -- 1: a person said yes to it, so the word list leaves it alone
 );
 CREATE INDEX IF NOT EXISTS words_by_status ON words (status, created_at);
 
