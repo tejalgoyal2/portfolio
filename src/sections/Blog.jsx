@@ -435,7 +435,7 @@ export default function Blog() {
         </KineticHeadline>
         {/* the dateline: how much there is, and how fresh */}
         <p className="opdesk-hint">
-          {BLOG_POSTS.length} pieces &middot; latest {formatDate(BLOG_POSTS[0]?.date)}
+          The last {BLOG_POSTS.length} &middot; newest {formatDate(BLOG_POSTS[0]?.date)}
           {!reduced && <span aria-hidden="true"> &middot; {prefs.fine ? 'drag or scroll' : 'drag'} to browse</span>}
         </p>
       </header>

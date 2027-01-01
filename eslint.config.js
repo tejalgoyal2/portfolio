@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', '.claude', 'docs']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -23,7 +23,10 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // (a component that's handed in by name looks unused to it)
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z]' }],
     },
   },
+  // (its shorthand comes and goes with the equations in it)
+  { files: ['src/certs/spare.js'], rules: { 'no-unused-vars': 'off' } },
 ])

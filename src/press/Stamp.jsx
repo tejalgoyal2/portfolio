@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
-import { fireImpact } from './PressImpacts';
+import { fireImpact } from './impacts';
 
 /**
  * A rubber stamp — LIVE, REPO, PROTOTYPE, APPROVED, "— 30 —". Letter-spaced

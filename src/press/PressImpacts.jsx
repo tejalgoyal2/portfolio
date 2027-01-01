@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { pickImpact } from './impacts';
 
 /**
  * Press impacts — the comic onomatopoeia, retooled. The v2 bug was that bursts
@@ -8,19 +9,6 @@ import { createPortal } from 'react-dom';
  * a velocity threshold, a stamp click, the loader). This layer just renders what
  * it's told, capped and short-lived.
  */
-
-export const IMPACT_WORDS = ['CHA-CHUNK', 'KER-CHUNK', 'CLACK', 'STAMP', 'THWACK', 'KLAK'];
-
-export function pickImpact() {
-  return IMPACT_WORDS[(Math.random() * IMPACT_WORDS.length) | 0];
-}
-
-/** Dispatch an impact. Call this from user-driven handlers only. */
-export function fireImpact(word, x, y, tone = 'ink', size = 'lg') {
-  window.dispatchEvent(
-    new CustomEvent('press:impact', { detail: { word, x, y, tone, size } })
-  );
-}
 
 const MAX_CONCURRENT = 8;
 const LIFE_MS = 700;

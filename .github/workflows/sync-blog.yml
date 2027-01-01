@@ -1,45 +1,62 @@
 name: Sync blog posts
 
-# Fetch the Jekyll Atom feed and regenerate src/data/blog.js.
-# If anything changed, commit as Tejal and push → triggers auto-deploy.
+# Fetch the Jekyll Atom feed and regenerate src/data/blog.js. If anything changed, and the
+# site still builds with it, commit as Tejal and push → triggers auto-deploy.
 
 on:
   schedule:
-    # Once daily at 08:00 UTC
-    - cron: '0 8 * * *'
+    # Every six hours, at an odd minute (GitHub's busiest, and latest, on the hour)
+    - cron: '23 1,7,13,19 * * *'
 
-  # Manual trigger from the Actions tab
+  # Manual trigger from the Actions tab, for a post that can't wait
   workflow_dispatch:
+
+# one at a time, and never at the same time as a new certificate
+concurrency:
+  group: writes-to-main
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+      actions: write # only to keep itself switched on (the last step)
 
     steps:
-      # actions pinned to a commit, not a tag that could be moved; the push token
-      # isn't left in .git/config for every later step to find
+      # actions pinned to a commit, not a tag that could be moved (Dependabot offers newer ones,
+      # .github/dependabot.yml); the push token isn't left in .git/config for every later step to find
       - name: Checkout portfolio
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: 'npm'
 
-      # no install scripts: the feed parser needs none
+      # no install scripts: nothing here needs them
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
       - name: Sync blog posts from feed
-        run: node scripts/sync-blog.mjs
+        id: sync
+        run: |
+          node scripts/sync-blog.mjs
+          git diff --quiet -- src/data/blog.js || echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      # a post with something odd in it never takes the site down: it just isn't there yet
+      - name: Check the site still builds with it
+        if: steps.sync.outputs.changed == 'true'
+        run: |
+          npm test
+          npm run build
 
       # the token is handed to this one step, only for the push
-      - name: Commit updated blog.js if changed
+      - name: Commit updated blog.js
+        if: steps.sync.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -47,9 +64,14 @@ jobs:
           git config user.name "Tejal Goyal"
           git config user.email "132282123+tejalgoyal2@users.noreply.github.com"
           git add src/data/blog.js
-          if git diff --cached --quiet; then
-            echo "No blog changes — skipping commit."
-          else
-            git commit -m "Update blog posts"
-            git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:main
-          fi
+          git commit -m "Update blog posts"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:main
+
+      # GitHub switches a schedule off after 60 days without a commit. Switching it on again,
+      # when it already is, starts those 60 days over
+      - name: Stay switched on
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: gh api -X PUT "repos/${REPO}/actions/workflows/sync-blog.yml/enable"
