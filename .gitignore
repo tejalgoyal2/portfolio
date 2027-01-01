@@ -2,7 +2,8 @@ node_modules
 dist
 .DS_Store
 *.local
-.claude/
+.claude/*
+!.claude/skills/
 .playwright-mcp/
 
 # local Cloudflare dev state

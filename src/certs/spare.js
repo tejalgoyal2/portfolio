@@ -4,11 +4,10 @@ import { M, armed } from './equations.js';
 /**
  * Equations with nothing to draw for yet: finished, tested, and not sent to anybody's browser
  * until one's moved into EQUATIONS (equations.js, which says how) and a certificate asks for it.
+ * scripts/certificate.mjs does that by itself, and takes the first one here unless it's told which.
  *
- *   heart, fountain, notes       anybody would know them for graphs
- *   square, eight                waves out of other waves: networks, signals, audio
- *   ripples, magnet, sandHigh    things you can see happen on a table
- *   dance, rose, roots, fold     for the look of them
+ * Any subject will do for most of them. Waves out of other waves (square, eight) suit networks,
+ * signals and audio; a heart, a fountain or two notes suit whatever wants a graph anybody knows.
  */
 const { i, n, o, row, sup, sub, frac, root, fn, P, eq, plus, minus, lines, gap, PI, turn, signed } = M;
 

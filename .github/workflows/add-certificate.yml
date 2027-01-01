@@ -1,0 +1,80 @@
+name: Add a certificate
+
+# A form, for a certificate that has a link: Actions → Add a certificate → Run workflow, from a
+# phone if need be, and no agent at all. One that's a PDF or a picture goes through
+# `npm run cert` instead (scripts/certificate.mjs, or ask an agent: AGENTS.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: 'Name, as it is on the certificate'
+        required: true
+      short:
+        description: 'Short name, 24 letters at most'
+        required: true
+      issuer:
+        description: 'Who gave it'
+        required: true
+      date:
+        description: 'Date (2027-01-14, or 2027-01)'
+        required: true
+      link:
+        description: 'The page that verifies it (https://…)'
+        required: true
+      section:
+        description: 'Section (a new name makes a new section)'
+        required: true
+        default: 'Security'
+      award:
+        description: 'Won, rather than finished'
+        type: boolean
+        default: false
+
+concurrency:
+  group: writes-to-main
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci --ignore-scripts
+
+      # (what's typed in the form is only ever handed over as values, never as part of a command)
+      - name: Add it
+        env:
+          NAME: ${{ inputs.name }}
+          SHORT: ${{ inputs.short }}
+          ISSUER: ${{ inputs.issuer }}
+          DATE: ${{ inputs.date }}
+          LINK: ${{ inputs.link }}
+          SECTION: ${{ inputs.section }}
+          AWARD: ${{ inputs.award }}
+        run: |
+          extra=()
+          [ "$AWARD" = "true" ] && extra+=(--award)
+          node scripts/certificate.mjs add --name "$NAME" --short "$SHORT" --issuer "$ISSUER" --date "$DATE" --link "$LINK" --section "$SECTION" "${extra[@]}"
+
+      - run: npm run build
+
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHORT: ${{ inputs.short }}
+        run: |
+          git config user.name "Tejal Goyal"
+          git config user.email "132282123+tejalgoyal2@users.noreply.github.com"
+          git add src/data/certificates.js src/certs
+          git commit -m "new certificate: ${SHORT}"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:main

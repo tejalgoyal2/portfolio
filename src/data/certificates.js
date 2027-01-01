@@ -1,5 +1,6 @@
-// The certificates and awards. To add one, add an entry to its group below;
-// everything in src/sections/Certificates.jsx is built from this.
+// The certificates and awards; everything in src/sections/Certificates.jsx is built from this.
+// To add one, move some to a section of their own, or rename a section: `npm run cert`
+// (scripts/certificate.mjs). By hand, an entry in its group below is all it is.
 //
 //   name    what it's called on the certificate
 //   short   the same, as short as it can be said (under its pattern)

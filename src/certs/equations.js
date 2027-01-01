@@ -3,6 +3,8 @@ import * as C from './curves.js';
 /**
  * FOR WHOEVER ADDS THE NEXT CERTIFICATE
  *
+ * (`npm run cert` does all of this for you: scripts/certificate.mjs. What follows is how it works.)
+ *
  * 1. Add it to its subject in src/data/certificates.js (that file says what each field is).
  *    That's all it needs: without a `curve` it's drawn from its own date.
  * 2. To give it a better one, take one from spare.js (move the entry into EQUATIONS here, and
