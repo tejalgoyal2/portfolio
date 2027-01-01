@@ -436,6 +436,34 @@ test('the car: pointing at it winks the lights, shows the note and counts as fou
   expect(errors).toEqual([]);
 });
 
+test('the cars: a tap’s a tap, and the horn stays on for as long as it’s held', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.horn = { on: 0, off: 0 };
+    const { start, stop } = OscillatorNode.prototype;
+    OscillatorNode.prototype.start = function (...a) { return (window.horn.on++, start.apply(this, a)); };
+    OscillatorNode.prototype.stop = function (...a) { return (window.horn.off++, stop.apply(this, a)); };
+  });
+  await open(page);
+  const van = page.locator('.press-car.is-toy:has(.car-board)');
+  await scrollTo(page, '.press-car.is-toy:has(.car-board)', -400);
+  await page.waitForTimeout(3000); // (it drives to where the page is)
+  const shaking = () => van.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations === Infinity).length);
+  const box = await van.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => window.horn)).toEqual({ on: 2, off: 0 }); // still going
+  expect(await shaking()).toBeGreaterThan(0);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.horn)).toEqual({ on: 2, off: 2 });
+  expect(await shaking()).toBe(0);
+  // and moving off it lets go too
+  await page.mouse.down();
+  await page.mouse.move(box.x, box.y - 200);
+  expect(await page.evaluate(() => window.horn)).toEqual({ on: 4, off: 4 });
+  await page.mouse.up();
+});
+
 test('writing: the plane flies the posts in once, lets go, and they crawl on', async ({ page }) => {
   const errors = await open(page);
   // where it is and which way it's pointing, every frame there is of it
@@ -830,6 +858,24 @@ test('the cube: whoever reads to the end sees it solved, big, and staying put be
   await page.evaluate(() => window.__lenis.scrollTo(scrollY - 150, { immediate: true }));
   await page.waitForTimeout(400);
   expect(Math.abs((await at()).y - b.y)).toBeLessThan(12); // (it bobs a little)
+});
+
+test('a refresh leaves you where you were, every time', async ({ page }) => {
+  await open(page);
+  const where = (key) => page.evaluate((k) => Math.round(document.querySelector(`[data-section="${k}"]`).getBoundingClientRect().top), key);
+  for (const key of ['projects', 'experience', 'contact']) {
+    await scrollTo(page, `[data-section="${key}"]`, 180);
+    await page.waitForTimeout(900);
+    const was = await where(key);
+    await page.reload();
+    await page.waitForTimeout(1200);
+    expect(Math.abs((await where(key)) - was), key).toBeLessThan(6);
+  }
+  // and from there the wheel's theirs
+  const y = await page.evaluate(() => scrollY);
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, -700);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(y - 300);
 });
 
 test('scroll on takes you to the profile, all of it on the screen', async ({ page }) => {

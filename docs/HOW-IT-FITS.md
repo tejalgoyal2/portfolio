@@ -50,15 +50,16 @@ every cue at once, in order, so a listener must cope with the next cue coming be
 The film's moments are frames of it (`AT` in `film.js`, 23.976 a second). The halves fly home on `T` in `flow.js`; how
 long that takes is `HOME`, and every cue is counted from the end of it.
 
-**He's 32 drawings**, always from the side, and he never turns round (it looked wrong when he did): 12 with the sword in its
-sheath (he runs in, waits, slashes) and 20 with it out (he stops, whips it round, puts it away). They're one little film,
-`him.mp4`: colour in the top half, his outline in the bottom half. It's never played. `drawings` in `film.js` goes to each frame
-in turn and puts it on a shelf on the graphics card, two at a time, before anything starts; if it can't, Kern does the opening.
-It all goes when the opening does.
-- `POSE` and `OUT` say where his sword and his feet are in the drawings: new drawings want new numbers.
-- `HOME` is which drawing's up, in frames after `go`. `WHIP` and `WHEN` are where the sword's point is in four of them, for the
-  arc of light: move one and move the other.
-- `there` to `flick` is the small gap between the slash and the sword going home.
+**He's 33 drawings**, always from the side, and he never turns round (it looked wrong when he did): 12 with the sword in its
+sheath, 3 of it coming out by a fifth just before he goes, and 18 from there on, where it's nearly all out when he lands and
+only ever goes in. (For a day it lay along the sheath when he landed and was whipped round from there, and everybody saw him
+draw it after the cut.) They're one little film, `him.mp4`: colour in the top half, his outline in the bottom half. It's never
+played. `drawings` in `film.js` goes to each frame in turn and puts it on a shelf on the graphics card, two at a time, before
+anything starts; if it can't, Kern does the opening. It all goes when the opening does.
+- `POSE` and `OUT` say where his hands, his sword and his feet are in the drawings: new drawings want new numbers.
+- `DRAW` is which drawing's up in frames after `thumb`, and `HOME` in frames after `go`.
+- From `thumb` the camera leans in on his hands, so it's seen. It never leans back: the white frame at `go` covers it.
+- `there` to `hand` is the small gap between the slash and the sword going home.
 - `scrape` starts the sound, which has its own click in it: it stays 4 frames before `click` (a unit test holds it).
 
 **On a slow machine** (`weak.mjs` in docs/opening-tools/him times all of these):
@@ -73,6 +74,13 @@ Nothing in it may wait for the graphics card with the page standing still: `sett
 
 **Change the opening →** check first visit, skip by click, key and scroll, the replay, and a phone.
 `the front page sets itself in order` (e2e) holds the order with the mouse moving.
+
+## A refresh
+
+You're put back where you were, by section and how far into it (`place.js`), not by the browser: it tries before the page is
+tall enough, and used to leave most people at the top. Noted on `pagehide`, gone back to in `App.jsx` before the first paint,
+and held for 2.5 s while things settle, or until you move. Only for a refresh or the back button. The opening's once a visit
+(`press-loaded`), so a refresh at the top just sets the front page. A new section needs its `data-section`, and that's all.
 
 ## What's on top of what
 
@@ -248,6 +256,9 @@ a noise is in `sound.js`, checks it, and only ever plays after a click.
 | the three cars | `HORN` |
 | the cube | 0.42, in `clack` |
 
+A horn sounds for as long as it's pressed: `meep` and `parp` start it and hand back what stops it, and `car.js` calls that
+when the press ends, however it ends (let go, moved off, another tab). After `LEAN` the battery's flat.
+
 ## The duck
 
 A file of its own (`Duck.jsx`), last to arrive. It's either waiting on one timer or doing one thing.
@@ -258,6 +269,8 @@ A file of its own (`Duck.jsx`), last to arrive. It's either waiting on one timer
 - **Won't stand on** anything there's to read or click (`READ` in the file). A new kind of card that reaches the bottom
   left has to be in that list.
 - What it says about where you are goes by `data-section`: a new section wants a line in `ABOUT` (`duckLines.js`).
+- **Sings a word** over its hat on every other moonwalk (`MOONWALK`, `ENCORES`). That's the one thing it may say over a
+  paragraph, since it's gone in two seconds; never over a heading or anything to click (`CLICKS`).
 
 ## The plane
 
@@ -277,6 +290,7 @@ The cards don't swing, whatever the row does. Pointed at, one leans and lifts ex
 | Where | Key | What |
 |---|---|---|
 | session | `press-loaded` | the opening's been seen this visit |
+| session | `press-place` | where you were, for a refresh |
 | session | `press-towed` | the plane has done its bit |
 | session | `press-edition` | the newer edition it has reloaded for, and how many times (`fresh.js`: three at most) |
 | session | `press-gone` | how many times the page has been loaded again because its script wasn't there yet (`index.html`) |
@@ -287,3 +301,24 @@ The cards don't swing, whatever the row does. Pointed at, one leans and lifts ex
 | local | `press-stamp-mine`, `press-letter-day` | your stamps on the gratitude sheet, and today's count |
 
 All through `store.js`, which copes with a browser that won't let a page remember anything.
+
+## The gratitude sheet's filter
+
+`lib/gratitude.js`, on Cloudflare. A stamp goes through, in this order: letters only, two words at most (`clean`); the word
+list (`gratitude-words.js`); a small language model, asked for one word, OK or HOLD (`aiCheck`, and a second model if the
+first doesn't answer: Cloudflare retires them). Anything but a plain OK waits at `/letters-admin`. What's already up is held
+against the list every time the sheet's read, so adding a word takes it down too, unless a person had let it (`seen`).
+
+## What runs by itself
+
+| What | When | If it breaks |
+|---|---|---|
+| Cloudflare Pages builds and publishes `main` | every push | the last good one stays up |
+| `check.yml`: lint, unit tests, build | every push and pull request | GitHub emails |
+| `sync-blog.yml`: new posts into `src/data/blog.js` | every six hours, or Run workflow | the site keeps the posts it has; a post that breaks the build isn't added |
+| `add-certificate.yml`: a form | when it's filled in | nothing's changed |
+| Dependabot: security fixes, and the actions once a month | by itself | it's only ever a pull request |
+
+None of it needs anybody's computer. **Certificates**: `npm run cert` (`scripts/certificate.mjs`) adds, moves, renames and
+removes, and hands an equation over from `spare.js`; `.claude/skills/certificates` tells an agent how, and `AGENTS.md` tells
+it where that is.
