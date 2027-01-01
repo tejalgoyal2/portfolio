@@ -23,8 +23,9 @@ import { meep, parp } from './sound';
  * scrolling with it on the screen, its lights wink twice and it gives a puff, and again
  * now and then, a few times at most and never after you've tried it. Point at the saloon
  * and it revs, lights on; click it and it hops, and hoots. The van's is a different trick:
- * its surfboard goes up, over, and lands back on the roof, and it has a lower voice. A click
- * on either is theirs: the paper under them doesn't ripple.
+ * its surfboard goes up, over, and lands back on the roof, and it has a lower voice. Keep hold
+ * of either and the horn stays on, the whole car shaking with it, until you let go (or the
+ * battery does). A click on either is theirs: the paper under them doesn't ripple.
  *
  *   startCar(host, { pathAt(s) → { x, y, angle }, length(), target() → s, scale, kind })
  *   kind: 'sedan' (the little saloon) | 'van' (a camper with a surfboard on top)
@@ -33,6 +34,7 @@ import { meep, parp } from './sound';
  */
 const W = 64;
 const BASE = 27; // where the wheels touch the ground, in the drawing's units
+const LEAN = 9000; // ms on the horn before the battery's flat
 const WHEELS = `<g transform="translate(16 22)"><g class="car-spin"><circle r="5"/><path d="M-3.2 0H3.2M0 -3.2V3.2"/></g></g>
   <g transform="translate(48 22)"><g class="car-spin"><circle r="5"/><path d="M-3.2 0H3.2M0 -3.2V3.2"/></g></g>`;
 export const VAN_SVG = `<svg class="car-svg" viewBox="0 0 64 30" width="64" height="30" aria-hidden="true">
@@ -43,6 +45,7 @@ export const VAN_SVG = `<svg class="car-svg" viewBox="0 0 64 30" width="64" heig
     <path class="car-glass" d="M8 8.6H18V13.6H8ZM21 8.6H31V13.6H21ZM34 8.6H42V13.6H34ZM45 8.6H49.6L54.4 14H45Z"/>
     <path class="car-stripe" d="M5 17.4H59"/>
     <circle class="car-lamp" cx="58.4" cy="18.3" r="1.1"/>
+    <path class="car-beep" d="M65 9.500q3.500-1.500 5-4.500M68 14.500q5-1 8.500-4.500"/>
     <path class="car-pipe" d="M4.2 20.6H1.6"/>
   </g>
   ${WHEELS}
@@ -222,17 +225,42 @@ export function startCar(host, { pathAt, length, target, scale = 1, className = 
     flying.onfinish = flying.oncancel = () => (flying = null);
     setTimeout(here, 870);
   };
+  // for as long as it's leaned on. A tap's over before any of this starts
+  let letGo = null;
   const honk = (e) => {
     if (e.button) return;
     e.stopPropagation(); // (the paper under it isn't what was pressed)
     known = true;
-    (kind === 'van' ? parp : meep)();
+    letGo?.();
+    const hush = (kind === 'van' ? parp : meep)();
     if (!prefs.reduced) (kind === 'van' ? kickflip : hop)();
+    let shaking = [];
+    const lean = setTimeout(() => {
+      if (prefs.reduced) return;
+      const on = { iterations: Infinity };
+      shaking = [
+        svg.animate([{ translate: '0 0' }, { translate: '0.7px -1px' }, { translate: '-0.6px 0' }, { translate: '0.3px -0.7px' }, { translate: '0 0' }], { duration: 130, ...on }),
+        beep.animate([{ opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }], { duration: 260, ...on }),
+      ];
+    }, 480);
+    const flat = setTimeout(() => letGo?.(true), LEAN);
+    const leave = () => letGo?.();
+    const ends = [[window, 'pointerup'], [window, 'pointercancel'], [window, 'blur'], [el, 'pointerleave'], [document, 'visibilitychange']];
+    letGo = (empty = false) => {
+      letGo = null;
+      hush(empty === true);
+      clearTimeout(lean);
+      clearTimeout(flat);
+      shaking.forEach((a) => a.cancel());
+      ends.forEach(([on, name]) => on.removeEventListener(name, leave));
+    };
+    ends.forEach(([on, name]) => on.addEventListener(name, leave));
   };
   if (play) {
     el.classList.add('is-toy');
     el.addEventListener('pointerenter', rev);
     el.addEventListener('pointerdown', honk);
+    el.addEventListener('contextmenu', (e) => letGo && e.preventDefault()); // (a long press, on a phone)
   }
   const hint = (dt) => {
     restFor = on && Math.abs(state.v) < 4 ? restFor + dt : 0;
@@ -256,6 +284,7 @@ export function startCar(host, { pathAt, length, target, scale = 1, className = 
   place(0);
 
   const stop = () => {
+    letGo?.();
     io.disconnect();
     gsap.ticker.remove(tick);
     el.remove();

@@ -86,16 +86,16 @@ export function clack(dur = 0.3) {
 /*
  * The three cars' voices, made on the spot as well. A horn is two reeds a third apart, a
  * little out of tune with each other, squeezed through a small trumpet; what tells one car
- * from another is how low, how nasal and how long. All of them only when they're clicked.
+ * from another is how low, how nasal and how long. All of them only when they're clicked,
+ * and the two that have a horn sound it for as long as it's leaned on.
  */
-/** One note of a horn: `at` and `len` in seconds. */
-function toot(t, { at, len, notes, bright, gain, out }) {
+/** One note of a horn, `at` seconds from `t`. Goes on until it's told when to end: `end(when, flat)`. */
+function toot(t, { at, notes, bright, gain, out }) {
   const g = ac.createGain();
-  const [a, z] = [t + at, t + at + len];
+  const a = t + at;
+  const reeds = [];
   g.gain.setValueAtTime(0.0001, a);
   g.gain.exponentialRampToValueAtTime(gain, a + 0.014);
-  g.gain.setValueAtTime(gain, z - 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, z + 0.05);
   // the trumpet: nothing much under it, a bark in the middle, nothing harsh over it
   const low = ac.createBiquadFilter();
   Object.assign(low, { type: 'highpass' }).frequency.value = notes[0] * 0.8;
@@ -112,14 +112,23 @@ function toot(t, { at, len, notes, bright, gain, out }) {
     // it takes a breath to get up to the note, and sags as it's let go
     o.frequency.setValueAtTime(f * 0.955, a);
     o.frequency.exponentialRampToValueAtTime(f, a + 0.03);
-    o.frequency.setValueAtTime(f, z - 0.01);
-    o.frequency.exponentialRampToValueAtTime(f * 0.965, z + 0.05);
     const share = ac.createGain();
     share.gain.value = i ? 0.34 : 0.5;
     o.connect(share).connect(low);
     o.start(a);
-    o.stop(z + 0.07);
+    reeds.push([o, f]);
   }
+  // (`flat`: leaned on for so long that there's no battery left)
+  return (z, flat = false) => {
+    const over = z + (flat ? 1.1 : 0.05);
+    g.gain.setValueAtTime(gain, z - 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, over);
+    for (const [o, f] of reeds) {
+      o.frequency.setValueAtTime(f, z - 0.01);
+      o.frequency.exponentialRampToValueAtTime(f * (flat ? 0.5 : 0.965), over);
+      o.stop(over + 0.02);
+    }
+  };
 }
 const HORN = 0.45; // a tap on the horn, not a lean on it
 const aloud = (make) => () => {
@@ -134,16 +143,26 @@ const aloud = (make) => () => {
     /* no audio: a polite car */
   }
 };
-/** The little saloon: meep-meep. */
-export const meep = aloud((t, out) => {
+/** A horn under a hand. Returns what to call when it's let go: a tap's as long as a tap ever was (`least`), and a lean's as long as the lean. */
+const horn = (least, make) => () => {
+  let [end, from] = [null, 0];
+  aloud((t, out) => {
+    from = t;
+    end = make(t, out);
+  })();
+  return (flat) => {
+    end?.(Math.max(ac.currentTime + 0.03, from + least), flat);
+    end = null;
+  };
+};
+/** The little saloon: meep-meep, or meep-meeeeeep. */
+export const meep = horn(0.34, (t, out) => {
   const reed = { notes: [494, 622], bright: 1500, gain: 0.11, out };
-  toot(t, { ...reed, at: 0, len: 0.085 });
-  toot(t, { ...reed, at: 0.15, len: 0.19 });
+  toot(t, { ...reed, at: 0 })(t + 0.085);
+  return toot(t, { ...reed, at: 0.15 });
 });
 /** The camper van: one long, low, friendly one. */
-export const parp = aloud((t, out) => {
-  toot(t, { notes: [277, 349], bright: 900, gain: 0.13, at: 0, len: 0.42, out });
-});
+export const parp = horn(0.42, (t, out) => toot(t, { notes: [277, 349], bright: 900, gain: 0.13, at: 0, out }));
 /** The rally car: no horn at all. The engine goes up, holds, lets go, and the tyres complain. */
 export const rally = aloud((t, out) => {
   const g = ac.createGain();
