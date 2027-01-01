@@ -4,7 +4,7 @@ import { onPrefsChange, prefs } from '../life/prefs';
 import { onCue } from '../life/setting';
 import { local, parsed, session } from '../life/store';
 import { DUCK, ENTER, STILL, dip, hm, hop, hops, rig, settle, sit, wag, walk, wear } from './duckArt';
-import { ABOUT, ASIDES, CURSOR } from './duckLines';
+import { ABOUT, ASIDES, CURSOR, MOONWALK } from './duckLines';
 import { dealer, makeMind } from './duckMind';
 import '../styles/duck.css';
 
@@ -32,9 +32,11 @@ import '../styles/duck.css';
 const any = (list) => list[(Math.random() * list.length) | 0];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const READ = 'a, button, input, p, li, dl, h1, h2, h3, h4, figure, .opdesk-card, .tile, .skill'; // not to be stood on
+const CLICKS = 'a, button, input, h1, h2, h3'; // nor to be sung over: a paragraph can spare two seconds
 const HOME = 5; // px from the edge
 const FAR = 84; // px, the longest walk
 const TAP = 10; // px a press can wander and still be a click
+const ENCORES = 5; // how many times, in a visit, it has something to say about its own dancing
 const LULL = [2200, 4800]; // ms it stands about for, between one thing and the next
 
 // who it's talking to, and when they were last here
@@ -78,9 +80,9 @@ export default function Duck() {
     /** How far it goes: the page's own margin, and a little of the page where there isn't much of one. */
     const wide = () => Math.max(72, Math.min(200, margin() + 34));
     /** Is there something to read there? */
-    const reads = (x, y) => {
+    const reads = (x, y, what = READ) => {
       const el = document.elementsFromPoint(Math.max(1, x), y).find((e) => !root.contains(e) && !e.closest('[aria-hidden]'));
-      return !!el?.closest(READ);
+      return !!el?.closest(what);
     };
     const over = (x) => {
       const w = size();
@@ -103,6 +105,7 @@ export default function Duck() {
     let next = 0; // the one timer
     let pointed = false;
     let asleep = false;
+    let carrying = null; // where it was when it started on a line it's saying as it goes
     let shifted = false; // the page has moved since it last looked where it's standing
     const held = () => prefs.reduced || pointed || document.hidden || 'away' in root.dataset || root.classList.contains('is-open') || duck.matches(':focus-visible');
 
@@ -118,6 +121,7 @@ export default function Duck() {
         doing = null;
       }
       draw(pose);
+      if (carrying !== null) sayRef.current.style.translate = `${(pose.x - carrying).toFixed(1)}px 0`;
       raf = doing ? requestAnimationFrame(frame) : 0;
       if (!raf) after();
     };
@@ -173,7 +177,7 @@ export default function Duck() {
         // (as far as there's room for: it'll do a short one sooner than not do it)
         const by = [1.35, 1, 0.7].flatMap((k) => [-k * size(), k * size()]).find((d) => pose.x + d >= HOME - 2 && pose.x + d <= wide() + 12 && clear(pose.x, pose.x + d));
         if (!by) return false;
-        go([turn(-Math.sign(by)), wear, on(by, true), settle]);
+        go([turn(-Math.sign(by)), wear, () => sing(by), on(by, true), settle]);
       },
       hops: () => go([(p) => hops(p, { n: any([2, 3, 3, 4]), size: size() })]),
       wag: () => go([wag, settle]),
@@ -199,19 +203,30 @@ export default function Duck() {
     let hush = 0;
     let quiet = performance.now() + (again ? 4500 : 11000); // it doesn't say anything before then
     const aside = dealer(ASIDES);
-    const say = (text) => {
+    const say = (text, over = 0, by = 0) => {
       const box = sayRef.current;
-      const at = pose.x + size();
+      const at = pose.x + (over || size());
       box.lastChild.textContent = text;
+      box.classList.toggle('is-high', !!over);
+      box.style.translate = 'none';
+      carrying = over ? pose.x : null;
       box.style.left = `${at}px`;
       const [x, y] = [at + 18, window.innerHeight - parseFloat(getComputedStyle(box).bottom)];
       const [w, h] = [box.lastChild.offsetWidth, box.offsetHeight];
-      if ([0, 0.25, 0.5, 0.75, 1].some((k) => reads(x + w * k, y - 16) || reads(x + w * k, y - h))) return false;
+      if ([0, by].some((d) => [0, 0.25, 0.5, 0.75, 1].some((k) => reads(x + d + w * k, y - 16, over ? CLICKS : READ) || reads(x + d + w * k, y - h, over ? CLICKS : READ)))) return false;
       box.classList.add('is-on');
       does.current.quack(2);
       clearTimeout(hush);
-      hush = setTimeout(() => box.classList.remove('is-on'), 2600 + text.length * 55);
+      hush = setTimeout(() => box.classList.remove('is-on'), over ? 1500 + text.length * 45 : 2600 + text.length * 55);
       return true;
+    };
+    // the first time it dances, and every other time after that: over its hat, and it goes along with it
+    const encore = dealer(MOONWALK);
+    let dances = 0;
+    const sing = (by) => {
+      if (talking.current || dances >= ENCORES * 2 || dances++ % 2 || document.body.clientWidth < 720) return;
+      if (say(encore(), size() * (pose.way > 0 ? 0.8 : 0.42), by)) quiet = Math.max(quiet, performance.now() + 20000); // (one thing at a time)
+      else dances--; // (no room for it there: next time)
     };
     const here = () => [...document.querySelectorAll('[data-section]')].filter((s) => s.getBoundingClientRect().top < window.innerHeight * 0.5).pop()?.dataset.section;
     const speak = () => {

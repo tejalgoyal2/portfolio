@@ -59,6 +59,22 @@ export const ANSWERS = [
   'have you tried asking someone who can’t help? it works more often than it should. hello',
 ];
 
+// ---- in the hat, on its way backwards. A word or two, and it's gone before you've finished looking
+export const MOONWALK = [
+  'hee-hee',
+  'shamone',
+  'ow!',
+  'who’s bread?',
+  'hee-hee. i mean quack',
+  'i’m bad. at walking forwards',
+  'beak it',
+  'smooth. not a criminal',
+  'billie bean. good snack',
+  'one small step back for duck',
+  'the hat does most of the work',
+  'i’m not leaving. it only looks like it',
+];
+
 // ---- or just says something
 export const SAYS = [
   'quack quack. it loses something in translation',

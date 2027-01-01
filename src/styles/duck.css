@@ -46,6 +46,7 @@
 
 /* what it says out loud */
 .dk-say { position: absolute; bottom: calc(var(--dk) * 0.98); opacity: 0; transform: translate(-6px, 6px) scale(0.9); transform-origin: 0 100%; transition: opacity 0.25s, transform 0.35s var(--ease-stamp); }
+.dk-say.is-high { bottom: calc(var(--dk) * 1.3); }
 .dk-say.is-on { opacity: 1; transform: none; }
 .dk-say i { animation: none; }
 .dk-say i:nth-child(1) { left: 2px; bottom: -1px; width: 6px; height: 6px; }
