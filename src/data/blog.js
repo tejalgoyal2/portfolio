@@ -2,6 +2,16 @@
 
 export const BLOG_POSTS = [
   {
+    "title": "One of My Proudest Creations Has a Duck in It",
+    "date": "2026-12-31",
+    "preview": "The first thing my website does is let a man with a sword cut my name in half.",
+    "url": "https://tejalgoyal2.github.io/posts/2026/12/31/one-of-my-proudest-creations/",
+    "tags": [
+      "web",
+      "design"
+    ]
+  },
+  {
     "title": "I Only Wanted a Calendar on My Kindle",
     "date": "2026-12-30",
     "preview": "On Christmas Day I pointed Claude at a folder of earlier Kindle experiments and asked it to take everything inside with a huge bag of salt. Not a grain. A bag.…",
@@ -88,16 +98,6 @@ export const BLOG_POSTS = [
     "url": "https://tejalgoyal2.github.io/posts/2026/06/03/resume-builder-slight-overflow/",
     "tags": [
       "resume"
-    ]
-  },
-  {
-    "title": "WalletRIP Had a Security Problem. I Didn’t Fix It. Here’s the Full Story.",
-    "date": "2026-05-20",
-    "preview": "In early 2025, a vulnerability in Next.js middleware was publicly disclosed that allowed attackers to bypass authentication entirely — regardless of what your…",
-    "url": "https://tejalgoyal2.github.io/posts/2026/05/20/walletrip-to-dime/",
-    "tags": [
-      "security",
-      "web"
     ]
   }
 ];
